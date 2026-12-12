@@ -222,34 +222,50 @@
 
     panel.classList.toggle("hidden", localStorage.getItem("treePanel") === "off");
     $("tree-panel-btn").classList.toggle("on", localStorage.getItem("treePanel") !== "off");
-    panel.innerHTML = drawNext() + drawGoal() + drawWarn() + drawLater();
+    panel.innerHTML = drawTop(have, total) + drawNext() + drawGoal() + drawWarn() + drawLater() + drawFoot();
     drawJourney();
+  }
+
+  // numbers in a stat line in gold, so "16% increased Damage" reads at a glance
+  const statHtml = (t) => String(t).split(/([+-]?\d+(?:\.\d+)?%?)/).map((p, i) => i % 2 ? `<em>${esc(p)}</em>` : esc(p)).join("");
+  const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+  // top of the panel: points waiting to be spent, and how far along the guide's tree you are
+  function drawTop(have, total) {
+    const pas = (S?.actions || []).find((a) => a.kind === "passive");
+    const free = pas ? +(pas.title.match(/\d+/) || [1])[0] : 0;
+    const f = have / Math.max(1, total);
+    return `<div class="tp-top">
+      <div class="tp-pts ${free ? "has" : ""}">${free ? `<b>${free}</b><span>${free === 1 ? "point" : "points"} to spend</span>` : `<span class="ok">${KIND_SVG.ascendancy}</span><span>All your points are spent</span>`}</div>
+      <div class="tp-prog"><div><span>Guide tree</span><b>${have}<small> / ${total}</small></b></div><span class="tp-bar"><i style="width:${(f * 100).toFixed(1)}%"></i></span></div>
+    </div>`;
   }
 
   function drawNext() {
     const info = V.next_info || V.next.map((id) => ({ id }));
     if (!info.length) return `<section class="tp-sec"><div class="tp-done">${KIND_SVG.ascendancy}<div><b>Every guide point is taken</b><span>Your next points are free until the guide's next act.</span></div></div></section>`;
     const first = info[0], n = V.nodes[first.id] || {}, tw = toward(first.id);
-    const towardLine = tw && tw.id !== first.id ? `<div class="tp-toward" data-focus="${tw.id}">Toward <b>${esc(tw.n.name)}</b>, ${tw.away} point${tw.away === 1 ? "" : "s"} away</div>` : "";
+    const towardLine = tw && tw.id !== first.id
+      ? `<button class="tp-toward" data-focus="${tw.id}"><span class="tp-ico xs">${img(tw.n.icon, tw.n.name)}</span><span>On the way to <b>${esc(tw.n.name)}</b></span><i>${pl(tw.away, "point")}</i></button>` : "";
     const action = isLive()
-      ? `<div class="tp-hint">Spend it in the game. The helper sees it within 2 seconds.</div>`
+      ? `<div class="tp-hint"><span class="lv-dot"></span>Spend it in the game. The tree updates within 2 seconds.</div>`
       : `<button class="btn small primary" id="take-next">I took it</button>`;
     const rest = info.slice(1).map((x, i) => {
       const m = V.nodes[x.id] || {};
       return `<li data-focus="${x.id}" title="${esc((m.stats || []).join("\n"))}"><span class="tp-num">${i + 2}</span>
-        <span class="tp-ico sm">${img(m.icon, m.name)}</span>
+        <span class="tp-ico sm ${m.t || ""}">${img(m.icon, m.name)}</span>
         <span class="tp-txt"><b>${esc(x.attr ? `+5 ${x.attr}` : m.name || x.id)}</b><i>${esc(x.attr ? "Attribute" : shortStat(m))}</i></span></li>`;
     }).join("");
     return `<section class="tp-sec tp-next">
-      <div class="tp-head">Spend your next point</div>
+      <div class="tp-head">Your next point</div>
       <div class="tp-hero" data-focus="${first.id}">
-        <span class="tp-ico big ${n.t || ""}">${img(n.icon, n.name)}<span class="tp-badge">1</span></span>
+        <span class="tp-ico big ${n.t || ""}">${img(n.icon, n.name)}</span>
         <div class="tp-main">
-          <span class="tp-kind">${esc(kindLabel(n, first.attr))}</span>
           <b class="tp-name">${esc(first.attr ? `+5 ${first.attr}` : n.name || first.id)}</b>
+          <span class="tp-kind ${n.t || ""}">${esc(kindLabel(n, first.attr))}</span>
         </div>
       </div>
-      <ul class="tp-stats">${(n.stats || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+      ${(n.stats || []).length ? `<ul class="tp-stats">${n.stats.map((t) => `<li>${statHtml(t)}</li>`).join("")}</ul>` : ""}
       ${towardLine}
       ${action}
       ${rest ? `<div class="tp-sub">After that</div><ol class="tp-list">${rest}</ol>` : ""}
@@ -260,31 +276,30 @@
     const first = V.next[0];
     const g = (V.goals || []).find((x) => x.id !== first);
     if (!g) return "";
+    const dots = Math.min(g.points || 0, 12);
     return `<section class="tp-sec tp-goal" data-focus="${g.id}">
       <div class="tp-head">Then aim for</div>
       <div class="tp-row">
         <span class="tp-ico md notable">${img(g.icon, g.name)}</span>
         <div class="tp-main"><b class="tp-name sm">${esc(g.name)}</b>
-          <span class="tp-away">${g.points ? `${g.points} point${g.points === 1 ? "" : "s"} away` : "Not reachable yet"}</span></div>
+          <span class="tp-away">${g.points ? `<span class="tp-dots">${"<i></i>".repeat(dots)}</span>${pl(g.points, "point")} away` : "Not reachable yet"}</span></div>
       </div>
-      <ul class="tp-stats dim">${(g.stats || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+      ${(g.stats || []).length ? `<ul class="tp-stats dim">${g.stats.map((t) => `<li>${statHtml(t)}</li>`).join("")}</ul>` : ""}
     </section>`;
   }
 
   function drawWarn() {
     const off = (V.off || []).filter((id) => V.nodes[id]);
-    const unknown = V.unknown || [];
-    if (!off.length && !unknown.length) return "";
+    if (!off.length) return "";
     const names = off.map((id) => V.nodes[id].name);
     const ask = `My Path of Exile 2 passive tree has ${names.join(", ")}, which my build guide doesn't take. Should I refund ${off.length === 1 ? "it" : "them"} or keep ${off.length === 1 ? "it" : "them"}? Use poe2_status and poe2_live_build to see my build.`;
     return `<section class="tp-sec tp-warn">
-      ${off.length ? `<div class="tp-head bad">Not in the guide</div>
-        ${off.map((id) => { const m = V.nodes[id]; return `<div class="tp-row off" data-focus="${id}">
-          <span class="tp-ico sm">${img(m.icon, m.name)}</span>
-          <span class="tp-txt"><b>${esc(m.name)}</b><i>${esc(shortStat(m))}</i></span></div>`; }).join("")}
-        <p class="tp-note">The guide's path doesn't use ${off.length === 1 ? "this point" : "these points"}. Refund ${off.length === 1 ? "it" : "them"} with gold at a passive respec, or keep ${off.length === 1 ? "it" : "them"} if you like the stat.</p>
-        <button class="ask-btn" data-ask="${esc(ask)}" title="Copies a question for Claude. The helper's MCP server lets Claude read your live build."><svg viewBox="0 0 20 20"><path d="M4 5h12v8H9l-4 3v-3H4z"/></svg>Ask Claude</button>` : ""}
-      ${unknown.length ? `<p class="tp-note muted">${unknown.length} of your points ${unknown.length === 1 ? "is" : "are"} on a node the helper's tree data doesn't have yet (${unknown.map((x) => "node " + x).join(", ")}). The game patched the tree since the data was made, so ${unknown.length === 1 ? "it isn't" : "they aren't"} drawn.</p>` : ""}
+      <div class="tp-head bad">Not on the guide's path</div>
+      ${off.map((id) => { const m = V.nodes[id]; return `<div class="tp-row off" data-focus="${id}">
+        <span class="tp-ico sm">${img(m.icon, m.name)}</span>
+        <span class="tp-txt"><b>${esc(m.name)}</b><i>${esc(shortStat(m))}</i></span></div>`; }).join("")}
+      <p class="tp-note">Refund ${off.length === 1 ? "it" : "them"} at a passive respec, or keep ${off.length === 1 ? "it" : "them"} if you like the stat.</p>
+      <button class="ask-btn" data-ask="${esc(ask)}" title="Copies a question for Claude. The helper's MCP server lets Claude read your live build."><svg viewBox="0 0 20 20"><path d="M4 5h12v8H9l-4 3v-3H4z"/></svg>Ask Claude</button>
     </section>`;
   }
 
@@ -293,11 +308,16 @@
     if (!na) return "";
     const chip = (t, cls) => `<span class="tp-chip ${cls}">${esc(t)}</span>`;
     return `<section class="tp-sec tp-later">
-      <div class="tp-head">In act ${na.act}</div>
-      <p class="tp-note">The guide's tree grows to ${na.points} points, ${na.more} more than now.</p>
-      ${na.add.length || na.ascendancy.length ? `<div class="tp-chips">${na.ascendancy.map((x) => chip("Ascendancy: " + x, "asc")).join("")}${na.add.map((x) => chip("+ " + x, "add")).join("")}</div>` : ""}
-      ${na.drop_count ? `<p class="tp-note muted">It drops ${na.drop_count} point${na.drop_count === 1 ? "" : "s"}${na.drop.length ? `, including ${esc(na.drop.join(", "))}` : ""}. Leave ${na.drop_count === 1 ? "it" : "them"} for last.</p>` : ""}
+      <div class="tp-head">Coming in act ${na.act}<span class="tp-more">+${na.more}</span></div>
+      <p class="tp-note muted">The guide's tree grows to ${na.points} points.${na.drop_count ? ` It drops ${pl(na.drop_count, "point")}${na.drop.length ? ` (${esc(na.drop.join(", "))})` : ""}, so take ${na.drop_count === 1 ? "it" : "them"} last.` : ""}</p>
+      ${na.add.length || na.ascendancy.length ? `<div class="tp-chips">${na.ascendancy.map((x) => chip(x, "asc")).join("")}${na.add.map((x) => chip(x, "add")).join("")}</div>` : ""}
     </section>`;
+  }
+
+  // a small note at the bottom for points the tree data doesn't have
+  function drawFoot() {
+    const u = V.unknown || [];
+    return u.length ? `<div class="tp-foot" title="${esc(u.map((x) => "node " + x).join(", "))}">${pl(u.length, "point")} not drawn. ${u.length === 1 ? "It's" : "They're"} newer than the tree data.</div>` : "";
   }
 
   // bottom strip: the guide's notables in order, with the small points between them as dots

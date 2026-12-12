@@ -85,12 +85,14 @@ def poe2_next_actions() -> dict:
     and where to socket it, passive points to spend, supports the guide doesn't use, the guide's current
     step, area level warnings and gear upgrades. Items with unsure=true are ones the guide doesn't settle:
     reason about them with poe2_guide_act and poe2_live_build, and say what you'd pick and why.
-    Also returns what the game shows right now: uncut gems in the bag and gem levels."""
+    Also returns what the game shows right now: uncut gems in the bag, gem levels, and a verdict
+    (equip, identify, wait or sell) for each piece of gear in the bag."""
     s = get("/api/state")
     live = s.get("live") or {}
     return {"level": s["level"], "act": s["act"], "zone": s["zone"],
             "actions": s.get("actions", []),
             "uncut_gems_in_bag": live.get("uncut", []), "gem_levels": live.get("gem_levels", {}),
+            "bag_gear": [{k: r.get(k) for k in ("base", "rarity", "verdict", "slot", "title", "detail")} for r in s.get("bag_check", [])],
             "live_from_game": bool(live)}
 
 

@@ -20,7 +20,7 @@ $("page-skills").innerHTML = `
           <div class="sk-tally" id="sk-tally"></div>
           <div class="acts" data-for="skills"></div>
         </div>
-        <div class="sk-grid" id="skill-cards"></div>
+        <div class="sk-groups" id="skill-cards"></div>
         <div class="sk-extra" id="sk-extra"></div>
       </section>
 
@@ -102,7 +102,9 @@ function actionRow(a) {
   if (a.kind === "level_gem") {
     what = `${uncutTok(uncutKind(a.uncut), uncutLevel(a.uncut), 1, true)}${ARROW}${hexGem(a.gem, null)}`;
     title = `Level up ${esc(a.gem)} <span class="lvl-jump">${a.from_level ?? "?"} <i>&rarr;</i> ${a.to_level ?? "?"}</span>`;
-    sub = `Uses your Level ${uncutLevel(a.uncut) ?? "?"} uncut gem. No new guide gem needs it yet.`;
+    const nx = (a.next_new || [])[0];
+    sub = `Uses your Level ${uncutLevel(a.uncut) ?? "?"} uncut gem. No new guide gem fits it.`
+      + (nx ? ` Your next new gem, <b>${esc(nx.name)}</b>, needs a Level ${nx.tier ?? "?"} uncut gem.` : "");
     alts = ch.filter((c) => c.name !== a.gem).map((c) => `<span class="sk-alt">${img(skillArt(c.name), c.name, "gemph")}${esc(c.name)}<small>Lv ${c.level ?? "?"}</small></span>`);
   } else if (a.kind === "cut_gem") {
     const g = ch[0]?.name || (a.title || "").replace(/^Cut /, "");
@@ -112,24 +114,42 @@ function actionRow(a) {
   } else if (a.kind === "cut_support") {
     const c0 = ch[0];
     what = `${uncutTok("support", uncutLevel(a.uncut), 1, true)}${c0 ? ARROW + `<span class="sa-pair">${pairArt(a.for || c0.for, c0.name)}</span>` : ""}`;
-    if (c0) {
-      title = `Cut ${esc(c0.name)}`;
-      sub = `Put it in <b>${esc(a.for || c0.for)}</b>.`;
-    } else sub = esc(a.detail || "");
-    alts = ch.slice(1).map((c) => `<span class="sk-alt"><span class="alt-pair">${pairArt(c.for, c.name)}</span>${esc(c.name)}<small>in ${esc(c.for)}</small></span>`);
+    const cuts = a.cuts || [];
+    if (cuts.length > 1) {
+      // several uncut gems of one level: one cut each, in order
+      title = `Cut ${cuts.length} supports`;
+      sub = `One for each of your ${cuts.length} uncut gems, in this order.`;
+      what = `${uncutTok("support", uncutLevel(a.uncut), cuts.length, true)}${ARROW}<span class="sa-pair">${pairArt(cuts[0].for, cuts[0].name)}</span>`;
+      sub += `<ol class="gp cut-list">${cuts.map((c, i) => `${i ? '<li class="gp-arrow" aria-hidden="true">&rsaquo;</li>' : ""}<li class="gp-step ${i === 0 ? "next" : ""}"><span class="gp-n">${i + 1}</span><span class="alt-pair">${pairArt(c.for, c.name)}</span><span class="gp-t"><b>${esc(c.name)}</b><small>in ${esc(c.for)}</small></span></li>`).join("")}</ol>`;
+    } else {
+      if (c0) {
+        title = `Cut ${esc(c0.name)}`;
+        sub = `Put it in <b>${esc(a.for || c0.for)}</b>.`;
+      } else sub = esc(a.detail || "");
+      alts = ch.slice(1).map((c) => `<span class="sk-alt"><span class="alt-pair">${pairArt(c.for, c.name)}</span>${esc(c.name)}<small>in ${esc(c.for)}</small></span>`);
+    }
   } else if (a.kind === "swap_support") {
     const from = a.icon?.name || (a.title || "").split(" isn't")[0];
     const to = a.to !== undefined ? a.to : ((a.detail || "").match(/Swap it for (.*?)\.?$/) || [])[1];
-    what = `${supIco(from, "wrong")}${to ? ARROW + `<span class="sa-pair">${pairArt(a.for, to, "swap")}</span>` : ""}`;
-    title = to ? `Swap ${esc(from)} for ${esc(to)}` : `Take ${esc(from)} out`;
-    sub = `In <b>${esc(a.for)}</b>. The guide doesn't use ${esc(from)} there.`;
+    if (a.move_to) {
+      what = `<span class="sa-pair">${pairArt(a.for, from, "swap")}</span>${ARROW}<span class="sa-pair">${pairArt(a.move_to, from)}</span>`;
+      title = `Move ${esc(from)} to ${esc(a.move_to)}`;
+      sub = `The guide uses it in <b>${esc(a.move_to)}</b>, not ${esc(a.for)}.` + (a.to ? ` Then put ${esc(a.to)} in ${esc(a.for)}.` : "");
+    } else {
+      what = `${supIco(from, "wrong")}${to ? ARROW + `<span class="sa-pair">${pairArt(a.for, to, "swap")}</span>` : ""}`;
+      title = to ? `Swap ${esc(from)} for ${esc(to)}` : `Take ${esc(from)} out`;
+      sub = `In <b>${esc(a.for)}</b>. The guide doesn't use ${esc(from)} there.`;
+    }
   }
   const unsure = a.unsure || a.ask;
-  return `<div class="sk-act ${a.kind} ${unsure ? "unsure" : ""}">
+  const open = !!howOpen[a.id];
+  return `<div class="sk-act ${a.kind} ${a.move_to ? "move" : ""} ${unsure ? "unsure" : ""}" data-how-id="${esc(a.id)}">
     <div class="sa-what">${what}</div>
     <div class="sa-text"><div class="sa-title">${title}</div><div class="sa-sub">${sub}</div>
+      ${a.why ? `<div class="sa-why"><span>Why</span>${esc(a.why)}</div>` : ""}
       ${alts.length ? `<div class="sa-alts"><span class="hint">Or</span>${alts.join("")}</div>` : ""}</div>
-    <div class="sa-side">${unsure ? `<span class="sa-unsure">The guide doesn't settle this</span>` : ""}${unsure ? skAskBtn(a) : ""}</div>
+    <div class="sa-side">${howBtn(a).replace('class="how-btn"', `class="how-btn ${open ? "on" : ""}"`)}${unsure ? `<span class="sa-unsure">The guide doesn't settle this</span>` : ""}${unsure ? skAskBtn(a) : ""}</div>
+    ${howToHtml(a, open)}
   </div>`;
 }
 
@@ -137,25 +157,26 @@ function drawActions() {
   const acts = (S.actions || []).filter((a) => ["cut_gem", "level_gem", "cut_support", "swap_support"].includes(a.kind));
   // order: what your uncut gems do first, then swaps
   acts.sort((a, b) => (a.kind === "swap_support") - (b.kind === "swap_support"));
-  $("sk-acts").innerHTML = acts.length ? acts.map(actionRow).join("")
+  $("sk-acts").innerHTML = acts.length ? acts.map((a, i) => actionRow(a).replace('<div class="sk-act', `<div style="--i:${i}" class="sk-act`)).join("")
     : `<div class="sk-done">${KIND_SVG.gem}<span>Nothing to do with your gems right now.</span></div>`;
 
-  // the next new gem the guide wants, so you know what to look for
-  const g = (S.gap?.gem_plan?.get_next || []).find((x) => x.kind === "gem");
-  const nn = (acts.find((a) => a.kind === "level_gem" && a.next_new?.length)?.next_new || []).filter((x) => x.name !== g?.name);
-  $("sk-lookout").innerHTML = (g ? `<span class="lo-label">Look out for</span>${img(skillArt(g.name), g.name, "gemph")}<b>${esc(g.name)}</b><span class="hint">${esc(g.why)}</span>` : "")
-    + nextSupports()
-    + (nn.length ? `<span class="lo-next"><span class="lo-label">Next new gems</span>${nn.map((x) => `<span class="sk-alt">${img(skillArt(x.name), x.name, "gemph")}${esc(x.name)}<small>needs Lv ${x.tier}</small></span>`).join("")}</span>` : "");
+  // the order to get things in: skill gems on one line, supports on the next, each as a chain
+  const plan = S.gap?.gem_plan?.get_next || [];
+  const gems = plan.filter((x) => x.kind === "gem").map((x) => ({ art: img(skillArt(x.name) || gemArt(x.name), x.name, "gemph"), name: x.name, sub: x.why ? "This act" : "", tip: x.why }));
+  const nn = (acts.find((a) => a.kind === "level_gem" && a.next_new?.length)?.next_new || []).filter((x) => !gems.some((g) => g.name === x.name));
+  nn.forEach((x) => gems.push({ art: img(skillArt(x.name) || gemArt(x.name), x.name, "gemph"), name: x.name, sub: `Level ${x.tier} uncut`, tip: `Needs a Level ${x.tier} uncut skill gem` }));
+  const owned = new Set(S.owned?.gems || []);
+  const sups = plan.filter((x) => x.kind === "support").sort((a, b) => (owned.has(b.for) - owned.has(a.for)) || ((a.rank ?? 99) - (b.rank ?? 99)))
+    .slice(0, 7).map((x) => ({ art: `<span class="alt-pair">${pairArt(x.for, x.name)}</span>`, name: x.name, sub: `in ${x.for}`, tip: x.why, wait: !owned.has(x.for) }));
+  $("sk-lookout").innerHTML = gemChain("Skill gems", gems) + gemChain("Supports", sups);
 }
 
-// supports the guide wants for skills you have, in the guide's order, each shown in its skill
-function nextSupports() {
-  const owned = new Set(S.owned?.gems || []);
-  const list = (S.gap?.missing_supports || []).filter((x) => owned.has(x.skill))
-    .flatMap((x) => x.supports.map((sup) => ({ skill: x.skill, sup }))).slice(0, 6);
-  if (!list.length) return "";
-  return `<span class="lo-next"><span class="lo-label">Next supports</span>${list.map((x) =>
-    `<span class="sk-alt"><span class="alt-pair">${pairArt(x.skill, x.sup)}</span>${esc(x.sup)}<small>in ${esc(x.skill)}</small></span>`).join("")}</span>`;
+// one row of the gem path: numbered steps joined by arrows, the first one marked as next
+function gemChain(label, items) {
+  if (!items.length) return "";
+  return `<div class="gp-row"><span class="lo-label">${label}</span><ol class="gp">${items.map((x, i) =>
+    `${i ? '<li class="gp-arrow" aria-hidden="true">&rsaquo;</li>' : ""}<li class="gp-step ${i === 0 ? "next" : ""} ${x.wait ? "wait" : ""}" title="${esc(x.tip || "")}">
+      <span class="gp-n">${i + 1}</span>${x.art}<span class="gp-t"><b>${esc(x.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span></li>`).join("")}</ol></div>`;
 }
 
 // copy an Ask Claude question (copyText lives in core.js)
@@ -179,15 +200,21 @@ function setupCard(g, n) {
   const missing = g.supports.filter((sp) => !ownsSup(g.skill, sp));
   const state = !has ? "missing" : wrong.length ? "wrong" : missing.length ? "partial" : "ready";
   const badge = g.set === "set2" ? "Weapon set 2" : g.spirit ? `Spirit ${g.spirit}` : g.set === "set1" ? "Weapon set 1" : "";
-  const status = { missing: "Get this gem", wrong: "Swap a support", partial: `${missing.length} support${missing.length > 1 ? "s" : ""} to get`, ready: "Ready" }[state];
+  const allMove = wrong.length && wrong.every((sp) => (S.actions || []).some((a) => a.kind === "swap_support" && a.move_to && a.for === g.skill && a.icon?.name === sp));
+  const status = { missing: "Get this gem", wrong: allMove ? "Move a support" : "Swap a support", partial: `${missing.length} support${missing.length > 1 ? "s" : ""} to get`, ready: "Ready" }[state];
   const low = has && g.level && lv != null && lv < g.level;
 
+  // a support in the wrong skill that another skill wants: "move" instead of "get" and "swap out"
+  const moves = (S.actions || []).filter((a) => a.kind === "swap_support" && a.move_to);
   const rows = g.supports.map((sp) => {
-    const on = ownsSup(g.skill, sp);
-    return `<button class="sk-sock ${on ? "on" : "off"}" ${ownBtn("support", g.skill + "/" + sp, !on)} title="${on ? "Socketed. Click to untick" : "Not socketed yet. Click to tick it by hand"}">
-      ${supIco(sp)}<span class="ss-name">${esc(sp)}</span><span class="ss-state">${on ? "In" : "Get"}</span></button>`;
-  }).concat(wrong.map((sp) => `<div class="sk-sock bad" title="Socketed, but the guide doesn't use it here">
-      ${supIco(sp)}<span class="ss-name">${esc(sp)}</span><span class="ss-state">Swap out</span></div>`));
+    const on = ownsSup(g.skill, sp), mv = !on && moves.find((a) => a.move_to === g.skill && a.icon?.name === sp);
+    return `<button class="sk-sock ${on ? "on" : "off"} ${mv ? "move" : ""}" ${ownBtn("support", g.skill + "/" + sp, !on)} title="${on ? "Socketed. Click to untick" : mv ? `It's in ${esc(mv.for)} now. Move it here` : "Not socketed yet. Click to tick it by hand"}">
+      ${supIco(sp)}<span class="ss-name">${esc(sp)}</span><span class="ss-state">${on ? "In" : mv ? `From ${esc(mv.for)}` : "Get"}</span></button>`;
+  }).concat(wrong.map((sp) => {
+    const mv = moves.find((a) => a.for === g.skill && a.icon?.name === sp);
+    return `<div class="sk-sock bad ${mv ? "move" : ""}" title="${mv ? `The guide uses it in ${esc(mv.move_to)}` : "Socketed, but the guide doesn't use it here"}">
+      ${supIco(sp)}<span class="ss-name">${esc(sp)}</span><span class="ss-state">${mv ? `Move to ${esc(mv.move_to)}` : "Swap out"}</span></div>`;
+  }));
 
   return `<div class="sk-card ${state}">
     <div class="sc-top">
@@ -195,7 +222,7 @@ function setupCard(g, n) {
       <div class="sc-id">
         <div class="sc-name">${esc(g.skill)}</div>
         <div class="sc-tags">${inf.role ? `<span class="role">${esc(inf.role)}</span>` : ""}${badge ? `<span class="badge">${esc(badge)}</span>` : ""}${g.level ? `<span class="badge ${low ? "bad" : "gold"}" title="The guide wants it at this level">Keep at Lv ${g.level}</span>` : ""}</div>
-        <div class="sc-status">${status}</div>
+        <div class="sc-status">${status}${g.supports.length && has ? `<span class="sc-pips" title="${g.supports.length - missing.length} of ${g.supports.length} supports in">${g.supports.map((sp) => `<i class="${ownsSup(g.skill, sp) ? "on" : ""}"></i>`).join("")}</span>` : ""}</div>
       </div>
       <span class="sc-info">${infoBtn(inf.what, g.skill)}</span>
     </div>
@@ -208,8 +235,21 @@ function drawSetup(n) {
   const a = actData(n);
   $("sk-setup-title").textContent = n === S.act ? "Your setup" : `Setup for ${a.title.replace(/\s*\(.*\)/, "").replace(/^ACT/i, "Act")}`;
   const cards = a.gems;
-  $("skill-cards").innerHTML = cards.length ? cards.map((g) => setupCard(g, n)).join("")
-    : `<div class="card empty">The guide has no gems for ${esc(a.title)} yet.</div>`;
+  const groups = [
+    { key: "set1", title: "Weapon set 1", sub: "Your main skills", test: (g) => g.set === "set1" },
+    { key: "spirit", title: "Spirit", sub: "Buffs that reserve spirit", test: (g) => g.spirit && g.set !== "set1" && g.set !== "set2" },
+    { key: "set2", title: "Weapon set 2", sub: "Boss tools", test: (g) => g.set === "set2" },
+  ];
+  const left = cards.filter((g) => !groups.some((x) => x.test(g)));
+  if (left.length) groups.push({ key: "other", title: "Other", sub: "", test: (g) => left.includes(g) });
+  let i = 0;
+  $("skill-cards").innerHTML = cards.length ? groups.map((gr) => {
+    const list = cards.filter(gr.test);
+    if (!list.length) return "";
+    const ready = list.filter((g) => ownsGem(g.skill) && g.supports.every((sp) => ownsSup(g.skill, sp)) && !socketed(g.skill).some((x) => !g.supports.includes(x))).length;
+    return `<div class="sk-group ${gr.key}"><div class="sk-group-h"><b>${gr.title}</b>${gr.sub ? `<span>${gr.sub}</span>` : ""}<i>${ready}/${list.length} ready</i></div>
+      <div class="sk-grid">${list.map((g) => setupCard(g, n).replace('<div class="sk-card', `<div style="--i:${i++}" class="sk-card`)).join("")}</div></div>`;
+  }).join("") : `<div class="card empty">The guide has no gems for ${esc(a.title)} yet.</div>`;
 
   // tally for a 3 second read
   let ready = 0, gems = 0, sups = 0, swaps = 0;
@@ -298,3 +338,11 @@ function drawSkills() {
 }
 
 PAGES.push(drawSkills);
+
+// cards and gem rows fade in, one after another, when you open the page
+window.addEventListener("hashchange", () => {
+  if (location.hash !== "#skills") return;
+  const p = $("page-skills");
+  p.classList.remove("entering"); void p.offsetWidth; p.classList.add("entering");
+  setTimeout(() => p.classList.remove("entering"), 1200);
+});

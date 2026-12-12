@@ -1,14 +1,15 @@
 /* ---------- next steps ---------- */
-#page-steps { max-width: 1100px; }
+/* full width: right now, your pace, the road, then the endgame */
+#page-steps > .ns-end { margin-bottom: 16px; }
 .ns-where { font-size: 13px; color: var(--muted); }
 .ns-where b { color: var(--text); }
 
 .ns-now { margin-bottom: 18px; }
 .ns-now-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .ns-now-head h2 { margin: 0; }
-.ns-now-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.ns-now-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .ns-nc { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); min-width: 0; }
-.ns-nc.first { border-color: rgba(201,162,74,.25); background: linear-gradient(150deg, rgba(201,162,74,.1), transparent 60%), var(--panel); }
+.ns-nc.first { border-color: rgba(201,162,74,0.138); background: linear-gradient(150deg, rgba(201,162,74,.1), transparent 60%), var(--panel); }
 .ns-nc.unsure { border-style: dashed; }
 .ns-nc-art { display: flex; height: 44px; }
 .ns-nc-art > * { width: 44px !important; height: 44px !important; flex: none; }
@@ -36,7 +37,7 @@
 .ns-act.later:not(.open) .ns-ah-title b { color: var(--muted); }
 
 .ns-body { padding: 0 0 14px 44px; }
-.ns-toggle { background: none; border: 0; padding: 0; margin: 0 0 8px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; }
+.ns-toggle { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; }
 .ns-toggle:hover { color: var(--text); }
 .ns-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .ns-lv { margin: 10px 0 4px; }
@@ -88,3 +89,50 @@
   .ns-ah { grid-template-columns: 32px auto 1fr 90px 20px; }
   .ns-ah .gd-here, .ns-ah .gd-done { display: none; }
 }
+
+/* view switch and the "By kind" groups */
+.ns-bar { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; }
+.ns-view { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); }
+.ns-view button { background: none; border: 0; font: inherit; font-size: 12px; color: var(--muted); padding: 4px 10px; border-radius: 6px; cursor: pointer; transition: background .2s, color .2s; }
+.ns-view button:hover { color: var(--text); }
+.ns-view button.on { background: var(--panel-3); color: var(--text); }
+.ns-grps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.ns-grp { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 10px 8px; background: linear-gradient(180deg, rgba(255,255,255,.015), transparent 60px); }
+.ns-grp.gem { background: linear-gradient(180deg, rgba(127,179,255,.05), transparent 70px); }
+.ns-grp.support { background: linear-gradient(180deg, rgba(108,196,138,.045), transparent 70px); }
+.ns-grp.passive { background: linear-gradient(180deg, rgba(201,162,74,.05), transparent 70px); }
+.ns-grp-h { display: flex; align-items: center; gap: 8px; padding: 0 4px 8px; }
+.ns-grp-h b { font-size: 13px; font-weight: 600; }
+.ns-grp-h > span:last-child { margin-left: auto; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.ns-grp.full .ns-grp-h > span:last-child { color: var(--good); }
+.ns-grp-ico svg { width: 15px; height: 15px; display: block; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke: var(--muted); }
+.ns-grp.gem .ns-grp-ico svg { stroke: #7fb3ff; }
+.ns-grp.support .ns-grp-ico svg { stroke: var(--good); }
+.ns-grp.passive .ns-grp-ico svg { stroke: var(--gold-2); }
+.ns-grp-done { margin: 0; padding: 4px 4px 6px; font-size: 12px; color: var(--dim); }
+
+/* your pace chart */
+.ns-pace { margin-bottom: 16px; }
+.pc-stats { display: flex; gap: 28px; margin: 2px 0 10px; }
+.pc-stats div { display: flex; flex-direction: column; }
+.pc-stats b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pc-stats span { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+.pc-stats .bad b { color: var(--bad); } .pc-stats .warn b { color: var(--warn); } .pc-stats .good b { color: var(--good); }
+.pc-wrap { position: relative; }
+.pc { display: block; overflow: visible; }
+.pc-grid { stroke: var(--line); stroke-width: 1; }
+.pc-tick { font-size: 10px; fill: var(--dim); text-anchor: end; font-variant-numeric: tabular-nums; }
+.pc-tick.x { text-anchor: middle; }
+.pc-band { fill: rgba(201,162,74,.07); }
+.pc-sep { stroke: var(--line-2); stroke-dasharray: 3 3; }
+.pc-act { font-size: 10px; fill: var(--muted); }
+.pc-area { fill: none; stroke: #6d727c; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.pc-you { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; }
+.pc-dot { fill: var(--gold-2); stroke: var(--panel); stroke-width: 2; }
+.pc-end { font-size: 11px; font-weight: 600; }
+.pc-end.you { fill: var(--gold-2); } .pc-end.area { fill: var(--muted); font-weight: 500; }
+.pc-cross { stroke: var(--muted); stroke-width: 1; opacity: 0; pointer-events: none; }
+.pc-hit { fill: transparent; cursor: crosshair; }
+.pc-tip { position: absolute; top: 8px; left: 0; pointer-events: none; opacity: 0; transition: opacity .15s; display: flex; flex-direction: column; gap: 2px; min-width: 150px;
+  padding: 8px 10px; border-radius: 8px; background: rgba(27,30,37,.96); border: 1px solid var(--line-2); box-shadow: 0 8px 24px rgba(0,0,0,.4); font-size: 12px; }
+.pc-tip b { font-size: 12px; } .pc-tip span { color: var(--text); } .pc-tip i { font-style: normal; color: var(--dim); font-size: 11px; }

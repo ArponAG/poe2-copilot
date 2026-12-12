@@ -161,9 +161,79 @@ function drawAlerts() {
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-step]");
   if (!b) return;
-  await post("/api/step", { id: b.dataset.step, done: b.dataset.done === "true" });
+  // tick the box and fade the row before the page redraws without it
+  const done = b.dataset.done === "true";
+  if (done) {
+    b.classList.add("ticked");
+    (b.closest("li") || b.closest("[class*='-row']"))?.classList.add("leaving");
+  }
+  await Promise.all([post("/api/step", { id: b.dataset.step, done }), new Promise((r) => setTimeout(r, done ? 380 : 0))]);
   refresh();
 });
+
+// ---------- motion: bars and rings grow from where they were ----------
+const TW = {};
+function tween() {
+  document.querySelectorAll(".bp-track > i, .meter > span, .ring-fg, .xp-bar > i").forEach((el, i) => {
+    const k = (el.closest("[id]")?.id || "") + ":" + i, svg = el instanceof SVGElement;
+    const to = svg ? el.getAttribute("stroke-dasharray") : el.style.width;
+    if (!to) return;
+    const from = TW[k] ?? (svg ? "0 " + to.split(" ")[1] : "0%");
+    TW[k] = to;
+    if (from === to) return;
+    const set = (v) => { if (svg) el.style.strokeDasharray = v; else el.style.width = v; };
+    el.style.transition = "none"; set(from); el.getBoundingClientRect();
+    el.style.transition = ""; requestAnimationFrame(() => set(to));
+  });
+}
+
+// ---------- toasts: say what just changed in the game ----------
+let prevS = null;
+function toast(t) {
+  let box = $("toasts");
+  if (!box) { box = document.createElement("div"); box.id = "toasts"; document.body.appendChild(box); }
+  const el = document.createElement("div");
+  el.className = "toast " + (t.kind || "");
+  el.innerHTML = `<span class="toast-art">${t.art || ""}</span><span class="toast-text"><b>${esc(t.title)}</b>${t.sub ? `<span>${esc(t.sub)}</span>` : ""}</span>`;
+  const bye = () => { el.classList.add("out"); setTimeout(() => el.remove(), 300); };
+  el.addEventListener("click", bye);
+  box.appendChild(el);
+  setTimeout(bye, t.kind === "level" ? 7000 : 5000);
+}
+const LEVEL_ART = '<svg viewBox="0 0 20 20"><path d="M10 16V4M5 9l5-5 5 5"/></svg>';
+const CHECK_ART = '<svg viewBox="0 0 20 20"><path d="M4 10l4 4 8-8"/></svg>';
+const NODE_ART = '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/><circle cx="10" cy="10" r="2.2"/></svg>';
+function diffToasts() {
+  const p = prevS;
+  prevS = S;
+  if (!p || p.character !== S.character || !G) return;
+  const out = [];
+  if (p.level && S.level > p.level) out.push({ kind: "level", art: LEVEL_ART, title: `Level ${S.level}`,
+    sub: S.level_gap != null && S.level_gap < 0 ? `Still ${-S.level_gap} under the area` : "Check the Now page for what it unlocks" });
+  const pg = p.live?.gem_levels || {};
+  for (const [g, l] of Object.entries(S.live?.gem_levels || {}))
+    if (pg[g] != null && l > pg[g]) out.push({ kind: "gem", art: img(skillArt(g) || gemArt(g), g, "gemph"), title: `${g} reached level ${l}` });
+  for (const g of S.owned.gems) if (!p.owned.gems.includes(g)) out.push({ kind: "gem", art: img(skillArt(g) || gemArt(g), g, "gemph"), title: `New skill: ${g}` });
+  for (const k of S.owned.supports) if (!p.owned.supports.includes(k)) {
+    const [sk, sup] = k.split("/");
+    out.push({ kind: "gem", art: pairArt(sk, sup), title: `${sup} socketed`, sub: `In ${sk}` });
+  }
+  const dn = S.owned.nodes.length - p.owned.nodes.length;
+  if (dn > 0) out.push({ kind: "tree", art: NODE_ART, title: dn === 1 ? "Passive point taken" : `${dn} passive points taken`, sub: S.gap?.tree?.guide_points ? `${S.gap.tree.have} of ${S.gap.tree.guide_points} guide points` : "" });
+  const was = Object.fromEntries((p.act_steps || []).map((x) => [x.id, x.status]));
+  for (const x of S.act_steps || []) if (x.status === "done" && was[x.id] && was[x.id] !== "done") out.push({ kind: "done", art: CHECK_ART, title: "Done", sub: x.short || x.text });
+  // new tips in "Do this next": what to do with a gem you picked up, gear in your bag, unspent points
+  const tipKey = (a) => a.kind + ":" + a.title, had = new Set((p.actions || []).map(tipKey));
+  for (const a of S.actions || []) {
+    if (!(["cut_gem", "level_gem", "cut_support", "passive"].includes(a.kind) || a.bag) || had.has(tipKey(a))) continue;
+    const sub = a.kind === "passive" ? a.detail : a.bag ? (a.detail || "").split(". ")[0].replace(/\.?$/, ".") : a.uncut ? `For your ${a.uncut}.` : a.detail;
+    out.push({ kind: a.kind === "passive" ? "tree" : "gem", art: typeof actionArt === "function" ? actionArt(a) : "", title: a.title, sub });
+  }
+  if (!out.length) return;
+  const show = out.length > 4 ? [...out.slice(0, 3), { kind: "done", art: CHECK_ART, title: `And ${out.length - 3} more changes` }] : out;
+  show.forEach((t, i) => setTimeout(() => toast(t), i * 180));
+  if (!S.alerts.some((a) => a.id > (lastAlertId ?? 0))) beep(false);
+}
 
 // ---------- data ----------
 function fmt(iso) { return new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
@@ -176,7 +246,7 @@ async function refresh() {
   try {
     S = await (await fetch("/api/state")).json();
     if (!G || G.folder !== S.guide_folder) { G = await (await fetch("/api/guide-data")).json(); lastKey = ""; drawGuide(); }
-    drawSide(); drawAlerts(); drawSync();
+    diffToasts(); drawSide(); drawAlerts(); drawSync(); drawNotice();
     // redraw the rest only when something changed, so hover and scroll positions stay put
     const key = JSON.stringify([S.level, S.area_id, S.act, S.next, S.act_steps.map((s) => s.status), S.build?.saved_at, S.owned, pageAct,
       S.live?.uncut, S.live?.gem_levels, S.live?.gear, S.actions]);
@@ -187,6 +257,7 @@ async function refresh() {
       drawActTabs();
       PAGES.forEach((draw) => { try { draw(); } catch (err) { console.error(err); } });
       if (window.treeNeedsReload) treeNeedsReload();
+      tween();
     }
     $("conn").textContent = "Live"; $("conn").className = "conn ok";
   } catch (e) {
@@ -206,3 +277,46 @@ async function copyText(text) {
   if (!ok) { try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = false; } }
   return ok;
 }
+
+// ---------- notice bar and nav badges: things waiting on you, on every page ----------
+const NOTICE_SVG = {
+  tree: '<svg viewBox="0 0 20 20"><circle cx="10" cy="4" r="2"/><circle cx="4" cy="15" r="2"/><circle cx="16" cy="15" r="2"/><path d="M10 6v4m0 0l-5 4m5-4l5 4"/></svg>',
+  gem: '<svg viewBox="0 0 20 20"><path d="M10 2l6 4v8l-6 4-6-4V6z"/></svg>',
+  gear: '<svg viewBox="0 0 20 20"><path d="M4 16L14 6m-2-3l5 5-2 2-5-5zM3 17l2-1 1-2-1-1-2 1z"/></svg>',
+  warn: '<svg viewBox="0 0 20 20"><path d="M10 3l8 14H2zM10 8v4M10 14.5v.5"/></svg>',
+};
+function noticeItems() {
+  const acts = S.actions || [], out = [];
+  const pas = acts.find((a) => a.kind === "passive");
+  if (pas) out.push({ page: "tree", kind: "tree", n: +(pas.title.match(/\d+/) || [1])[0], text: pas.title, sub: pas.nodes?.[0]?.name ? `Next: ${pas.nodes[0].name}` : "" });
+  const uses = acts.filter((a) => ["cut_gem", "level_gem", "cut_support"].includes(a.kind) && !/^Keep /.test(a.title));
+  const gems = uses.reduce((n, a) => n + Math.max(1, a.cuts?.length || 1), 0);
+  if (gems) out.push({ page: "skills", kind: "gem", n: gems, text: `${gems} uncut gem${gems > 1 ? "s" : ""} to use`, sub: uses[0].title });
+  const moves = acts.filter((a) => a.kind === "swap_support");
+  if (moves.length) out.push({ page: "skills", kind: "gem", n: moves.length, text: moves.length > 1 ? `${moves.length} supports to fix` : moves[0].title, sub: "" });
+  const bag = acts.filter((a) => a.kind === "gear" && /^(Equip|Identify|Wear)/.test(a.title));
+  if (bag.length) out.push({ page: "gear", kind: "gear", n: bag.length, text: bag[0].title, sub: bag.length > 1 ? `and ${bag.length - 1} more from your bag` : "From your bag" });
+  const lv = acts.find((a) => a.kind === "level");
+  if (lv) out.push({ page: "now", kind: "warn", n: 0, text: lv.title, sub: "" });
+  return out;
+}
+function drawNotice() {
+  const items = noticeItems(), box = $("notice");
+  const page = (location.hash || "#now").slice(1);
+  box.hidden = !items.length || page === "tree";
+  const html = items.map((x) => `<a class="nt ${x.kind}" href="#${x.page}"><span class="nt-ico">${NOTICE_SVG[x.kind]}</span>
+    <span class="nt-t"><b>${esc(x.text)}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ""}</span></a>`).join("");
+  if (html !== drawNotice.last) { box.innerHTML = html; drawNotice.last = html; }  // redraw only on change, so the fade-in plays once
+  // a count on each nav link that has something waiting
+  const counts = {};
+  items.forEach((x) => { if (x.n) counts[x.page] = (counts[x.page] || 0) + x.n; });
+  document.querySelectorAll("#nav a[data-page]").forEach((a) => {
+    let b = a.querySelector(".nav-badge");
+    const n = counts[a.dataset.page];
+    if (!n) { b?.remove(); return; }
+    if (!b) { b = document.createElement("span"); b.className = "nav-badge"; a.appendChild(b); }
+    if (b.textContent !== String(n)) { b.textContent = n; b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); }
+    b.classList.toggle("tree", a.dataset.page === "tree");
+  });
+}
+window.addEventListener("hashchange", () => S && drawNotice());

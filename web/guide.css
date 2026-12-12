@@ -4,7 +4,7 @@
 .gh-stats { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; font-size: 13px; color: var(--muted); }
 .gh-stats b { color: var(--text); font-weight: 650; }
 
-.gd-rule { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 18px; border-radius: var(--radius); border: 1px solid rgba(201,162,74,.4); background: linear-gradient(90deg, rgba(201,162,74,.12), rgba(201,162,74,.02)); }
+.gd-rule { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 18px; border-radius: var(--radius); border: 1px solid rgba(201,162,74,0.22); background: linear-gradient(90deg, rgba(201,162,74,.12), rgba(201,162,74,.02)); }
 .gd-rule-ico svg { width: 26px; height: 26px; fill: none; stroke: var(--gold-2); stroke-width: 1.6; stroke-linejoin: round; display: block; }
 .gd-rule div { display: flex; flex-direction: column; gap: 2px; }
 .gd-rule span { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--gold); }

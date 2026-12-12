@@ -42,12 +42,13 @@
     </nav>
 
     <div class="side-foot">
-      <button class="btn ghost small" id="sound">Sound off</button>
+      <div class="side-btns"><button class="btn ghost small" id="sound">Sound off</button><button class="btn ghost small" id="help-btn" title="Show the welcome tour again">How it works</button></div>
       <div class="conn" id="conn">Connecting...</div>
     </div>
   </aside>
 
   <main class="main">
+    <div class="notice" id="notice" hidden></div>
     <!-- NOW -->
     <section class="page" id="page-now">
     </section>
@@ -94,6 +95,7 @@
 
   <div class="pop" id="pop"></div>
   <script src="/core.js"></script>
+  <script src="/help.js"></script>
   <script src="/now.js"></script>
   <script src="/steps.js"></script>
   <script src="/skills.js"></script>

@@ -9,6 +9,7 @@ $("page-gear").innerHTML = `
         </div>
         <div class="card g-cmp" id="g-cmp"></div>
       </div>
+      <div class="card g-bag-card" id="g-bag"></div>
       <div class="g-bottom">
         <div class="card g-dag-card">
           <div class="card-head"><h2>Dagger path</h2><span id="g-dag-info"></span></div>
@@ -222,7 +223,7 @@ const rar = (my) => (my?.rarity || "none").toLowerCase();
 
 function drawGear() {
   if (!S || !G) return;
-  gearKey = JSON.stringify([S.live?.gear || S.build?.items || null, S.level, curAct("gear"), (S.actions || []).filter((a) => a.kind === "gear")]);
+  gearKey = JSON.stringify([S.live?.gear || S.build?.items || null, S.level, curAct("gear"), (S.actions || []).filter((a) => a.kind === "gear"), S.bag_check || null]);
   const n = curAct("gear"), guide = gearFor(n), { items: mine, src } = myItems();
   const ups = pickUpgrades(mine, guide);
   if (!gearSel) gearSel = ups[0]?.sl.key || "mainHand";
@@ -247,16 +248,36 @@ function drawGear() {
   $("g-doll").innerHTML = SLOTS.map((sl) => {
     const my = mine[sl.pob], c = checkSlot(sl, my, guide[sl.key]?.item), art = artOf(my);
     const tip = `${sl.name}: ${my ? `${my.base} (${my.rarity})` : "empty"}`;
-    return `<button class="g-slot ${sl.area} ${my ? "has " + rar(my) : "empty"} ${gearSel === sl.key ? "sel" : ""}" data-gslot="${sl.key}" title="${esc(tip)}">
+    const q = (sl.imp > 0 || sl.key === "weaponSet2") ? "q" + c.level : "", up = ups.findIndex((u) => u.sl.key === sl.key);
+    return `<button class="g-slot ${sl.area} ${my ? "has " + rar(my) : "empty"} ${q} ${gearSel === sl.key ? "sel" : ""}" data-gslot="${sl.key}" title="${esc(tip)}">
+      ${up >= 0 ? `<span class="g-upn" title="Upgrade ${up + 1} in the list above">${up + 1}</span>` : ""}
       ${art ? `<img src="${art}" alt="">` : `<span class="g-sil">${SLOT_SVG[sl.svg]}</span>`}
       ${sl.imp > 0 || sl.key === "weaponSet2" ? `<span class="g-pips lv${c.level}" title="${my ? `Matches ${Math.round(c.score * 100)}% of what the guide wants` : "Empty"}"><i></i><i></i><i></i></span>` : ""}
       <span class="g-slot-name ${my ? rar(my) : ""}">${my ? esc(my.base) : esc(sl.name)}</span></button>`;
   }).join("");
 
   drawCompare(mine, guide);
+  drawBagGear();
   drawDaggers(mine);
   $("g-rx").textContent = G.steps.vendor_regex || "(none in this guide)";
   $("g-rx-info").innerHTML = infoBtn("Paste it into a vendor's search box. It highlights flat damage, movement speed, melee skill levels, physical damage, life and resistances.");
+}
+
+// ---------- gear in your bag: equip, identify, wait or sell (poe2helper/bagcheck.py) ----------
+const BAG_TAG = { equip: ["Equip", "ok"], identify: ["Identify", "info"], wait: ["Later", "warn"], sell: ["Sell", "off"] };
+function drawBagGear() {
+  const rows = S.bag_check || [];
+  if (S.live?.read_at && !S.bag_check) { $("g-bag").innerHTML = `<div class="card-head"><h2>In your bag</h2></div><div class="hint">Restart the web UI to turn on the bag check.</div>`; return; }
+  if (!S.live?.read_at) { $("g-bag").innerHTML = `<div class="card-head"><h2>In your bag</h2></div><div class="hint">Start the game and this lists the gear you carry.</div>`; return; }
+  const n = rows.filter((r) => r.verdict === "equip").length;
+  $("g-bag").innerHTML = `<div class="card-head"><h2>In your bag</h2><span class="hint">${rows.length ? (n ? `${n} to equip` : "Nothing to equip") : ""}</span></div>
+    ${rows.length ? `<div class="g-bag-list">${rows.map((r) => {
+      const b = BASES[r.path] || BASE_BY_NAME[r.base] || {}, [t, c] = BAG_TAG[r.verdict] || ["", ""];
+      return `<div class="g-bag-row ${r.verdict}">
+        <span class="g-bag-art ${(r.rarity || "normal").toLowerCase()}">${b.a ? `<img src="${icon(b.a)}" alt="">` : ""}</span>
+        <span class="g-bag-text"><b class="item-name ${(r.rarity || "normal").toLowerCase()}">${esc(r.base)}</b><span>${esc(r.detail)}</span></span>
+        <span class="g-bag-tag ${c}">${t}</span></div>`;
+    }).join("")}</div>` : `<div class="hint">No gear in your bag.</div>`}`;
 }
 
 function itemCard(my, c) {

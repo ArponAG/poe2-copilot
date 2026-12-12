@@ -7,11 +7,18 @@ sync keeps working as before.
 """
 
 import json
+import re
 import threading
 import time
+from pathlib import Path
 
 from .memread import Game, MemError
 from .pob import Build, SkillGroup
+
+# item paths of things you can wear (not gems, flasks, currency or quest items)
+GEAR_PATH = re.compile(r"/(Armours|Weapons|Rings|Amulets|Belts)/")
+FAILS_BEFORE_HINT = 30  # about a minute of failed reads with the game open
+FINDER_HINT = "Offsets may have moved after a patch. Put updated offsets in data/offsets.json."
 
 # memread slot names -> Path of Building 2 slot names (what pob.parse_items gives)
 POB_SLOTS = {"Weapon 1": "Weapon 1", "Offhand 1": "Weapon 2", "Weapon 2": "Weapon 1 Swap", "Offhand 2": "Weapon 2 Swap",
@@ -36,13 +43,14 @@ class MemSync:
         self.last_sig = None
         self.status = {"running": False, "error": None, "read_at": None}
         self.live = {}  # what the Build can't hold: uncut gems in the bag, raw gear mods, unknown nodes
+        self.fails = 0  # failed reads in a row while the game is open
 
     def read(self) -> Build | None:
         if self.game is None:
             try:
                 self.game = Game()
             except MemError as e:
-                self.status.update(running=False, error=str(e))
+                self.status.update(running=False, error=_hint(str(e), "pattern" in str(e).lower()))
                 return None
         g = self.game
         try:
@@ -71,6 +79,8 @@ class MemSync:
                 "uncut": [{"kind": k, "level": lv, "count": n} for (k, lv), n in sorted(uncut.items(), key=lambda x: (x[0][0], x[0][1] or 0))],
                 "gear": {POB_SLOTS[s]: it for s, it in gear.items() if s in POB_SLOTS},
                 "flasks": [x.get("base") for x in gear.get("Flasks", [])] if isinstance(gear.get("Flasks"), list) else [],
+                # gear you carry but don't wear, for the "equip or sell" check (poe2helper/bagcheck.py)
+                "bag_gear": [it for it in bag if GEAR_PATH.search(it["path"])],
                 "gem_levels": {x["name"]: x["level"] for x in gems if x["level"]},
                 "xp": player["xp"],
                 "area_level": player["area_level"],
@@ -78,12 +88,16 @@ class MemSync:
             }
         except MemError as e:
             # loading screen, or the game closed: try again next time, reopen if it's gone
-            self.status.update(error=str(e))
             if "isn't running" in str(e) or "can't open" in str(e) or not _alive(g):
                 g.close()
                 self.game = None
-                self.status["running"] = False
+                self.fails = 0
+                self.status.update(running=False, error=str(e))
+                return None
+            self.fails += 1
+            self.status.update(error=_hint(str(e), self.fails >= FAILS_BEFORE_HINT))
             return None
+        self.fails = 0
         self.status.update(running=True, error=None, read_at=time.strftime("%H:%M:%S"))
         return b
 
@@ -93,7 +107,7 @@ class MemSync:
             return False
         self.live = {**self._live, "read_at": self.status["read_at"]}
         sig = json.dumps([b.level, sorted(b.nodes), [(s.actives, s.supports) for s in b.skills], b.items,
-                          self._live["uncut"], self._live["gem_levels"]], sort_keys=True)
+                          self._live["uncut"], self._live["gem_levels"], self._live["bag_gear"]], sort_keys=True)
         if not force and sig == self.last_sig:
             return False
         first = self.last_sig is None
@@ -111,6 +125,10 @@ class MemSync:
 
     def start(self):
         threading.Thread(target=self.loop, daemon=True).start()
+
+
+def _hint(error: str, broken: bool) -> str:
+    return f"{error}. {FINDER_HINT}" if broken else error
 
 
 def _alive(g: Game) -> bool:

@@ -34,9 +34,11 @@ from poe2helper.pob import TREE_PATH, PobError, Tree, decode_code, parse_build
 from poe2helper.pobsync import PobSync
 from poe2helper.memsync import MemSync
 from poe2helper.advisor import next_actions, tier_of
+from poe2helper.bagcheck import check as bag_check
 from poe2helper.progress import Progress
 from poe2helper.treeview import tree_view
 from poe2helper.roadmap import roadmap
+from poe2helper.history import History
 from poe2helper.watcher import LogWatcher
 
 ROOT = Path(__file__).parent
@@ -63,6 +65,8 @@ class App:
         self.last_build = json.loads(LAST_BUILD.read_text(encoding="utf-8")) if LAST_BUILD.exists() else None
         self.owned = Owned(DATA / "owned.json", character)
         self.watcher = LogWatcher(log_path, DATA / "state.json", character, on_event=self.on_event)
+        self.history = History(log_path, character)
+        self.history_lock = threading.Lock()
         self.watcher.run(follow=False)  # catch up, no alerts for old lines
         self.use_guide(guide_name)
         threading.Thread(target=self.watcher.run, kwargs={"follow": True}, daemon=True).start()
@@ -160,6 +164,20 @@ class App:
             except Exception as e:  # the advisor must never break the page
                 out["actions"] = []
                 out["actions_error"] = str(e)
+            # gear in your bag: equip, identify, wait or sell; equips and identifies join "Do this next"
+            try:
+                live = out["live"] or {}
+                out["bag_check"] = bag_check(live.get("bag_gear") or [], live.get("gear") or {},
+                                             (self.guide_data().get("assets") or {}).get("gear_priorities") or [],
+                                             self.guide.get("dagger_bases") or [], level or 1)
+            except Exception as e:
+                out["bag_check"], out["bag_check_error"] = [], str(e)
+            bag_acts = [{"id": f"bag-{i}", "kind": "gear", "title": r["title"], "detail": r["detail"],
+                         "icon": {"type": "item", "slot": r["slot"]}, "slot": r["slot"], "bag": True, "unsure": False}
+                        for i, r in enumerate(out["bag_check"]) if r["verdict"] in ("equip", "identify")][:3]
+            if bag_acts:
+                at = next((i for i, a in enumerate(out["actions"]) if a["kind"] == "gear"), len(out["actions"]))
+                out["actions"][at:at] = bag_acts
             return out
 
     def build_summary(self):
@@ -279,6 +297,12 @@ class App:
         self.use_guide(p["folder"])
         return {"ok": True, "folder": p["folder"]}
 
+    def history_json(self) -> dict:
+        with self.history_lock:
+            points = self.history.points()
+        acts = [{"act": a["act"], "levels": a.get("level_range"), "title": a.get("title")} for a in self.guide.get("acts", [])]
+        return {"points": points, "acts": acts, "character": self.history.character}
+
     def roadmap_json(self) -> dict:
         path = GUIDE_DIR / self.guide_name / "tree.json"
         tree_guide = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
@@ -377,6 +401,8 @@ def make_handler(app: App):
                     if rep:
                         rep = {**rep, "act": lb.get("act"), "source": lb.get("source"), "saved_at": lb.get("saved_at")}
                     return self.send_json(rep)
+                if path == "/api/history":
+                    return self.send_json(app.history_json())
                 if path == "/api/roadmap":
                     return self.send_json(app.roadmap_json())
                 if path == "/api/act-steps":

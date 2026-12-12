@@ -14,8 +14,10 @@ Pointer chain (PoE2 1.0, GameHelper2 3.0.2):
 
 import ctypes
 import ctypes.wintypes as wt
+import json
 import re
 import struct
+from pathlib import Path
 
 PROCESS_VM_READ = 0x0010
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -33,6 +35,7 @@ OFF = {
     "area_level": 0x0CC,
     "area_serverdata": 0x5C8,      # LocalPlayerStruct.ServerDataPtr
     "area_player": 0x5C8 + 0x20,   # LocalPlayerStruct.LocalPlayerPtr
+    "sd_player_vec": 0x48,         # ServerData: StdVector of player data ptrs, the first is you
     "entity_details": 0x08,        # ItemStruct.EntityDetailsPtr
     "entity_components": 0x10,     # ItemStruct.ComponentListPtr (StdVector of ptrs)
     "details_path": 0x08,          # EntityDetails.name (StdWString)
@@ -53,7 +56,7 @@ OFF = {
     "mod_values": 0x00, "mod_row": 0x28,
     # Found by diffing memory around a passive point (not in GameHelper2). PoE2 1.0, 2026-12-12.
     # [player data + 0x7910] is an object; +0x1B8 is a StdVector of u32, low 16 bits = node id
-    # (the same ids as PoB2 and tree_data.json), sorted. The class start isn't in it.
+    # (the same ids as PoB2 and tree_data.json). Not sorted: the high 16 bits vary. The class start isn't in it.
     "psd_passive_obj": 0x7910,
     "passive_vec": 0x1B8,
     # Skill gems are items in inventory 47 (item-granted skills in 75). Each gem's Sockets
@@ -64,6 +67,35 @@ OFF = {
     "sockets_last": 0x58,
     "skillgem_level": 0x24,        # SkillGem component: gem level (1, 2, 3...)
 }
+
+OFF_DEFAULT = dict(OFF)
+OVERRIDES_PATH = Path(__file__).resolve().parent.parent / "data" / "offsets.json"
+
+
+def load_overrides(path: Path = OVERRIDES_PATH) -> dict:
+    """Merge data/offsets.json into OFF, if it exists. Returns the keys it changed.
+
+    The file holds {"offsets": {"player_level": "0x214", ...}}. Values may be ints or hex strings.
+    Unknown keys and bad values are ignored, so a broken file can't stop the app.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    applied = {}
+    for key, val in (data.get("offsets") or {}).items() if isinstance(data, dict) else ():
+        if key not in OFF:
+            continue
+        try:
+            val = int(val, 0) if isinstance(val, str) else int(val)
+        except (TypeError, ValueError):
+            continue
+        OFF[key] = val
+        applied[key] = val
+    return applied
+
+
+OVERRIDES = load_overrides()
 
 # InventoryName ids from GameHelper2 RemoteEnums/InventoryName.cs
 GEAR_SLOTS = {2: "Body Armour", 3: "Weapon 1", 4: "Offhand 1", 5: "Helmet", 6: "Amulet", 7: "Ring 1",
@@ -262,7 +294,10 @@ class Game:
 
     def player_data(self) -> int:
         sd = self.ptr(self.area() + OFF["area_serverdata"])
-        return struct.unpack("<Q", self.vector(sd + 0x48, 8, 16)[0])[0]
+        vec = self.vector(sd + OFF["sd_player_vec"], 8, 16)
+        if not vec:
+            raise MemError("no player data")
+        return struct.unpack("<Q", vec[0])[0]
 
     def passives(self) -> list[int]:
         obj = self.ptr(self.player_data() + OFF["psd_passive_obj"])
@@ -327,7 +362,8 @@ class Game:
         return out
 
     def bag(self) -> list[dict]:
-        """Items in the main inventory (id 1), one per item: {base, path, rarity, level}."""
+        """Items in the main inventory (id 1), one per item: {base, path, rarity, level}, plus
+        implicit/explicit/enchant mod lists like gear() has, when the item has them."""
         out = []
         for ent in self._inventory_entities(1):
             try:
@@ -335,8 +371,10 @@ class Game:
             except MemError:
                 continue
             m = re.search(r"\(Level (\d+)\)", it.get("base") or "")
-            out.append({"base": it.get("base") or it["path"].rsplit("/", 1)[-1], "path": it["path"],
-                        "rarity": it.get("rarity", "Normal"), "level": int(m.group(1)) if m else None})
+            row = {"base": it.get("base") or it["path"].rsplit("/", 1)[-1], "path": it["path"],
+                   "rarity": it.get("rarity", "Normal"), "level": int(m.group(1)) if m else None}
+            row.update({k: it[k] for k in ("implicit", "explicit", "enchant") if k in it})
+            out.append(row)
         return out
 
     def item(self, entity: int) -> dict:
@@ -371,8 +409,7 @@ class Game:
         return out
 
     def gear(self) -> dict[str, dict]:
-        sd = self.ptr(self.area() + OFF["area_serverdata"])
-        psd = struct.unpack("<Q", self.vector(sd + 0x48, 8, 16)[0])[0]
+        psd = self.player_data()
         out = {}
         for rec in self.vector(psd + OFF["psd_inventories"], 24, 256):
             inv_id, _, inv = struct.unpack("<iiQ", rec[:16])
@@ -394,6 +431,8 @@ class Game:
 
 
 if __name__ == "__main__":
+    if OVERRIDES:
+        print("offset overrides from data/offsets.json:", {k: hex(v) for k, v in OVERRIDES.items()})
     g = Game()
     print(f"{g.exe} pid {g.pid}, base {g.base:#x}, GameStates static {g.game_states_static:#x}")
     print(g.player())

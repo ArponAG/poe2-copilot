@@ -6,7 +6,7 @@ $("page-now").innerHTML = `
           <div class="card ring-card" id="act-progress"></div>
           <div class="card nw-next" id="nw-guide"></div>
         </div>
-        <div class="card track-card nw-route" id="route-card"><div class="track" id="route"></div></div>
+        <div class="card track-card nw-route" id="route-card"><div class="track-head"><h2 id="route-title">Route</h2><span id="route-pos"></span></div><div class="track" id="route"></div></div>
         <div class="nw-build">
           <a class="card nw-b" href="#skills" id="nw-skills"></a>
           <a class="card nw-b" href="#tree" id="nw-tree"></a>
@@ -43,6 +43,7 @@ const NODE_SVG = '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/><circl
 function actionArt(a) {
   const i = a.icon || {};
   if (a.kind === "cut_support" && a.for) return pairArt(a.for, (a.choices?.[0]?.name) || i.name);
+  if (a.kind === "swap_support" && a.move_to) return pairArt(a.move_to, i.name);
   if (a.kind === "swap_support" && a.for) return pairArt(a.for, a.to || i.name, "swap");
   if (i.type === "skill") return img(skillArt(i.name), i.name, "gemph");
   if (i.type === "support") return img(supportArt(i.name), i.name, "gemph");
@@ -79,24 +80,30 @@ function drawDo() {
   const [top, ...rest] = acts;
   const [tag, tcls] = ACTION_TAG[top.kind] || ["", ""];
   const lvl = top.kind === "level_gem" ? `<span class="lv-jump"><b>${top.from_level}</b><i></i><b>${top.to_level}</b></span>` : "";
+  const fresh = drawDo.last != null && drawDo.last !== top.title;
+  drawDo.last = top.title;
   $("nw-do").innerHTML = head + `
-    <div class="do-top ${top.unsure ? "unsure" : ""}">
+    <div class="do-top ${top.unsure ? "unsure" : ""} ${fresh ? "enter" : ""}">
       <span class="do-art ${tcls}">${actionArt(top)}</span>
       <div class="do-text">
         <div class="do-tags"><span class="tagk ${tcls}">${tag}</span>${top.uncut ? `<span class="uncut-chip">${UNCUT_SVG}${esc(top.uncut)}</span>` : ""}</div>
         <div class="do-title">${esc(top.title)}${lvl}</div>
         <div class="do-detail">${esc(top.detail)}</div>
+        ${howToHtml(top)}
+        ${top.why ? `<div class="do-why"><span>Why</span>${esc(top.why)}</div>` : ""}
         ${choiceChips(top)}
       </div>
       <div class="do-act">${actionButton(top, true)}${askBtn(top)}</div>
     </div>
     <div class="do-list">${rest.map((a) => {
       const [t, c] = ACTION_TAG[a.kind] || ["", ""];
-      return `<div class="do-row ${a.unsure ? "unsure" : ""}">
+      const open = !!howOpen[a.id];
+      return `<div class="do-row ${a.unsure ? "unsure" : ""}" data-how-id="${esc(a.id)}">
         <span class="dr-art ${c}">${actionArt(a)}</span>
-        <div class="dr-text"><b>${esc(a.title)}</b><span>${esc(a.detail)}</span></div>
+        <div class="dr-text"><b>${esc(a.title)}</b><span>${esc(a.detail)}${a.why ? ` <em class="dr-why">Why: ${esc(a.why)}</em>` : ""}</span></div>
         <span class="tagk ${c}">${t}</span>
-        <div class="dr-act">${askBtn(a)}${actionButton(a, false)}</div>
+        <div class="dr-act">${howBtn(a).replace('class="how-btn"', `class="how-btn ${open ? "on" : ""}"`)}${askBtn(a)}${actionButton(a, false)}</div>
+        ${howToHtml(a, open)}
       </div>`;
     }).join("")}</div>`;
 }
@@ -122,10 +129,26 @@ function drawGuideNext() {
       : `<p class="empty">That's every step for this act.</p>`}`;
 }
 
+// total experience for each level (PoE2 uses the PoE1 table); index = level
+const XP = [0, 0, 525, 1760, 3781, 7184, 12186, 19324, 29377, 43181, 61693, 85990, 117506, 157384, 207736, 269997,
+  346462, 439268, 551295, 685171, 843709, 1030734, 1249629, 1504995, 1800847, 2142652, 2535122, 2984677, 3496798,
+  4080655, 4742836, 5490247, 6334393, 7283446, 8384398, 9541110, 10874351, 12361842, 14018289, 15859432, 17905634,
+  20171471, 22679999, 25456123, 28517857, 31897771, 35621447, 39721017, 44225461, 49176560, 54607467, 60565335,
+  67094245, 74247659, 82075627, 90631041, 99984974, 110197515, 121340161, 133497202, 146749362, 161191120,
+  176922628, 194049893, 212684946, 232956711, 255001620, 278952403, 304972236, 333233648, 363906163, 397194041,
+  433312945, 472476370, 514937180, 560961898, 610815862, 664824416, 723298169, 786612664, 855129128, 929261318,
+  1009443795, 1096169525, 1189918242, 1291270350, 1400795257, 1519130326, 1646943474, 1784977296, 1934009687, 2094900291];
+// how far into the current level you are, 0 to 1, or null without live data
+function xpFrac() {
+  const x = S.live?.xp, l = S.level;
+  if (x == null || !l || l >= XP.length - 1 || x < XP[l]) return null;
+  return Math.min(1, (x - XP[l]) / (XP[l + 1] - XP[l]));
+}
+
 function drawActProgress() {
   const a = actData(S.act);
   const [lo, hiRaw] = a.level_range;
-  const hi = hiRaw || lo + 10, lvl = S.level || lo;
+  const hi = hiRaw || lo + 10, lvl = S.level || lo, xf = xpFrac();
   const frac = (v) => Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
   const R = 64, C = 2 * Math.PI * R, SWEEP = 0.75;   // a 270 degree ring
   const pt = (f) => { const ang = (135 + 270 * f) * Math.PI / 180; return [80 + R * Math.cos(ang), 80 + R * Math.sin(ang)]; };
@@ -137,13 +160,14 @@ function drawActProgress() {
     <div class="ring-wrap">
       <svg viewBox="0 0 160 160" class="ring">
         <circle cx="80" cy="80" r="${R}" class="ring-bg" stroke-dasharray="${C * SWEEP} ${C}" transform="rotate(135 80 80)"/>
-        <circle cx="80" cy="80" r="${R}" class="ring-fg" stroke-dasharray="${C * SWEEP * frac(lvl)} ${C}" transform="rotate(135 80 80)"/>
+        <circle cx="80" cy="80" r="${R}" class="ring-fg" stroke-dasharray="${(C * SWEEP * frac(lvl + (xf || 0))).toFixed(2)} ${C}" transform="rotate(135 80 80)"/>
         ${marks.map((m) => { const l = m.trigger?.level || m.min_level; const [x, y] = pt(frac(l)); return `<circle cx="${x}" cy="${y}" r="5" class="ring-mark ${m.min_level ? "gate" : ""} ${lvl >= l ? "hit" : ""}"><title>Level ${l}: ${esc(shortOf(m))}</title></circle>`; }).join("")}
         <text x="80" y="82" class="ring-num">${lvl}</text>
         <text x="80" y="104" class="ring-sub">of ${hiRaw ?? "?"}</text>
       </svg>
       <div class="ring-act">${esc(a.title.replace(/\s*\(.*\)/, ""))}</div>
     </div>
+    ${xf != null ? `<div class="xp-line" title="${(S.live.xp - XP[lvl]).toLocaleString()} of ${(XP[lvl + 1] - XP[lvl]).toLocaleString()} experience"><span class="xp-bar"><i style="width:${(xf * 100).toFixed(1)}%"></i></span><span>${Math.floor(xf * 100)}% to level ${lvl + 1}</span></div>` : ""}
     <div class="mini-stats">
       <div title="Guide steps done this act"><svg viewBox="0 0 20 20"><path d="M4 10l4 4 8-8"/></svg><b>${done}/${S.act_steps.length}</b></div>
       <div title="Zones seen this act"><svg viewBox="0 0 20 20"><path d="M10 18s6-5.2 6-10a6 6 0 10-12 0c0 4.8 6 10 6 10z"/></svg><b>${zonesSeen}/${a.zones.length}</b></div>
@@ -193,8 +217,9 @@ function drawRoute() {
       <div class="tz-lvl">${z.town ? "town" : z.side ? "side area" : z.area_level}</div>
     </div>`;
   }).join("")}</div>`;
-  const hereEl = $("route").querySelector(".tz.here");
-  if (hereEl && !drawRoute.scrolled) { hereEl.scrollIntoView({ inline: "center", block: "nearest" }); drawRoute.scrolled = true; }
+  const real = zones.filter((z) => !z.town), at = real.findIndex((z) => z.area_id === S.area_id);
+  $("route-title").textContent = `Act ${a.act} route`;
+  $("route-pos").innerHTML = at >= 0 ? `Zone <b>${at + 1}</b> of ${real.length}` : `${real.length} zones`;
 }
 
 const ownsGem = (skill) => S.owned.gems.includes(skill);

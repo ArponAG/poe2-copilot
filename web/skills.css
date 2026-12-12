@@ -13,7 +13,7 @@
 #page-skills h3 { font-size: 13px; font-weight: 600; margin: 0 0 10px; color: var(--text); }
 
 /* ---------- section 1: what to do ---------- */
-.sk-todo { padding: 18px 20px; background: linear-gradient(180deg, rgba(201,162,74,.07), var(--panel) 120px); border-color: rgba(201,162,74,.28); }
+.sk-todo { padding: 18px 20px; background: linear-gradient(180deg, rgba(201,162,74,.07), var(--panel) 120px); border-color: rgba(201,162,74,0.154); }
 .sk-todo .card-head { margin-bottom: 12px; }
 .sk-todo h2 { font-size: 17px; }
 .sk-head-info { margin-left: auto; }
@@ -40,8 +40,8 @@
 /* action rows */
 .sk-acts { display: flex; flex-direction: column; gap: 8px; }
 .sk-act { display: grid; grid-template-columns: 170px 1fr auto; gap: 16px; align-items: center; padding: 12px 16px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); }
-.sk-act:first-child { border-color: rgba(201,162,74,.28); background: linear-gradient(100deg, rgba(201,162,74,.10), rgba(201,162,74,.02) 60%), var(--panel-2); }
-.sk-act.swap_support { border-color: rgba(224,106,95,.25); background: linear-gradient(100deg, rgba(224,106,95,.09), rgba(224,106,95,.015) 60%), var(--panel-2); }
+.sk-act:first-child { border-color: rgba(201,162,74,0.154); background: linear-gradient(100deg, rgba(201,162,74,.10), rgba(201,162,74,.02) 60%), var(--panel-2); }
+.sk-act.swap_support { border-color: rgba(224,106,95,0.138); background: linear-gradient(100deg, rgba(224,106,95,.09), rgba(224,106,95,.015) 60%), var(--panel-2); }
 .sk-act.unsure { border-style: dashed; }
 .sa-what { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .sk-arrow svg { width: 26px; height: 12px; fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
@@ -57,13 +57,13 @@
 .sa-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 260px; }
 .sa-side:empty { display: none; }
 .sa-unsure {font-size: 11px; color: var(--warn); }
-.btn.ask { display: inline-flex; align-items: center; gap: 6px; border-color: rgba(201,162,74,.5); color: var(--gold-2); }
+.btn.ask { display: inline-flex; align-items: center; gap: 6px; border-color: rgba(201,162,74,0.275); color: var(--gold-2); }
 .btn.ask svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .btn.ask:hover { background: var(--gold-soft); }
 .ask-hint { font-size: 11.5px; color: var(--muted); text-align: right; line-height: 1.35; }
 .sk-done { display: flex; align-items: center; gap: 8px; color: var(--good); font-size: 13px; padding: 6px 2px; }
 
-.sk-lookout { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; flex-wrap: wrap; }
+.sk-lookout { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; }
 .sk-lookout:empty { display: none; }
 .sk-lookout img, .sk-lookout .ph { width: 24px; height: 24px; }
 .sk-lookout .hint { font-size: 12.5px; }
@@ -74,7 +74,7 @@
 .sk-hex > img, .sk-hex > .ph { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); object-fit: cover; border-radius: 0; }
 .sk-hex.new::before { background: var(--gold); }
 .sk-hex .lv { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); font-size: 10.5px; font-weight: 700; white-space: nowrap; padding: 0 6px; border-radius: 99px; background: #10131a; border: 1px solid var(--line-2); color: var(--text); line-height: 16px; }
-.sk-hex.low .lv { color: var(--bad); border-color: rgba(224,106,95,.5); }
+.sk-hex.low .lv { color: var(--bad); border-color: rgba(224,106,95,0.275); }
 
 /* support icon */
 .sg-sup { display: inline-flex; flex: none; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line-2); background: var(--panel-3); align-items: center; justify-content: center; }
@@ -100,11 +100,11 @@
 
 .sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .sk-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; position: relative; }
-.sk-card.ready { border-color: rgba(108,196,138,.22); background: linear-gradient(160deg, rgba(108,196,138,.07), transparent 55%), var(--panel); }
-.sk-card.partial { border-color: rgba(224,176,79,.2); background: linear-gradient(160deg, rgba(224,176,79,.06), transparent 55%), var(--panel); }
-.sk-card.wrong { border-color: rgba(224,106,95,.24); background: linear-gradient(160deg, rgba(224,106,95,.07), transparent 55%), var(--panel); }
-.sk-card.missing { border-style: dashed; border-color: rgba(127,179,255,.35); background: linear-gradient(180deg, rgba(127,179,255,.05), var(--panel)); }
-.sk-card.wrong { border-color: rgba(224,106,95,.35); }
+.sk-card.ready { border-color: rgba(108,196,138,0.121); background: linear-gradient(160deg, rgba(108,196,138,.07), transparent 55%), var(--panel); }
+.sk-card.partial { border-color: rgba(224,176,79,0.11); background: linear-gradient(160deg, rgba(224,176,79,.06), transparent 55%), var(--panel); }
+.sk-card.wrong { border-color: rgba(224,106,95,0.132); background: linear-gradient(160deg, rgba(224,106,95,.07), transparent 55%), var(--panel); }
+.sk-card.missing { border-style: dashed; border-color: rgba(127,179,255,0.193); background: linear-gradient(180deg, rgba(127,179,255,.05), var(--panel)); }
+.sk-card.wrong { border-color: rgba(224,106,95,0.193); }
 
 .sc-top { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
 .sc-gem { background: none; border: 0; padding: 0 0 6px; cursor: pointer; }
@@ -132,7 +132,7 @@ button.sk-sock:hover { border-color: var(--line-2); }
 .sk-sock.off .sg-sup img { opacity: .45; filter: grayscale(.6); }
 .sk-sock.off .ss-name { color: var(--warn); }
 .sk-sock.off .ss-state { color: var(--warn); }
-.sk-sock.bad { background: rgba(224,106,95,.08); border-color: rgba(224,106,95,.35); cursor: default; }
+.sk-sock.bad { background: rgba(224,106,95,.08); border-color: rgba(224,106,95,0.193); cursor: default; }
 .sk-sock.bad .sg-sup { border-color: var(--bad); }
 .sk-sock.bad .ss-name { color: var(--bad); text-decoration: line-through; text-decoration-color: rgba(224,106,95,.6); }
 .sk-sock.bad .ss-state { color: var(--bad); }
@@ -206,3 +206,75 @@ button.sk-sock:hover { border-color: var(--line-2); }
 .sa-pair { width: 44px; height: 44px; display: inline-flex; }
 .alt-pair { width: 22px; height: 22px; display: inline-flex; margin-right: 2px; }
 .alt-pair .pair, .alt-pair .pair-sk { min-width: 0; min-height: 0; }
+
+/* a support that only needs moving to another skill: blue, not red */
+.sk-sock.bad.move { background: rgba(127,179,255,.07); border-color: rgba(127,179,255,0.165); }
+.sk-sock.bad.move .sg-sup { border-color: #7fb3ff; }
+.sk-sock.bad.move .ss-name { color: var(--text); text-decoration: none; }
+.sk-sock.move .ss-state { color: #7fb3ff; }
+.sk-act.swap_support.move { border-color: rgba(127,179,255,0.121); background: linear-gradient(100deg, rgba(127,179,255,.08), rgba(127,179,255,.015) 60%), var(--panel-2); }
+
+/* why the helper picked this gem, from the guide's skill roles and orders */
+.sa-why { font-size: 12.5px; color: var(--muted); margin-top: 5px; }
+.sa-why span { color: var(--gem); font-weight: 600; margin-right: 6px; text-transform: uppercase; font-size: 10.5px; letter-spacing: .05em; }
+
+/* gem path: the order to get gems and supports in */
+.gp-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 10px; }
+.gp { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.gp-step { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); position: relative; }
+.gp-step .gemph, .gp-step > img { width: 28px; height: 28px; }
+.gp-step .alt-pair { width: 30px; height: 30px; display: inline-block; }
+.gp-t { display: flex; flex-direction: column; line-height: 1.15; }
+.gp-t b { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.gp-t small { font-size: 11px; color: var(--dim); white-space: nowrap; }
+.gp-n { position: absolute; top: -6px; left: -6px; width: 16px; height: 16px; border-radius: 50%; font-size: 9.5px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+  background: var(--panel-3); color: var(--muted); border: 1px solid var(--line-2); }
+.gp-step.next { border-color: rgba(201,162,74,0.22); background: linear-gradient(180deg, rgba(201,162,74,.1), rgba(201,162,74,.02)), var(--panel-2); }
+.gp-step.next .gp-n { background: var(--gold); color: #1b1408; border-color: var(--gold); }
+.gp-step.wait { opacity: .6; }
+.gp-arrow { color: var(--dim); font-size: 16px; line-height: 1; }
+.cut-list { margin-top: 10px; }
+
+/* ---------- skills: groups, links and motion ---------- */
+.sk-groups { display: flex; flex-direction: column; gap: 18px; }
+.sk-group-h { display: flex; align-items: baseline; gap: 10px; margin: 0 2px 10px; }
+.sk-group-h b { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.sk-group-h span { font-size: 12px; color: var(--dim); }
+.sk-group-h i { margin-left: auto; font-style: normal; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.sk-group-h::after { content: ""; flex: 1; height: 1px; background: var(--line); order: 2; align-self: center; margin: 0 4px; }
+.sk-group-h i { order: 3; margin-left: 0; }
+
+/* support pips under the status: one per support, green when socketed */
+.sc-pips { display: inline-flex; gap: 3px; margin-left: 8px; vertical-align: middle; }
+.sc-pips i { width: 12px; height: 4px; border-radius: 2px; background: var(--panel-3); transition: background .4s; }
+.sc-pips i.on { background: var(--good); box-shadow: 0 0 6px rgba(108,196,138,.4); }
+
+/* a link line joining the supports, like the sockets on a gem */
+.sc-socks { position: relative; padding-left: 0; }
+.sc-socks::before { content: ""; position: absolute; left: 19px; top: 14px; bottom: 14px; width: 2px; border-radius: 2px; background: var(--line-2); }
+.sk-card.ready .sc-socks::before { background: linear-gradient(180deg, rgba(108,196,138,.55), rgba(108,196,138,.2)); }
+.sk-sock .sg-sup { position: relative; z-index: 1; background: var(--panel-2); }
+.sk-sock { transition: border-color .2s, background .2s, transform .2s; }
+button.sk-sock:hover { transform: translateX(2px); }
+
+/* cards lift a little on hover; ready cards get a soft glow */
+.sk-card { transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s, border-color .25s; }
+.sk-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,.3); }
+.sk-card.ready:hover { box-shadow: 0 10px 28px rgba(108,196,138,.08), 0 10px 24px rgba(0,0,0,.3); }
+.sk-hex { transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.sk-card:hover .sc-gem .sk-hex { transform: scale(1.06) rotate(-2deg); }
+
+/* the arrow in each gem row flows toward the result */
+.sk-arrow svg path { stroke-dasharray: 3 4; animation: sk-flow 1.1s linear infinite; }
+@keyframes sk-flow { to { stroke-dashoffset: -14; } }
+.sk-act:first-child .sk-arrow svg { filter: drop-shadow(0 0 4px rgba(201,162,74,.5)); }
+
+/* the next step in the gem path breathes */
+.gp-step.next { animation: gp-breathe 2.6s ease-in-out infinite; }
+@keyframes gp-breathe { 50% { box-shadow: 0 0 0 4px rgba(201,162,74,.08), 0 0 16px rgba(201,162,74,.15); } }
+.gp-arrow { animation: gp-nudge 1.8s ease-in-out infinite; }
+@keyframes gp-nudge { 50% { transform: translateX(2px); color: var(--muted); } }
+
+/* fade in one after another when the page opens */
+#page-skills.entering .sk-act, #page-skills.entering .sk-card { animation: sk-in .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes sk-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
