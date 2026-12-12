@@ -9,7 +9,10 @@ $("page-gear").innerHTML = `
         </div>
         <div class="card g-cmp" id="g-cmp"></div>
       </div>
-      <div class="card g-bag-card" id="g-bag"></div>
+      <div class="g-own">
+        <div class="card g-bag-card" id="g-bag"></div>
+        <div class="card g-bag-card g-stash-card" id="g-stash"></div>
+      </div>
       <div class="g-bottom">
         <div class="card g-dag-card">
           <div class="card-head"><h2>Dagger path</h2><span id="g-dag-info"></span></div>
@@ -223,7 +226,7 @@ const rar = (my) => (my?.rarity || "none").toLowerCase();
 
 function drawGear() {
   if (!S || !G) return;
-  gearKey = JSON.stringify([S.live?.gear || S.build?.items || null, S.level, curAct("gear"), (S.actions || []).filter((a) => a.kind === "gear"), S.bag_check || null]);
+  gearKey = JSON.stringify([S.live?.gear || S.build?.items || null, S.level, curAct("gear"), (S.actions || []).filter((a) => a.kind === "gear"), S.bag_check || null, S.stash_check || null, S.stash_seen]);
   const n = curAct("gear"), guide = gearFor(n), { items: mine, src } = myItems();
   const ups = pickUpgrades(mine, guide);
   if (!gearSel) gearSel = ups[0]?.sl.key || "mainHand";
@@ -257,7 +260,7 @@ function drawGear() {
   }).join("");
 
   drawCompare(mine, guide);
-  drawBagGear();
+  drawBagGear(); drawStashGear();
   drawDaggers(mine);
   $("g-rx").textContent = G.steps.vendor_regex || "(none in this guide)";
   $("g-rx-info").innerHTML = infoBtn("Paste it into a vendor's search box. It highlights flat damage, movement speed, melee skill levels, physical damage, life and resistances.");
@@ -276,8 +279,28 @@ function drawBagGear() {
       return `<div class="g-bag-row ${r.verdict}">
         <span class="g-bag-art ${(r.rarity || "normal").toLowerCase()}">${b.a ? `<img src="${icon(b.a)}" alt="">` : ""}</span>
         <span class="g-bag-text"><b class="item-name ${(r.rarity || "normal").toLowerCase()}">${esc(r.base)}</b><span>${esc(r.detail)}</span></span>
+        ${["equip", "identify", "wait"].includes(r.verdict) ? whereGrid(r.pos, r.grid) || "<span></span>" : "<span></span>"}
         <span class="g-bag-tag ${c}">${t}</span></div>`;
     }).join("")}</div>` : `<div class="hint">No gear in your bag.</div>`}`;
+}
+
+// ---------- gear in stash tabs you've opened ----------
+function drawStashGear() {
+  const rows = S.stash_check || [], tabs = S.stash_seen || 0;
+  const head = `<div class="card-head"><h2>In your stash</h2><span class="hint">${tabs ? `${tabs} tab${tabs === 1 ? "" : "s"} checked` : ""}</span>${stashButtons(tabs)}</div>`;
+  if (!tabs) {
+    $("g-stash").innerHTML = head + `<div class="g-stash-empty"><span class="hw-ico">${HW_ICON.town}</span>
+      <div><b>Open your stash in town</b><span>The game only shows the app a stash tab once you open it. Click through your tabs once, then press Check now. The tabs stay readable after you leave town, until you close the game.</span></div></div>`;
+    return;
+  }
+  $("g-stash").innerHTML = head + (rows.length ? `<div class="g-bag-list">${rows.map((r) => {
+      const b = BASES[r.path] || BASE_BY_NAME[r.base] || {}, [t, c] = BAG_TAG[r.verdict] || ["", ""];
+      return `<div class="g-bag-row ${r.verdict}">
+        <span class="g-bag-art ${(r.rarity || "normal").toLowerCase()}">${b.a ? `<img src="${icon(b.a)}" alt="">` : ""}</span>
+        <span class="g-bag-text"><b class="item-name ${(r.rarity || "normal").toLowerCase()}">${esc(r.base)}</b><span>${esc(r.detail)}${r.seen_at ? ` <i class="g-seen">At ${whereText(r.pos) || "a spot"} of the tab you opened ${esc(r.seen_at.slice(5))}</i>` : ""}</span></span>
+        ${whereGrid(r.pos, r.grid) || "<span></span>"}
+        <span class="g-bag-tag ${c}">${r.verdict === "equip" ? "Wear it" : t}</span></div>`;
+    }).join("")}</div>` : `<div class="hint">Nothing in the tabs you opened beats what you wear. Open more tabs to check them too.</div>`);
 }
 
 function itemCard(my, c) {

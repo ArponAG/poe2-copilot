@@ -137,6 +137,11 @@ def main():
         links = [c["id"] if isinstance(c, dict) else c for c in as_list(n.get("connections"))]
         links += [x for x in as_list(n.get("out")) + as_list(n.get("in")) if isinstance(x, (int, str))]
         entry["links"] = sorted({int(x) for x in links})
+        # each link's curve: 0 is a straight line; otherwise the orbit radius index, and its sign says which way it bends
+        arcs = {str(int(c["id"])): int(c["orbit"]) for c in as_list(n.get("connections"))
+                if isinstance(c, dict) and c.get("orbit") not in (None, 0)}
+        if arcs:
+            entry["arcs"] = arcs
         nodes[nid] = entry
     # make links two-way
     for nid, n in nodes.items():

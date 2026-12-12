@@ -1,130 +1,22 @@
-// ---------- NEXT STEPS ----------
-// Your build's road from where you are to the endgame, act by act.
-// "Right now" comes from the live advisor; the road comes from /api/roadmap.
-$("page-steps").innerHTML = `
-  <div class="page-head"><h1>Next steps</h1><span class="ns-where" id="ns-where"></span></div>
-  <section class="ns-now" id="ns-now"></section>
-  <section class="card ns-pace" id="ns-pace"></section>
-  <section class="card ns-road">
-    <div class="card-head"><h2>Your road to the endgame</h2><span class="hint">Every change to your build, in the order you meet it</span></div>
-    <div id="ns-road"></div>
-  </section>
-  <section class="card ns-end" id="ns-end"></section>`;
+// ---------- pace and endgame ----------
+// Two cards that used to live on the Next steps page: "Your pace" on the Now page
+// (level over play time) and "Endgame" on the Guide page. Both mount into
+// containers those pages' markup provides: #ns-pace and #ns-end.
 
-let RM = null, nsKey = "", nsOpen = JSON.parse(localStorage.getItem("nsOpen") || "{}"), nsShowDone = {};
-let nsView = localStorage.getItem("nsView") || "kind";
-// the groups in the "By kind" view, in this order
-const NS_GROUPS = [
-  { key: "gem", title: "Skill gems", kinds: ["gem"], ico: '<svg viewBox="0 0 20 20"><path d="M10 2l7 4v8l-7 4-7-4V6z"/></svg>' },
-  { key: "support", title: "Supports", kinds: ["support"], ico: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/></svg>' },
-  { key: "passive", title: "Passive points", kinds: ["passive"], ico: '<svg viewBox="0 0 20 20"><circle cx="10" cy="4" r="2"/><circle cx="4" cy="15" r="2"/><circle cx="16" cy="15" r="2"/><path d="M10 6v4l-5 4m5-4l5 4"/></svg>' },
-  { key: "step", title: "Guide steps", kinds: ["step", "quest"], ico: '<svg viewBox="0 0 20 20"><path d="M4 10l4 4 8-8"/></svg>' },
-];
 const NS_SVG = {
-  gear: KIND_SVG.gear, level: KIND_SVG.level, tip: KIND_SVG.tip, quest: KIND_SVG.quest, ascendancy: KIND_SVG.ascendancy,
-  drop: '<svg viewBox="0 0 20 20"><path d="M5 10h10"/></svg>',
+  gear: KIND_SVG.gear, ascendancy: KIND_SVG.ascendancy,
 };
-const NS_LABEL = { step: "Guide step", gem: "Skill", support: "Support", passive: "Passive", quest: "Quest reward" };
-
+let RM = null, nsKey = "";
 async function drawSteps() {
-  if (!$("ns-road")) return;
-  const key = [S.level, S.act, S.owned?.updated_at, JSON.stringify((S.act_steps || []).map((x) => x.status)), G?.folder].join("|");
-  drawNow();
+  drawPace();
+  if (!$("ns-end")) return;
+  const key = [S.level, S.act, S.owned?.updated_at, G?.folder].join("|");
   if (key === nsKey && RM) return;
   nsKey = key;
   try { RM = await (await fetch("/api/roadmap")).json(); } catch { return; }
-  if (RM.error) { $("ns-road").innerHTML = `<p class="error">${esc(RM.error)}</p>`; return; }
-  $("ns-where").innerHTML = `Level <b>${esc(S.level ?? "?")}</b> · Act <b>${esc(RM.act)}</b>`;
-  drawRoad2();
-  drawEnd();
-  drawPace();
+  if (!RM.error) drawEnd();
 }
 PAGES.push(drawSteps);
-
-// the top: what the advisor says to do this minute, up to 3 cards
-function drawNow() {
-  const acts = (S.actions || []).slice(0, 3);
-  const live = S.live && S.live.read_at;
-  if (!acts.length) { $("ns-now").innerHTML = ""; return; }
-  $("ns-now").innerHTML = `<div class="ns-now-head"><h2>Right now</h2><span class="do-src ${live ? "on" : ""}">${live ? "Live from the game" : "From your last sync"}</span></div>
-    <div class="ns-now-grid">${acts.map((a, i) => `<div class="ns-nc ${i === 0 ? "first" : ""} ${a.unsure ? "unsure" : ""}">
-      <span class="ns-nc-art">${typeof actionArt === "function" ? actionArt(a) : ""}</span>
-      <div class="ns-nc-body"><b>${esc(a.title)}</b><span>${esc(a.detail || "")}</span></div>
-      ${typeof actionButton === "function" ? actionButton(a, false) : ""}</div>`).join("")}</div>`;
-}
-
-function entryArt(e) {
-  if (e.kind === "passive") return `<span class="ns-art round">${img(e.icon, e.title)}</span>`;
-  if (e.kind === "support") return `<span class="ns-art pairbox">${pairArt(e.skill, e.support)}</span>`;
-  if (e.kind === "gem") return `<span class="ns-art ${e.drop ? "drop" : ""}">${img(skillArt(e.skill) || gemArt(e.skill), e.skill, "gemph")}</span>`;
-  if (e.kind === "step" && e.gem) return `<span class="ns-art">${img(gemArt(e.gem) || skillArt(e.gem), e.gem, "gemph")}</span>`;
-  if (e.kind === "quest") return `<span class="ns-art svg">${NS_SVG.quest}</span>`;
-  return `<span class="ns-art svg">${NS_SVG[e.sub] || NS_SVG.tip}</span>`;
-}
-
-function entryRow(e, byKind) {
-  const sub = [byKind ? (e.level ? `Lv ${e.level}` : null) : NS_LABEL[e.kind], e.zone, e.kind === "passive" && e.points ? `guide point ${e.points}` : null].filter(Boolean).join(" · ");
-  const check = e.kind === "step" && !e.auto
-    ? `<button class="gd-check ${e.status === "done" ? "on" : ""}" data-step="${esc(e.id)}" data-done="${e.status !== "done"}" title="${e.status === "done" ? "Mark not done" : "Mark done"}"></button>`
-    : `<span class="gd-check auto ${e.status === "done" ? "on" : ""}" title="${e.status === "done" ? "Done. The helper saw it" : "The helper ticks this when it sees it"}"></span>`;
-  const href = { support: "#skills", gem: "#skills", passive: "#tree" }[e.kind] || (e.sub === "gear" ? "#gear" : "");
-  return `<li class="ns-e ${e.status} ${e.drop ? "drop" : ""}" ${e.kind === "passive" && e.stats ? `title="${esc(e.stats.join("\n"))}"` : ""}>
-    ${check}${entryArt(e)}
-    <span class="ns-e-txt"><b>${esc(e.title)}</b><span>${esc(sub)}</span></span>
-    ${e.status === "now" ? `<span class="ns-now-tag">Now</span>` : ""}
-    ${href && e.status !== "done" ? `<a class="ns-go" href="${href}" title="Open">&rsaquo;</a>` : ""}</li>`;
-}
-
-function drawRoad2() {
-  const lvl = S.level || 1;
-  $("ns-road").innerHTML = `<div class="ns-acts">${RM.acts.map((a) => {
-    const open = nsOpen[a.act] ?? (a.state === "current" || (a.state === "later" && a.act === RM.act + 1));
-    const lv = a.levels[1] ? `Level ${a.levels[0]}-${a.levels[1]}` : `Level ${a.levels[0]}+`;
-    const f = a.total ? a.done / a.total : 0;
-    const head = `<button class="ns-ah" data-ns-act="${a.act}">
-      <span class="ns-dot ${a.state}"></span>
-      <span class="ns-ah-title"><b>Act ${a.act}</b><span>${esc(lv)}</span></span>
-      ${a.state === "current" ? `<span class="gd-here">You are here</span>` : a.state === "past" ? `<span class="gd-done">Done</span>` : "<span></span>"}
-      <span class="ns-ah-prog">${a.empty ? "Not written yet" : `${a.done}/${a.total}`}</span>
-      ${a.empty ? "<span></span>" : `<span class="bp-track"><i style="width:${Math.round(f * 100)}%" class="${f >= 1 ? "full" : ""}"></i></span>`}
-      <span class="ns-chev ${open ? "open" : ""}">&rsaquo;</span></button>`;
-    if (!open || a.empty) return `<div class="ns-act ${a.state}">${head}</div>`;
-
-    const done = a.entries.filter((e) => e.status === "done");
-    const showDone = nsShowDone[a.act];
-    const list = a.entries.filter((e) => showDone || e.status !== "done");
-    const bar = `<div class="ns-bar">
-        <div class="ns-view"><button class="${nsView === "kind" ? "on" : ""}" data-ns-view="kind">By kind</button><button class="${nsView === "level" ? "on" : ""}" data-ns-view="level">By level</button></div>
-        ${done.length ? `<button class="ns-toggle" data-ns-done="${a.act}">${showDone ? "Hide" : "Show"} ${done.length} done</button>` : ""}</div>`;
-    if (nsView === "kind") {
-      const groups = NS_GROUPS.map((g) => {
-        const all = a.entries.filter((e) => g.kinds.includes(e.kind));
-        if (!all.length) return "";
-        const rows = all.filter((e) => showDone || e.status !== "done");
-        const gd = all.filter((e) => e.status === "done").length;
-        return `<div class="ns-grp ${g.key} ${gd === all.length ? "full" : ""}">
-          <div class="ns-grp-h"><span class="ns-grp-ico">${g.ico}</span><b>${g.title}</b><span>${gd}/${all.length}</span></div>
-          ${rows.length ? `<ol class="ns-list">${rows.map((e) => entryRow(e, true)).join("")}</ol>` : `<p class="ns-grp-done">All done</p>`}</div>`;
-      }).join("");
-      return `<div class="ns-act ${a.state} open">${head}<div class="ns-body">${bar}<div class="ns-grps">${groups}</div></div></div>`;
-    }
-    // group by level, with a "you are here" line in the current act
-    let html = "", lastLv = null, hereDone = a.state !== "current";
-    for (const e of list) {
-      if (!hereDone && (e.level || 0) > lvl) {
-        html += `<li class="ns-here"><span>You are here · level ${esc(lvl)}</span></li>`;
-        hereDone = true;
-      }
-      if (e.level !== lastLv) { html += `<li class="ns-lv"><span>Lv ${esc(e.level ?? "?")}</span></li>`; lastLv = e.level; }
-      html += entryRow(e);
-    }
-    if (!hereDone) html += `<li class="ns-here"><span>You are here · level ${esc(lvl)}</span></li>`;
-    return `<div class="ns-act ${a.state} open">${head}
-      <div class="ns-body">${bar}
-        <ol class="ns-list">${html}</ol>
-      </div></div>`;
-  }).join("")}</div>`;
-}
 
 function drawEnd() {
   const e = RM.endgame;
@@ -147,22 +39,6 @@ function drawEnd() {
       </div>
     </div>`;
 }
-
-document.addEventListener("click", (ev) => {
-  const h = ev.target.closest("[data-ns-act]");
-  if (h) {
-    const n = +h.dataset.nsAct, a = RM.acts.find((x) => x.act === n);
-    const was = nsOpen[n] ?? (a.state === "current" || (a.state === "later" && n === RM.act + 1));
-    nsOpen[n] = !was;
-    localStorage.setItem("nsOpen", JSON.stringify(nsOpen));
-    drawRoad2();
-    return;
-  }
-  const v = ev.target.closest("[data-ns-view]");
-  if (v) { nsView = v.dataset.nsView; localStorage.setItem("nsView", nsView); drawRoad2(); return; }
-  const t = ev.target.closest("[data-ns-done]");
-  if (t) { nsShowDone[t.dataset.nsDone] = !nsShowDone[t.dataset.nsDone]; drawRoad2(); }
-});
 
 // ---------- your pace: level over play time, against the area level ----------
 let PACE = null, paceAt = 0;

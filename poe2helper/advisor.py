@@ -79,19 +79,27 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
     level = state.get("level") or 1
     out = []
 
+    # uncut gems in stash tabs you've opened count too, after the bag's; the label says where they are
+    pool = list(live.get("uncut") or []) + list(live.get("stash_uncut") or [])
+    where = {}
+    def _label(u, base):
+        lab = base + (" in your stash" if u.get("where") == "stash" else "")
+        where[lab] = u
+        return lab
+
     # ---- uncut skill gems in your bag: a new guide gem if one fits, else level up a gem you have
     order = _guide_gem_order(guide, act)
     levels = dict(live.get("gem_levels") or {})
     priority = [g for g in guide.get("gem_upgrade_priority", []) if g in owned.gems]
     priority += [g for g, _ in order if g in owned.gems and g not in priority]
     taken_new = set()
-    for u in sorted([x for x in live.get("uncut", []) if x["kind"] in ("skill", "spirit")], key=lambda x: -(x["level"] or 0)):
+    for u in sorted([x for x in pool if x["kind"] in ("skill", "spirit")], key=lambda x: (-(x["level"] or 0), x.get("where") == "stash")):
         lv = u["level"] or 1
         wanted = [(g, a) for g, a in order if g not in owned.gems and g not in taken_new]
         fits = [(g, a) for g, a in wanted if (tier_of(g, "skill") or 99) <= lv]
         blocked = [(g, a) for g, a in wanted if (tier_of(g, "skill") or 0) > lv]
         count = f"{u['count']} x " if u["count"] > 1 else ""
-        label = f"{count}Uncut {'Spirit' if u['kind'] == 'spirit' else 'Skill'} Gem (Level {lv})"
+        label = _label(u, f"{count}Uncut {'Spirit' if u['kind'] == 'spirit' else 'Skill'} Gem (Level {lv})")
         level_up = next((g for g in priority if levels.get(g) and levels[g] < lv), None)
         if fits:
             g, a = fits[0]
@@ -144,9 +152,9 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
     # lowest level first, so higher uncut gems stay free for supports that need them;
     # each uncut gem takes its own support, so two gems never point at the same one
     taken = set()
-    for u in sorted([x for x in live.get("uncut", []) if x["kind"] == "support"], key=lambda x: x["level"] or 1):
+    for u in sorted([x for x in pool if x["kind"] == "support"], key=lambda x: (x["level"] or 1, x.get("where") == "stash")):
         lv = u["level"] or 1
-        label = f"{u['count']} x Uncut Support Gem (Level {lv})" if u["count"] > 1 else f"Uncut Support Gem (Level {lv})"
+        label = _label(u, f"{u['count']} x Uncut Support Gem (Level {lv})" if u["count"] > 1 else f"Uncut Support Gem (Level {lv})")
         free = [x for x in sup_next if (x["name"], x["for"]) not in taken and (tier_of(x["name"], "support") or 99) <= lv]
         ready = [x for x in free if x["for"] in owned.gems]
         later = [x for x in free if x["for"] not in owned.gems]
@@ -245,6 +253,46 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
                     "icon": {"type": "item", "slot": plain[0]}, "slot": plain[0], "unsure": False})
 
     rank = {"cut_gem": 0, "level_gem": 0, "cut_support": 1, "passive": 2, "level": 3, "step": 4, "swap_support": 5, "gear": 6}
+    # where each action's uncut gem is: bag or stash, and its spot; ids stay unique when both hold the same level
+    for a in out:
+        u = where.get(a.get("uncut"))
+        if u:
+            a.update(gem_where=u.get("where"), pos=u.get("pos"), grid=u.get("grid"), seen_at=u.get("seen_at"),
+                     gem_tab=u.get("gem_tab"), gem_level=u.get("level"))
+            if u.get("where") == "stash":
+                a["id"] += "-stash"
+    # a spare uncut gem in the stash needs no "keep it" row: it's already put away
+    out = [a for a in out if not (a.get("gem_where") == "stash" and a["title"].startswith("Keep "))]
     # "Keep your uncut gem" isn't a task, so it goes after everything you can act on
     out.sort(key=lambda a: (a["title"].startswith("Keep "), rank.get(a["kind"], 9)))
+    return out
+
+
+def wishlist(guide: dict, act: int, owned, gap: dict, live: dict) -> list[dict]:
+    """What each kind of uncut gem should become when you find one, even with none in hand.
+    One row per kind: {kind, need_level, make, for, why, then}. need_level is the lowest uncut
+    gem level that does it."""
+    out = []
+    order = _guide_gem_order(guide, act)
+    levels = dict(live.get("gem_levels") or {})
+    wanted = [g for g, _ in order if g not in owned.gems]
+    # skill: the next new guide gem, or else level up the gem the guide raises first
+    if wanted:
+        g = wanted[0]
+        t = tier_of(g, "skill") or 1
+        later = [{"name": x, "need_level": tier_of(x, "skill") or 1} for x in wanted[1:3]]
+        out.append({"kind": "skill", "need_level": t, "make": g, "why": _why_cut(guide, g), "then": later})
+    prio = [g for g in guide.get("gem_upgrade_priority", []) if g in owned.gems and levels.get(g)]
+    if prio:
+        g = min(prio, key=lambda x: (levels[x], prio.index(x)))
+        out.append({"kind": "level", "need_level": levels[g] + 1, "make": g, "from_level": levels[g],
+                    "why": _why_level(guide, g, levels[g])})
+    # support: the guide's next support for a skill you have
+    sups = [x for x in gap["gem_plan"]["get_next"] if x["kind"] == "support"]
+    sups.sort(key=lambda x: (x["for"] not in owned.gems, x.get("rank") or 99))
+    if sups:
+        x = sups[0]
+        out.append({"kind": "support", "need_level": tier_of(x["name"], "support") or 1, "make": x["name"], "for": x["for"],
+                    "why": _why_support(guide, x),
+                    "then": [{"name": y["name"], "for": y["for"], "need_level": tier_of(y["name"], "support") or 1} for y in sups[1:3]]})
     return out

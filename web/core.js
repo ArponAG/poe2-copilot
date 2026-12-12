@@ -68,7 +68,8 @@ window.addEventListener("scroll", () => ($("pop").style.display = "none"), true)
 
 // ---------- navigation ----------
 function showPage() {
-  const page = (location.hash || "#now").slice(1).split("/")[0];
+  let page = (location.hash || "#now").slice(1).split("/")[0];
+  if (!$("page-" + page)) { page = "now"; history.replaceState(null, "", "#now"); }  // old links, like #steps
   document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + page));
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.page === page));
   if (page === "tree" && window.loadTree) loadTree(curAct("tree"));
@@ -294,8 +295,8 @@ function noticeItems() {
   if (gems) out.push({ page: "skills", kind: "gem", n: gems, text: `${gems} uncut gem${gems > 1 ? "s" : ""} to use`, sub: uses[0].title });
   const moves = acts.filter((a) => a.kind === "swap_support");
   if (moves.length) out.push({ page: "skills", kind: "gem", n: moves.length, text: moves.length > 1 ? `${moves.length} supports to fix` : moves[0].title, sub: "" });
-  const bag = acts.filter((a) => a.kind === "gear" && /^(Equip|Identify|Wear)/.test(a.title));
-  if (bag.length) out.push({ page: "gear", kind: "gear", n: bag.length, text: bag[0].title, sub: bag.length > 1 ? `and ${bag.length - 1} more from your bag` : "From your bag" });
+  const bag = acts.filter((a) => a.kind === "gear" && (/^(Equip|Identify|Wear)/.test(a.title) || a.stash));
+  if (bag.length) out.push({ page: "gear", kind: "gear", n: bag.length, text: bag[0].title, sub: bag.length > 1 ? `and ${bag.length - 1} more you already own` : bag[0].stash ? "In your stash" : "From your bag" });
   const lv = acts.find((a) => a.kind === "level");
   if (lv) out.push({ page: "now", kind: "warn", n: 0, text: lv.title, sub: "" });
   return out;

@@ -49,6 +49,8 @@ OFF = {
     "skill_equip_info": 0x40,
     "psd_inventories": 0x320,      # ServerDataStructure.PlayerInventories (24-byte records)
     "inv_items": 0x170,            # InventoryStruct.ItemList (StdVector of InventoryItemStruct ptrs)
+    "inv_grid": 0x150,             # InventoryStruct: columns, rows (int32 x2), 12 x 5 for the bag
+    "item_pos": 0x8,               # InventoryItemStruct: left, top, right, bottom cell (int32 x4)
     "base_name_row": 0x10,         # Base.DisplayNameRowPtr, name at row + 0x30
     "base_type_row": 0x18,         # Base.BaseItemTypesRowPtr, metadata id at row + 0x00
     "mods_rarity": 0x94,
@@ -319,7 +321,8 @@ class Game:
             if iid != inv_id or not inv:
                 continue
             out = []
-            for raw in self.vector(inv + OFF["inv_items"], 8, 256):
+            # special stash tabs are big: the gem tab is 250 x 2, so read up to 4096 cells
+            for raw in self.vector(inv + OFF["inv_items"], 8, 4096):
                 ip = struct.unpack("<Q", raw)[0]
                 if ip:
                     try:
@@ -330,6 +333,33 @@ class Game:
                         out.append(ent)
             return out
         return []
+
+    def _inventory_places(self, inv_id: int) -> tuple[dict[int, list[int]], list[int] | None]:
+        """Where each item sits: {entity: [col, row, width, height]}, and the grid size [cols, rows]."""
+        for rec in self.vector(self.player_data() + OFF["psd_inventories"], 24, 256):
+            iid, _, inv = struct.unpack("<iiQ", rec[:16])
+            if iid != inv_id or not inv:
+                continue
+            places = {}
+            try:
+                grid = list(struct.unpack("<2i", self.read(inv + OFF["inv_grid"], 8)))
+            except MemError:
+                grid = None
+            for raw in self.vector(inv + OFF["inv_items"], 8, 4096):
+                ip = struct.unpack("<Q", raw)[0]
+                if not ip:
+                    continue
+                try:
+                    ent = self.ptr(ip)
+                    if ent in places:
+                        continue
+                    x0, y0, x1, y1 = struct.unpack("<4i", self.read(ip + OFF["item_pos"], 16))
+                except MemError:
+                    continue
+                if 0 <= x0 < x1 <= 512 and 0 <= y0 < y1 <= 512:
+                    places[ent] = [x0, y0, x1 - x0, y1 - y0]
+            return places, grid if grid and 0 < grid[0] <= 512 and 0 < grid[1] <= 512 else None
+        return {}, None
 
     def gems(self) -> list[dict]:
         """[{name, supports, granted}] for socketed skill gems and skills from items."""
@@ -365,6 +395,7 @@ class Game:
         """Items in the main inventory (id 1), one per item: {base, path, rarity, level}, plus
         implicit/explicit/enchant mod lists like gear() has, when the item has them."""
         out = []
+        places, grid = self._inventory_places(1)
         for ent in self._inventory_entities(1):
             try:
                 it = self.item(ent)
@@ -372,9 +403,48 @@ class Game:
                 continue
             m = re.search(r"\(Level (\d+)\)", it.get("base") or "")
             row = {"base": it.get("base") or it["path"].rsplit("/", 1)[-1], "path": it["path"],
-                   "rarity": it.get("rarity", "Normal"), "level": int(m.group(1)) if m else None}
+                   "rarity": it.get("rarity", "Normal"), "level": int(m.group(1)) if m else None,
+                   "pos": places.get(ent), "grid": grid}
             row.update({k: it[k] for k in ("implicit", "explicit", "enchant") if k in it})
             out.append(row)
+        return out
+
+    # inventories that aren't a stash: bag, worn gear, flasks, skill gems, charms and the like
+    NOT_STASH = {1, 12, 47, 75, *range(2, 18), *range(147, 151)}
+
+    def stash_gear(self, gear_path) -> dict[int, list[dict]]:
+        """Gear and uncut gems the game holds in any other inventory, by inventory id. Stash tabs are only
+        sent to the game when you open them, so this sees the tabs you opened this session."""
+        out = {}
+        seen = set()
+        for rec in self.vector(self.player_data() + OFF["psd_inventories"], 24, 256):
+            iid = struct.unpack("<i", rec[:4])[0]
+            if iid in self.NOT_STASH or iid in seen:
+                continue
+            seen.add(iid)
+            rows = []
+            places, grid = self._inventory_places(iid)
+            for ent in self._inventory_entities(iid):
+                try:
+                    it = self.item(ent)
+                except MemError:
+                    continue
+                base = it.get("base") or it["path"].rsplit("/", 1)[-1]
+                uncut = base.startswith("Uncut")
+                if not uncut and not gear_path.search(it.get("path", "")):
+                    continue
+                row = {"base": base, "path": it["path"], "rarity": it.get("rarity", "Normal"),
+                       "pos": places.get(ent), "grid": grid}
+                if uncut:
+                    m = re.search(r"\(Level (\d+)\)", base)
+                    row["uncut"] = "support" if "Support" in base else "spirit" if "Spirit" in base else "skill"
+                    row["level"] = int(m.group(1)) if m else None
+                row.update({k: it[k] for k in ("implicit", "explicit", "enchant") if k in it})
+                rows.append(row)
+            # keep a loaded tab even with nothing we want in it: the game renumbers tabs, and an
+            # empty entry replaces whatever an older tab under the same number held
+            if rows or self._inventory_entities(iid):
+                out[iid] = rows
         return out
 
     def item(self, entity: int) -> dict:

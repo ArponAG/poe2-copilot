@@ -12,6 +12,7 @@ $("page-now").innerHTML = `
           <a class="card nw-b" href="#tree" id="nw-tree"></a>
           <a class="card nw-b" href="#gear" id="nw-gear"></a>
         </div>
+        <section class="card ns-pace nw-pace" id="ns-pace"></section>
         <div class="card nw-play">
           <div class="card-head"><h2>How to fight</h2><span id="rule-info"></span></div>
           <div id="playstyle"></div>

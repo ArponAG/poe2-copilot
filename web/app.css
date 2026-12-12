@@ -480,3 +480,22 @@ p.line { margin: 0 0 6px; }
 .tour-dots i.on { width: 20px; background: var(--gold); }
 .tour-btns { display: flex; justify-content: center; gap: 10px; }
 .side-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* where an item sits in your bag or stash tab */
+.wg { display: inline-grid; grid-template-columns: repeat(var(--c), 1fr); gap: 1px; width: calc(var(--c) * 5px + var(--c) * 1px); flex: none;
+  padding: 3px; border-radius: 5px; background: #0d0e12; border: 1px solid var(--line-2); }
+.wg i { aspect-ratio: 1; border-radius: 1px; background: #1c1f26; }
+.wg i.on { background: var(--gold); box-shadow: 0 0 4px rgba(201,162,74,.7); animation: wg-blink 1.6s ease-in-out infinite; }
+@keyframes wg-blink { 50% { opacity: .55; } }
+.hw-pic .wg { width: calc(var(--c) * 4px + var(--c) * 1px); }
+.g-bag-row .wg { align-self: center; margin-left: 8px; }
+.stash-btns { display: inline-flex; gap: 6px; margin-left: auto; }
+.card-head .stash-btns { margin-left: 10px; }
+/* soft pill buttons: a tint on hover, no border flash */
+.stash-btns .btn { border: 0; border-radius: 99px; padding: 5px 12px; font-size: 12px; font-weight: 500; color: var(--muted);
+  background: rgba(255,255,255,.04); box-shadow: none; transition: background .2s ease, color .2s ease; }
+.stash-btns .btn:hover:not(:disabled) { background: rgba(255,255,255,.08); color: var(--text); border: 0; box-shadow: none; }
+.stash-btns .btn[data-stash="check"] { color: var(--gold-2); background: rgba(201,162,74,.1); }
+.stash-btns .btn[data-stash="check"]:hover:not(:disabled) { background: rgba(201,162,74,.18); color: var(--gold-2); }
+.stash-btns .btn:disabled { opacity: .8; cursor: default; }
+.stash-btns.sm .btn { padding: 4px 11px; font-size: 11.5px; }

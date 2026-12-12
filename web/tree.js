@@ -68,7 +68,10 @@
       else if (onPath(a) && onPath(b)) { cls = "#8a7238"; w = 12; dash = "26 18"; }
       let d;
       if (arc) {
-        const [cx, cy, r] = arc;
+        const [cx, cy] = arc;
+        // the radius from the node itself: the orbit table can be off for some groups, and a radius
+        // smaller than half the gap makes the browser stretch the arc into a U
+        const r = (Math.hypot(A.x - cx, A.y - cy) + Math.hypot(B.x - cx, B.y - cy)) / 2;
         const cross = (A.x - cx) * (B.y - cy) - (A.y - cy) * (B.x - cx);
         d = `M${A.x} ${A.y} A${r} ${r} 0 0 ${cross > 0 ? 1 : 0} ${B.x} ${B.y}`;
       } else d = `M${A.x} ${A.y} L${B.x} ${B.y}`;

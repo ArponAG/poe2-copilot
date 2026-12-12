@@ -120,7 +120,7 @@ def check(bag_gear: list, worn: dict, priorities: list, dagger_bases: list, leve
         b = base_of(it)
         cls = b.get("c")
         row = {"base": it.get("base"), "rarity": it.get("rarity", "Normal"), "path": it.get("path"), "slot": None,
-               "gains": [], "req_level": b.get("l")}
+               "gains": [], "req_level": b.get("l"), "pos": it.get("pos"), "grid": it.get("grid")}
         if cls not in SLOTS:
             row.update(verdict="sell", title=f"Sell the {it.get('base')}",
                        detail="Your build doesn't use this item type. It wants daggers, armour and jewellery.")

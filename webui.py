@@ -33,12 +33,13 @@ from poe2helper.owned import Owned
 from poe2helper.pob import TREE_PATH, PobError, Tree, decode_code, parse_build
 from poe2helper.pobsync import PobSync
 from poe2helper.memsync import MemSync
-from poe2helper.advisor import next_actions, tier_of
+from poe2helper.advisor import next_actions, wishlist as gem_wishlist, tier_of
 from poe2helper.bagcheck import check as bag_check
 from poe2helper.progress import Progress
 from poe2helper.treeview import tree_view
 from poe2helper.roadmap import roadmap
 from poe2helper.history import History
+from poe2helper import maxroll
 from poe2helper.watcher import LogWatcher
 
 ROOT = Path(__file__).parent
@@ -98,7 +99,24 @@ class App:
     def guide_data(self) -> dict:
         folder = GUIDE_DIR / self.guide_name
         read = lambda f: json.loads((folder / f).read_text(encoding="utf-8")) if (folder / f).exists() else None
-        return {"folder": self.guide_name, "steps": self.guide, "assets": read("assets.json"), "tree": read("tree.json")}
+        assets = read("assets.json") or {}
+        # gems the guide has no picture for (new or renamed): use poe2db's art from gem_ids.json
+        try:
+            icons = json.loads((ROOT / "poe2helper" / "gem_ids.json").read_text(encoding="utf-8")).get("icons", {})
+        except (OSError, ValueError):
+            icons = {}
+        skills, sups = assets.setdefault("skills", {}), assets.setdefault("supports", {})
+        names = {g["skill"] for a in self.guide.get("acts", []) for g in a.get("gems", [])}
+        for name in names:
+            art = skills.setdefault(name, {})
+            if not art.get("icon") and icons.get(name):
+                art["icon"] = icons[name]
+            if not art.get("gem_icon") and icons.get(name):
+                art["gem_icon"] = icons[name]
+        for name in {s for a in self.guide.get("acts", []) for g in a.get("gems", []) for s in g.get("supports", [])}:
+            if not sups.get(name) and icons.get(name):
+                sups[name] = icons[name]
+        return {"folder": self.guide_name, "steps": self.guide, "assets": assets, "tree": read("tree.json")}
 
     def add_alert(self, kind: str, text: str):
         self.alert_id += 1
@@ -161,6 +179,7 @@ class App:
             }
             try:
                 out["actions"] = next_actions(self.guide, out["act"], self.owned, out["gap"], out["live"], out, self.tree)
+                out["gem_wishlist"] = gem_wishlist(self.guide, out["act"], self.owned, out["gap"], out["live"] or {})
             except Exception as e:  # the advisor must never break the page
                 out["actions"] = []
                 out["actions_error"] = str(e)
@@ -172,9 +191,30 @@ class App:
                                              self.guide.get("dagger_bases") or [], level or 1)
             except Exception as e:
                 out["bag_check"], out["bag_check_error"] = [], str(e)
-            bag_acts = [{"id": f"bag-{i}", "kind": "gear", "title": r["title"], "detail": r["detail"],
+            # gear in stash tabs you've opened: only the pieces worth wearing
+            try:
+                rows = bag_check(live.get("stash_gear") or [], live.get("gear") or {},
+                                 (self.guide_data().get("assets") or {}).get("gear_priorities") or [],
+                                 self.guide.get("dagger_bases") or [], level or 1)
+                src = {(x.get("path"), x.get("base")): x for x in live.get("stash_gear") or []}
+                for r in rows:
+                    x = src.get((r.get("path"), r.get("base"))) or {}
+                    r["tab"], r["seen_at"], r["where"] = x.get("tab"), x.get("seen_at"), "stash"
+                    if r["verdict"] == "equip":
+                        r["title"] = r["title"].replace("Equip the ", "Get the ", 1) + " from your stash"
+                out["stash_check"] = [r for r in rows if r["verdict"] in ("equip", "wait")]
+                out["stash_seen"] = len({x.get("tab") for x in live.get("stash_gear") or []})
+            except Exception as e:
+                out["stash_check"], out["stash_check_error"] = [], str(e)
+            bag_acts = [{"id": f"bag-{i}", "kind": "gear", "title": r["title"], "detail": r["detail"], "pos": r.get("pos"), "grid": r.get("grid"),
                          "icon": {"type": "item", "slot": r["slot"]}, "slot": r["slot"], "bag": True, "unsure": False}
                         for i, r in enumerate(out["bag_check"]) if r["verdict"] in ("equip", "identify")][:3]
+            # an upgrade in the stash joins too, unless the bag already has one for that slot
+            bag_slots = {a["slot"] for a in bag_acts}
+            bag_acts += [{"id": f"stash-{i}", "kind": "gear", "title": r["title"], "detail": r["detail"], "seen_at": r.get("seen_at"),
+                          "pos": r.get("pos"), "grid": r.get("grid"),
+                          "icon": {"type": "item", "slot": r["slot"]}, "slot": r["slot"], "stash": True, "unsure": False}
+                         for i, r in enumerate(out.get("stash_check") or []) if r["verdict"] == "equip" and r["slot"] not in bag_slots][:2]
             if bag_acts:
                 at = next((i for i, a in enumerate(out["actions"]) if a["kind"] == "gear"), len(out["actions"]))
                 out["actions"][at:at] = bag_acts
@@ -272,8 +312,17 @@ class App:
 
     # ---- guide re-pull (data copied with the bookmark) -----------------
     def guide_import(self, raw) -> dict:
-        payload = json.loads(raw) if isinstance(raw, str) else raw
-        new = mobalytics.parse(payload)
+        # a Maxroll link (or planner id) is fetched; anything else is the Mobalytics bookmark's JSON
+        text = raw.strip() if isinstance(raw, str) else ""
+        if text and not text.startswith("{"):
+            if "mobalytics" in text:
+                raise ValueError("Mobalytics doesn't let the app open its pages. Open the guide in your browser, click the "
+                                 "PoE2 Copilot bookmark, then paste here.")
+            payload = maxroll.fetch(text)
+            new = maxroll.parse(payload)
+        else:
+            payload = json.loads(raw) if isinstance(raw, str) else raw
+            new = mobalytics.parse(payload)
         target = None
         for name in available_guides():
             try:
@@ -450,9 +499,16 @@ def make_handler(app: App):
                     return self.send_json(app.guide_import(body.get("data")))
                 if self.path == "/api/guide-import/apply":
                     return self.send_json(app.guide_import_apply())
+                if self.path == "/api/stash/check":
+                    return self.send_json(app.memsync.check_stash())
+                if self.path == "/api/stash/forget":
+                    app.memsync.forget_stash()
+                    return self.send_json({"ok": True})
                 if self.path == "/api/sync":
                     live = os.getenv("POE2_MEMORY_SYNC", "1").strip() != "0"
-                    ok = (live and app.memsync.check(force=True)) or app.pobsync.check(force=True)
+                    with app.memsync.lock:
+                        mem_ok = live and app.memsync.check(force=True)
+                    ok = mem_ok or app.pobsync.check(force=True)
                     return self.send_json({"ok": ok, "sync": app.sync_status()})
                 if self.path == "/api/check":
                     return self.send_json(app.check_build(body))

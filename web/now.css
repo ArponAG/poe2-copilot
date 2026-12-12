@@ -228,8 +228,8 @@
 
 
 /* ---------- NOW, v2: do this next ---------- */
-.nw { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "do side" "route side" "build build" "play alerts"; grid-template-rows: auto 1fr auto auto; gap: 16px; align-items: start; }
-.nw-do { grid-area: do; } .nw-side { grid-area: side; } .nw-route { grid-area: route; align-self: stretch; } .nw-build { grid-area: build; } .nw-play { grid-area: play; } .nw-alerts { grid-area: alerts; }
+.nw { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "do side" "route side" "build build" "pace pace" "play alerts"; grid-template-rows: auto 1fr auto auto auto; gap: 16px; align-items: start; }
+.nw-do { grid-area: do; } .nw-side { grid-area: side; } .nw-route { grid-area: route; align-self: stretch; } .nw-build { grid-area: build; } .nw-play { grid-area: play; } .nw-alerts { grid-area: alerts; } .nw-pace { grid-area: pace; margin: 0; }
 .nw-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .nw > * { grid-column: auto; }
 .nw-build { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
@@ -349,7 +349,7 @@
 .bs.none { border-style: dashed; color: var(--dim); }
 
 @media (max-width: 1000px) {
-  .nw { grid-template-columns: minmax(0, 1fr); grid-template-areas: "do" "side" "route" "build" "play" "alerts"; grid-template-rows: none; }
+  .nw { grid-template-columns: minmax(0, 1fr); grid-template-areas: "do" "side" "route" "build" "pace" "play" "alerts"; grid-template-rows: none; }
   .nw-route { align-self: start; }
   .track-line { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); row-gap: 8px; }
   .tz-pins { height: 28px; }

@@ -84,11 +84,13 @@ function drawBag() {
     $("sk-bag").innerHTML = `<div class="bag-off">${KIND_SVG.tip}<span>The game isn't open, so the helper can't see your bag. Open it and this fills in.</span></div>`;
     return;
   }
+  const toks = (list) => list.slice().sort((a, b) => (a.kind === "support") - (b.kind === "support") || b.level - a.level)
+    .map((u) => `<span class="bag-item">${uncutTok(u.kind, u.level, u.count)}<span class="bag-name">${u.kind === "support" ? "Support" : u.kind === "spirit" ? "Spirit" : "Skill"}</span></span>`).join("");
+  const stash = live.stash_uncut || [];
   $("sk-bag").innerHTML = `<span class="bag-label">In your bag</span>
-    ${uncut.length ? uncut.slice().sort((a, b) => (a.kind === "support") - (b.kind === "support") || b.level - a.level)
-      .map((u) => `<span class="bag-item">${uncutTok(u.kind, u.level, u.count)}<span class="bag-name">${u.kind === "support" ? "Support" : u.kind === "spirit" ? "Spirit" : "Skill"}</span></span>`).join("")
-      : `<span class="hint">No uncut gems right now.</span>`}
-    <span class="hint bag-read">${read}</span>`;
+    ${uncut.length ? toks(uncut) : `<span class="hint">No uncut gems right now.</span>`}
+    ${stash.length ? `<span class="bag-sep"></span><span class="bag-label">In your stash</span>${toks(stash)}` : ""}
+    <span class="hint bag-read">${read}</span>${stashButtons(S.stash_seen || 0).replace("stash-btns", "stash-btns sm")}`;
 }
 
 function skAskBtn(a) {
@@ -141,6 +143,7 @@ function actionRow(a) {
       sub = `In <b>${esc(a.for)}</b>. The guide doesn't use ${esc(from)} there.`;
     }
   }
+  if (a.gem_where === "stash") title += ` <span class="from-stash">${HW_ICON.town}In your stash</span>`;
   const unsure = a.unsure || a.ask;
   const open = !!howOpen[a.id];
   return `<div class="sk-act ${a.kind} ${a.move_to ? "move" : ""} ${unsure ? "unsure" : ""}" data-how-id="${esc(a.id)}">
@@ -157,8 +160,8 @@ function drawActions() {
   const acts = (S.actions || []).filter((a) => ["cut_gem", "level_gem", "cut_support", "swap_support"].includes(a.kind));
   // order: what your uncut gems do first, then swaps
   acts.sort((a, b) => (a.kind === "swap_support") - (b.kind === "swap_support"));
-  $("sk-acts").innerHTML = acts.length ? acts.map((a, i) => actionRow(a).replace('<div class="sk-act', `<div style="--i:${i}" class="sk-act`)).join("")
-    : `<div class="sk-done">${KIND_SVG.gem}<span>Nothing to do with your gems right now.</span></div>`;
+  $("sk-acts").innerHTML = (acts.length ? acts.map((a, i) => actionRow(a).replace('<div class="sk-act', `<div style="--i:${i}" class="sk-act`)).join("") : "")
+    + wishHtml(!acts.length);
 
   // the order to get things in: skill gems on one line, supports on the next, each as a chain
   const plan = S.gap?.gem_plan?.get_next || [];
@@ -169,6 +172,31 @@ function drawActions() {
   const sups = plan.filter((x) => x.kind === "support").sort((a, b) => (owned.has(b.for) - owned.has(a.for)) || ((a.rank ?? 99) - (b.rank ?? 99)))
     .slice(0, 7).map((x) => ({ art: `<span class="alt-pair">${pairArt(x.for, x.name)}</span>`, name: x.name, sub: `in ${x.for}`, tip: x.why, wait: !owned.has(x.for) }));
   $("sk-lookout").innerHTML = gemChain("Skill gems", gems) + gemChain("Supports", sups);
+}
+
+// what each kind of uncut gem should become when you find one (S.gem_wishlist), shown even with none in hand
+function wishHtml(empty) {
+  const w = S.gem_wishlist || [];
+  if (!w.length) return empty ? `<div class="sk-done">${KIND_SVG.gem}<span>Nothing to do with your gems right now.</span></div>` : "";
+  const card = (x) => {
+    const tok = uncutTok(x.kind === "support" ? "support" : "skill", `${x.need_level}+`, 1);
+    const art = x.kind === "support" ? `<span class="wl-pair">${pairArt(x.for, x.make)}</span>` : hexGem(x.make, null, x.kind === "level" ? "" : "new");
+    const title = x.kind === "skill" ? `Cut ${esc(x.make)}` : x.kind === "level" ? `Level up ${esc(x.make)}` : `Cut ${esc(x.make)}`;
+    const head = x.kind === "skill" ? "Uncut skill gem" : x.kind === "level" ? "Uncut skill gem, no new gem fits" : "Uncut support gem";
+    const sub = x.kind === "level" ? `Level ${x.from_level} to ${x.need_level}. Any uncut skill gem of level ${x.need_level} or higher does it.`
+      : x.kind === "support" ? `Put it in ${esc(x.for)}. Needs an uncut support gem of level ${x.need_level} or higher.`
+      : `Needs an uncut skill gem of level ${x.need_level} or higher.`;
+    const then = (x.then || []).map((t) => `${esc(t.name)}${t.for ? ` in ${esc(t.for)}` : ""} (level ${t.need_level})`).join(", ");
+    return `<div class="wl-card ${x.kind}" title="${esc(x.why || "")}">
+      <div class="wl-head">${head}</div>
+      <div class="wl-flow">${tok}${ARROW}${art}</div>
+      <b>${title}</b><span>${sub}</span>${then ? `<i>Then: ${then}</i>` : ""}</div>`;
+  };
+  return `<div class="wl ${empty ? "empty" : ""}">
+    <div class="wl-title">${!empty ? "When you find another uncut gem"
+      : (S.live?.uncut?.length || S.live?.stash_uncut?.length) ? "The uncut gems you have are too low for anything the guide wants yet. When you find a better one, make it this:"
+      : "No uncut gems right now. When you find one, make it this:"}</div>
+    <div class="wl-grid">${w.map(card).join("")}</div></div>`;
 }
 
 // one row of the gem path: numbered steps joined by arrows, the first one marked as next

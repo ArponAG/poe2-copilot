@@ -24,6 +24,34 @@ def node_type(n: dict) -> str:
     return "small"
 
 
+def _arc(a: dict, b: dict, aid: int, bid: int, radii: list, groups: dict):
+    """The circle a link curves along, as [cx, cy, r], or None for a straight line.
+    Follows Path of Building (Classes/PassiveTree.lua BuildConnector): the node that owns the link
+    gives it a curve number. 0 between two nodes on the same orbit of a group is an arc around the
+    group; another number is an arc of that orbit's radius, bending to the side its sign says;
+    a number with no radius (the game uses 2147483647) is a straight line."""
+    o = a.get("arcs", {}).get(str(bid))
+    first, second = a, b
+    if o is None:
+        o = b.get("arcs", {}).get(str(aid))
+        first, second = b, a
+    if not o:
+        if a.get("group") == b.get("group") and a.get("orbit") == b.get("orbit") and a.get("orbit"):
+            g = groups.get(str(a["group"]))
+            if g:
+                return [g[0], g[1], radii[a["orbit"]]]
+        return None
+    if not 0 < abs(o) < len(radii):
+        return None
+    r = radii[abs(o)]
+    dx, dy = second["x"] - first["x"], second["y"] - first["y"]
+    dist = math.hypot(dx, dy)
+    if not dist or dist >= r * 2:
+        return None
+    perp = math.sqrt(r * r - dist * dist / 4) * (1 if o > 0 else -1)
+    return [round(first["x"] + dx / 2 + perp * (dy / dist), 1), round(first["y"] + dy / 2 - perp * (dx / dist), 1), r]
+
+
 def tree_view(tree: Tree, tree_data_path: Path, guide_tree_file: Path, act: int, class_name: str,
               mine: list[int] | None) -> dict:
     data = json.loads(tree_data_path.read_text(encoding="utf-8"))
@@ -96,11 +124,9 @@ def tree_view(tree: Tree, tree_data_path: Path, guide_tree_file: Path, act: int,
             if other in nodes and nid < other:
                 a, b = tree.nodes[nid], tree.nodes[other]
                 e = [nid, other]
-                # same group and orbit: PoB draws these as arcs around the group centre
-                if a.get("group") == b.get("group") and a.get("orbit") == b.get("orbit") and a.get("orbit"):
-                    g = groups.get(str(a["group"]))
-                    if g:
-                        e.append([g[0], g[1], radii[a["orbit"]]])
+                arc = _arc(a, b, nid, other, radii, groups)
+                if arc:
+                    e.append(arc)
                 edges.append(e)
 
     return {

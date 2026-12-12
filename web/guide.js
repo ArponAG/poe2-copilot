@@ -13,24 +13,33 @@ $("page-guide").innerHTML = `
     <div class="card"><div class="card-head"><h2>Quest rewards</h2><span id="quest-info"></span></div><div class="quests" id="quests"></div></div>
   </div>
   <details class="card gd-manage" id="gd-manage">
-    <summary><span>Guides and updates</span><span class="hint" id="gd-manage-sum"></span></summary>
+    <summary><span>Guides: add a build or update</span><span class="hint" id="gd-manage-sum"></span></summary>
     <div class="gd-manage-grid">
       <div>
         <div class="bp-sub">Your guides</div>
         <div class="guide-list" id="guide-list"></div>
       </div>
       <div class="upd-card">
-        <div class="bp-sub">Update this guide or add one <span id="upd-info"></span></div>
-        <div class="upd-steps">
-          <div class="upd-step"><span class="upd-n">1</span><a class="btn primary small" id="bm-link" href="#" title="Drag me to your bookmarks bar">PoE2 Copilot: copy guide</a><span class="hint">Drag to your bookmarks bar (once)</span></div>
-          <div class="upd-step"><span class="upd-n">2</span><span>Open the guide page and click the bookmark</span></div>
+        <div class="bp-sub">Add a build or update this one <span id="upd-info"></span></div>
+        <div class="imp-src">
+          <div class="imp-src-h"><span class="imp-logo mx">M</span><b>Maxroll</b><span class="hint">Paste the guide or planner link</span></div>
+          <div class="imp-row"><input id="mx-link" type="url" spellcheck="false" placeholder="maxroll.gg/poe2/build-guides/..."><button class="btn primary small" id="mx-btn">Add build</button></div>
         </div>
-        <details class="more"><summary>Or paste the copied data</summary><textarea id="import-box" rows="2" spellcheck="false" placeholder="Paste here"></textarea>
-          <button class="btn small" id="import-btn">Read it</button></details>
+        <div class="imp-src">
+          <div class="imp-src-h"><span class="imp-logo mb">m</span><b>Mobalytics</b><span class="hint">Their site blocks links, so use the bookmark</span></div>
+          <div class="upd-steps">
+            <div class="upd-step"><span class="upd-n">1</span><a class="btn small" id="bm-link" href="#" title="Drag me to your bookmarks bar">PoE2 Copilot: copy guide</a><span class="hint">Drag it to your bookmarks bar (once)</span></div>
+            <div class="upd-step"><span class="upd-n">2</span><span>Open the guide page and click the bookmark</span></div>
+          </div>
+          <details class="more"><summary>Or paste the copied data</summary><textarea id="import-box" rows="2" spellcheck="false" placeholder="Paste here"></textarea>
+            <button class="btn small" id="import-btn">Read it</button></details>
+        </div>
+        <p class="imp-note">The app reads each act's skills, supports, passive tree and gear. A guide's written tips aren't in the build data, so steps come out simple, like "Get Boneshatter".</p>
         <div id="import-result"></div>
       </div>
     </div>
-  </details>`;
+  </details>
+  <section class="card ns-end" id="ns-end"></section>`;
 
 let gdAct = null, gdSteps = {}, gdKey = "";
 const actLevels = (a) => {
@@ -197,6 +206,7 @@ function drawImport(d) {
 }
 document.addEventListener("click", async (e) => {
   if (e.target.id === "import-btn") { const t = $("import-box").value.trim(); if (t) importGuide(t); return; }
+  if (e.target.id === "mx-btn") { const t = $("mx-link").value.trim(); if (t) importGuide(t); return; }
   if (e.target.id === "import-apply") {
     e.target.disabled = true;
     const r = await post("/api/guide-import/apply", {});
@@ -221,3 +231,4 @@ document.addEventListener("click", async (e) => {
       : r.changed ? `<span class="tag warn">Updated ${esc(fmt(r.live_updated_at))}</span>` : `<span class="tag good">Up to date</span>`;
   }
 });
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "mx-link") $("mx-btn").click(); });

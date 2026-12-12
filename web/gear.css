@@ -211,7 +211,7 @@ li.ok .g-ck-t { color: var(--muted); }
 /* gear in your bag: equip, identify, wait or sell */
 .g-bag-card { margin-top: 16px; }
 .g-bag-list { display: flex; flex-direction: column; }
-.g-bag-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+.g-bag-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 8px 2px; border-bottom: 1px solid var(--line); }
 .g-bag-row:last-child { border-bottom: 0; }
 .g-bag-row.sell { opacity: .6; }
 .g-bag-art { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); }
@@ -224,3 +224,12 @@ li.ok .g-ck-t { color: var(--muted); }
 .g-bag-tag.ok { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
 .g-bag-tag.info { color: var(--gem); border-color: color-mix(in srgb, var(--gem) 40%, transparent); }
 .g-bag-tag.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+
+/* bag and stash side by side */
+.g-own { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+.g-own > .card { margin: 0; }
+.g-stash-empty { display: flex; gap: 12px; align-items: flex-start; padding: 6px 2px; }
+.g-stash-empty b { display: block; font-size: 13.5px; margin-bottom: 3px; }
+.g-stash-empty span { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.g-seen { font-style: normal; color: var(--dim); font-size: 11.5px; }
+.g-own { margin-top: 16px; }
