@@ -1,0 +1,94 @@
+"""Load a guide from guide/<name>/steps.json and check its shape.
+
+Each guide lives in its own folder, so friends can add other guides and pick
+one with GUIDE=<folder name> in .env.
+
+    python -m poe2helper.guide            summary of the guide in .env
+    python -m poe2helper.guide <name>     summary of another guide
+"""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+GUIDE_DIR = Path(__file__).parent.parent / "guide"
+STEP_KINDS = {"gem", "gear", "level", "ascendancy", "tip", "quest"}
+
+
+class GuideError(ValueError):
+    pass
+
+
+def available_guides() -> list[str]:
+    return sorted(p.parent.name for p in GUIDE_DIR.glob("*/steps.json"))
+
+
+def load_guide(name: str) -> dict:
+    path = GUIDE_DIR / name / "steps.json"
+    if not path.is_file():
+        raise GuideError(f"No guide '{name}'. Guides found: {', '.join(available_guides()) or 'none'}")
+    try:
+        guide = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise GuideError(f"{path} is not valid JSON: {e}") from e
+    check_guide(guide, path)
+    return guide
+
+
+def check_guide(guide: dict, path) -> None:
+    problems = []
+    if not guide.get("guide", {}).get("name"):
+        problems.append("guide.name is missing")
+    ids = set()
+    for act in guide.get("acts", []):
+        a = act.get("act")
+        if not isinstance(a, int):
+            problems.append(f"an act has no number: {act.get('title')}")
+        for step in act.get("steps", []):
+            sid = step.get("id")
+            if not sid or sid in ids:
+                problems.append(f"act {a}: step id missing or repeated: {sid}")
+            ids.add(sid)
+            if step.get("kind") not in STEP_KINDS:
+                problems.append(f"{sid}: kind must be one of {sorted(STEP_KINDS)}")
+            if not step.get("text"):
+                problems.append(f"{sid}: text is missing")
+    if problems:
+        raise GuideError(f"{path} has problems:\n  " + "\n  ".join(problems))
+
+
+def all_steps(guide: dict):
+    """Every step in order, with its act number added."""
+    for act in guide["acts"]:
+        for step in act.get("steps", []):
+            yield {**step, "act": act["act"]}
+
+
+def main():
+    from dotenv import load_dotenv
+    load_dotenv(GUIDE_DIR.parent / ".env")
+    name = sys.argv[1] if len(sys.argv) > 1 else os.getenv("GUIDE", "").strip()
+    if not name:
+        sys.exit(f"Set GUIDE in .env. Guides found: {', '.join(available_guides())}")
+    try:
+        guide = load_guide(name)
+    except GuideError as e:
+        sys.exit(str(e))
+    g = guide["guide"]
+    print(f"{g['name']} by {g.get('author', '?')} ({g.get('class')} / {g.get('ascendancy')})")
+    print(f"Guide updated {g.get('guide_updated_at', '?')}, copied {g.get('copied_on', '?')}\n")
+    for act in guide["acts"]:
+        lo, hi = act["level_range"]
+        print(f"Act {act['act']}  levels {lo}-{hi or '?'}  {len(act['zones'])} zones, "
+              f"{len(act['steps'])} steps, {len(act['gems'])} gem setups")
+        for s in act["steps"]:
+            t = s.get("trigger", {})
+            when = (f"lvl {t['level']}" if "level" in t else f"in {t['area_id']}" if "area_id" in t
+                    else f"before {s['before_zone']}" if "before_zone" in s else "when you can")
+            print(f"    [{s['kind']:<10}] {when:<14} {s['text']}")
+    print(f"\nAscendancy order: {', '.join(guide['ascendancy']['order'])}")
+
+
+if __name__ == "__main__":
+    main()

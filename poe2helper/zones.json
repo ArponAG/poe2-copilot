@@ -1,0 +1,363 @@
+{
+ "source": "Area ids, names and area levels seen in the game log (Client.txt). Acts 1-4.",
+ "acts": {
+  "1": [
+   {
+    "area_id": "G1_1",
+    "name": "The Riverbank",
+    "area_level": 1
+   },
+   {
+    "area_id": "G1_town",
+    "name": "Clearfell Encampment",
+    "town": true
+   },
+   {
+    "area_id": "G1_2",
+    "name": "Clearfell",
+    "area_level": 2
+   },
+   {
+    "area_id": "G1_3",
+    "name": "Mud Burrow",
+    "area_level": 3
+   },
+   {
+    "area_id": "G1_4",
+    "name": "The Grelwood",
+    "area_level": 4
+   },
+   {
+    "area_id": "G1_5",
+    "name": "The Red Vale",
+    "area_level": 5
+   },
+   {
+    "area_id": "G1_6",
+    "name": "The Grim Tangle",
+    "area_level": 6
+   },
+   {
+    "area_id": "G1_7",
+    "name": "Cemetery of the Eternals",
+    "area_level": 7
+   },
+   {
+    "area_id": "G1_8",
+    "name": "Mausoleum of the Praetor",
+    "area_level": 8
+   },
+   {
+    "area_id": "G1_9",
+    "name": "Tomb of the Consort",
+    "area_level": 9
+   },
+   {
+    "area_id": "G1_11",
+    "name": "Hunting Grounds",
+    "area_level": 10
+   },
+   {
+    "area_id": "G1_12",
+    "name": "Freythorn",
+    "area_level": 11
+   },
+   {
+    "area_id": "G1_13_1",
+    "name": "Ogham Farmlands",
+    "area_level": 12
+   },
+   {
+    "area_id": "G1_13_2",
+    "name": "Ogham Village",
+    "area_level": 13
+   },
+   {
+    "area_id": "G1_14",
+    "name": "The Manor Ramparts",
+    "area_level": 14
+   },
+   {
+    "area_id": "G1_15",
+    "name": "Ogham Manor",
+    "area_level": 15
+   }
+  ],
+  "2": [
+   {
+    "area_id": "G2_town",
+    "name": "The Ardura Caravan",
+    "town": true
+   },
+   {
+    "area_id": "G2_1",
+    "name": "Vastiri Outskirts",
+    "area_level": 16
+   },
+   {
+    "area_id": "G2_10_1",
+    "name": "Mawdun Quarry",
+    "area_level": 17
+   },
+   {
+    "area_id": "G2_10_2",
+    "name": "Mawdun Mine",
+    "area_level": 18
+   },
+   {
+    "area_id": "G2_2",
+    "name": "Traitor's Passage",
+    "area_level": 19
+   },
+   {
+    "area_id": "G2_3",
+    "name": "The Halani Gates",
+    "area_level": 20
+   },
+   {
+    "area_id": "G2_5_1",
+    "name": "Mastodon Badlands",
+    "area_level": 21
+   },
+   {
+    "area_id": "G2_5_2",
+    "name": "The Bone Pits",
+    "area_level": 22
+   },
+   {
+    "area_id": "G2_13",
+    "name": "Trial of the Sekhemas",
+    "area_level": 22
+   },
+   {
+    "area_id": "G2_4_1",
+    "name": "Keth",
+    "area_level": 23
+   },
+   {
+    "area_id": "G2_4_2",
+    "name": "The Lost City",
+    "area_level": 24
+   },
+   {
+    "area_id": "G2_4_3",
+    "name": "Buried Shrines",
+    "area_level": 25
+   },
+   {
+    "area_id": "G2_6",
+    "name": "Valley of the Titans",
+    "area_level": 26
+   },
+   {
+    "area_id": "G2_7",
+    "name": "The Titan Grotto",
+    "area_level": 27
+   },
+   {
+    "area_id": "G2_8",
+    "name": "Deshar",
+    "area_level": 28
+   },
+   {
+    "area_id": "G2_9_1",
+    "name": "Path of Mourning",
+    "area_level": 29
+   },
+   {
+    "area_id": "G2_9_2",
+    "name": "The Spires of Deshar",
+    "area_level": 30
+   },
+   {
+    "area_id": "G2_12",
+    "name": "Dreadnought",
+    "area_level": 31
+   }
+  ],
+  "3": [
+   {
+    "area_id": "G3_town",
+    "name": "Ziggurat Encampment",
+    "town": true
+   },
+   {
+    "area_id": "G3_1",
+    "name": "Sandswept Marsh",
+    "area_level": 33
+   },
+   {
+    "area_id": "G3_3",
+    "name": "Jungle Ruins",
+    "area_level": 34
+   },
+   {
+    "area_id": "G3_2_1",
+    "name": "Infested Barrens",
+    "area_level": 35
+   },
+   {
+    "area_id": "G3_4",
+    "name": "The Venom Crypts",
+    "area_level": 35
+   },
+   {
+    "area_id": "G3_5",
+    "name": "Chimeral Wetlands",
+    "area_level": 36
+   },
+   {
+    "area_id": "G3_6_1",
+    "name": "Jiquani's Machinarium",
+    "area_level": 37
+   },
+   {
+    "area_id": "G3_6_2",
+    "name": "Jiquani's Sanctum",
+    "area_level": 38
+   },
+   {
+    "area_id": "G3_10_Airlock",
+    "name": "The Temple of Chaos",
+    "area_level": 38
+   },
+   {
+    "area_id": "G3_2_2",
+    "name": "The Matlan Waterways",
+    "area_level": 39
+   },
+   {
+    "area_id": "G3_7",
+    "name": "The Azak Bog",
+    "area_level": 40
+   },
+   {
+    "area_id": "G3_8",
+    "name": "The Drowned City",
+    "area_level": 40
+   },
+   {
+    "area_id": "G3_9",
+    "name": "The Molten Vault",
+    "area_level": 41
+   },
+   {
+    "area_id": "G3_11",
+    "name": "Apex of Filth",
+    "area_level": 41
+   },
+   {
+    "area_id": "G3_12",
+    "name": "Temple of Kopec",
+    "area_level": 42
+   },
+   {
+    "area_id": "G3_14",
+    "name": "Utzaal",
+    "area_level": 43
+   },
+   {
+    "area_id": "G3_16",
+    "name": "Aggorat",
+    "area_level": 44
+   },
+   {
+    "area_id": "G3_17",
+    "name": "The Black Chambers",
+    "area_level": 45
+   }
+  ],
+  "4": [
+   {
+    "area_id": "G4_town",
+    "name": "Kingsmarch",
+    "town": true
+   },
+   {
+    "area_id": "G4_2_1",
+    "name": "Kedge Bay",
+    "area_level": 46
+   },
+   {
+    "area_id": "G4_2_2",
+    "name": "Journey's End",
+    "area_level": 47
+   },
+   {
+    "area_id": "G4_5_1",
+    "name": "Abandoned Prison",
+    "area_level": 47
+   },
+   {
+    "area_id": "G4_5_2",
+    "name": "Solitary Confinement",
+    "area_level": 48
+   },
+   {
+    "area_id": "G4_3_1",
+    "name": "Whakapanu Island",
+    "area_level": 48
+   },
+   {
+    "area_id": "G4_3_2",
+    "name": "Singing Caverns",
+    "area_level": 49
+   },
+   {
+    "area_id": "G4_4_1",
+    "name": "Eye of Hinekora",
+    "area_level": 49
+   },
+   {
+    "area_id": "G4_4_2",
+    "name": "Halls of the Dead",
+    "area_level": 50
+   },
+   {
+    "area_id": "G4_1_1",
+    "name": "Isle of Kin",
+    "area_level": 50
+   },
+   {
+    "area_id": "G4_1_2",
+    "name": "Volcanic Warrens",
+    "area_level": 51
+   },
+   {
+    "area_id": "G4_4_3",
+    "name": "Trial of the Ancestors",
+    "area_level": 51
+   },
+   {
+    "area_id": "G4_7",
+    "name": "Shrike Island",
+    "area_level": 51
+   },
+   {
+    "area_id": "G4_8a",
+    "name": "Arastas",
+    "area_level": 52
+   },
+   {
+    "area_id": "G4_10",
+    "name": "The Excavation",
+    "area_level": 52
+   },
+   {
+    "area_id": "G4_11_1a",
+    "name": "Ngakanu",
+    "area_level": 53
+   },
+   {
+    "area_id": "G4_11_2",
+    "name": "Heart of the Tribe",
+    "area_level": 53
+   },
+   {
+    "area_id": "G4_13",
+    "name": "Plunder's Point",
+    "area_level": 53
+   }
+  ]
+ }
+}

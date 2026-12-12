@@ -1,0 +1,1070 @@
+{
+ "guide": {
+  "name": "[1.0] Ultimate Shadow Assassin League Starter",
+  "author": "Scorpius",
+  "url": "https://mobalytics.gg/poe-2/builds/scorpius-shadow-league-starter",
+  "class": "Shadow",
+  "ascendancy": "Assassin",
+  "guide_updated_at": "2026-12-12T01:34:48Z",
+  "copied_on": "2026-12-12",
+  "status_note": "The author updates the guide live through launch. Act 5 and 6 are empty, the tree is not final, and quest rewards are not picked yet."
+ },
+ "acts": [
+  {
+   "act": 1,
+   "title": "ACT 1 (1-15)",
+   "level_range": [
+    1,
+    15
+   ],
+   "zones": [
+    {
+     "area_id": "G1_1",
+     "name": "The Riverbank",
+     "area_level": 1
+    },
+    {
+     "area_id": "G1_town",
+     "name": "Clearfell Encampment",
+     "town": true
+    },
+    {
+     "area_id": "G1_2",
+     "name": "Clearfell",
+     "area_level": 2
+    },
+    {
+     "area_id": "G1_3",
+     "name": "Mud Burrow",
+     "area_level": 3
+    },
+    {
+     "area_id": "G1_4",
+     "name": "The Grelwood",
+     "area_level": 4
+    },
+    {
+     "area_id": "G1_5",
+     "name": "The Red Vale",
+     "area_level": 5
+    },
+    {
+     "area_id": "G1_6",
+     "name": "The Grim Tangle",
+     "area_level": 6
+    },
+    {
+     "area_id": "G1_7",
+     "name": "Cemetery of the Eternals",
+     "area_level": 7
+    },
+    {
+     "area_id": "G1_8",
+     "name": "Mausoleum of the Praetor",
+     "area_level": 8
+    },
+    {
+     "area_id": "G1_9",
+     "name": "Tomb of the Consort",
+     "area_level": 9
+    },
+    {
+     "area_id": "G1_11",
+     "name": "Hunting Grounds",
+     "area_level": 10
+    },
+    {
+     "area_id": "G1_12",
+     "name": "Freythorn",
+     "area_level": 11
+    },
+    {
+     "area_id": "G1_13_1",
+     "name": "Ogham Farmlands",
+     "area_level": 12
+    },
+    {
+     "area_id": "G1_13_2",
+     "name": "Ogham Village",
+     "area_level": 13
+    },
+    {
+     "area_id": "G1_14",
+     "name": "The Manor Ramparts",
+     "area_level": 14
+    },
+    {
+     "area_id": "G1_15",
+     "name": "Ogham Manor",
+     "area_level": 15
+    }
+   ],
+   "steps": [
+    {
+     "id": "a1-shroud",
+     "kind": "gem",
+     "text": "Take Shroud from the first chest",
+     "gem": "Shroud",
+     "trigger": {
+      "area_id": "G1_1"
+     },
+     "short": "Take Shroud"
+    },
+    {
+     "id": "a1-clay-trap",
+     "kind": "gear",
+     "text": "Take the Clay Trap from the next chest and put it on Weapon Set 2",
+     "trigger": {
+      "area_id": "G1_1"
+     },
+     "short": "Clay Trap on set 2"
+    },
+    {
+     "id": "a1-miller",
+     "kind": "tip",
+     "text": "Kill the Miller with Shrapnel Trap, dagger attacks and Shroud",
+     "trigger": {
+      "area_id": "G1_1"
+     },
+     "short": "Kill the Miller"
+    },
+    {
+     "id": "a1-viper-strike",
+     "kind": "gem",
+     "text": "Cut Viper Strike with the first skill gem from Renly",
+     "gem": "Viper Strike",
+     "short": "Cut Viper Strike"
+    },
+    {
+     "id": "a1-ethereal-knives",
+     "kind": "gem",
+     "text": "Cut Ethereal Knives with the skill gem from the Clearfell camp",
+     "gem": "Ethereal Knives",
+     "trigger": {
+      "area_id": "G1_town"
+     },
+     "short": "Cut Ethereal Knives"
+    },
+    {
+     "id": "a1-crone-knife",
+     "kind": "gear",
+     "text": "Check vendors for a Crone Knife",
+     "trigger": {
+      "level": 5
+     },
+     "short": "Buy Crone Knife"
+    },
+    {
+     "id": "a1-simple-dagger",
+     "kind": "gear",
+     "text": "Check vendors for a Simple Dagger (level 10 to 12)",
+     "trigger": {
+      "level": 10
+     },
+     "short": "Buy Simple Dagger"
+    },
+    {
+     "id": "a1-blade-of-night",
+     "kind": "gem",
+     "text": "Cut Blade of Night with your first level 3 skill gem. It's your clear for the rest of the campaign",
+     "gem": "Blade of Night",
+     "short": "Cut Blade of Night"
+    },
+    {
+     "id": "a1-jagged-edge",
+     "kind": "gem",
+     "text": "Cut Jagged Edge with the level 4 spirit gem from the King in the Mists",
+     "gem": "Jagged Edge",
+     "trigger": {
+      "area_id": "G1_12"
+     },
+     "short": "Cut Jagged Edge"
+    },
+    {
+     "id": "a1-geonor-level",
+     "kind": "level",
+     "text": "Reach level 14 before Count Geonor (not required, but the fight is much easier)",
+     "before_zone": "G1_15",
+     "min_level": 14,
+     "short": "Level 14 for Geonor"
+    },
+    {
+     "id": "a1-auto-freezing-trap",
+     "kind": "gem",
+     "gem": "Freezing Trap",
+     "text": "Get Freezing Trap (added from the guide)",
+     "short": "Get Freezing Trap"
+    },
+    {
+     "id": "a1-auto-shrapnel-trap",
+     "kind": "gem",
+     "gem": "Shrapnel Trap",
+     "text": "Get Shrapnel Trap (added from the guide)",
+     "short": "Get Shrapnel Trap"
+    }
+   ],
+   "gems": [
+    {
+     "skill": "Shroud",
+     "set": "set1",
+     "level": 1,
+     "supports": [
+      "Conceal",
+      "Rapid Attacks I"
+     ]
+    },
+    {
+     "skill": "Viper Strike",
+     "set": "set1",
+     "supports": [
+      "Escalating Poison",
+      "Brutality I"
+     ]
+    },
+    {
+     "skill": "Ethereal Knives",
+     "set": "set1",
+     "supports": [
+      "Retreat I"
+     ]
+    },
+    {
+     "skill": "Blade of Night",
+     "set": "set1",
+     "supports": [
+      "Rapid Attacks I",
+      "Magnified Area I"
+     ]
+    },
+    {
+     "skill": "Jagged Edge",
+     "spirit": 30,
+     "supports": []
+    },
+    {
+     "skill": "Freezing Trap",
+     "set": "set2",
+     "supports": []
+    },
+    {
+     "skill": "Shrapnel Trap",
+     "set": "set2",
+     "supports": []
+    }
+   ],
+   "tree_priority": [
+    "Nimble Hands",
+    "Weak Points",
+    "Concussive Attack",
+    "From the Shadows",
+    "Eye for Trouble",
+    "Conservative Casting"
+   ],
+   "playstyle": {
+    "clear": [
+     "Shroud",
+     "Blade of Night"
+    ],
+    "clear_note": "Shroud next to the pack, not into it, then Blade of Night from Stealth. A kill resets Shroud. Repeat.",
+    "boss": [
+     "Viper Strike",
+     "Shroud",
+     "Ethereal Knives",
+     "Ethereal Knives",
+     "Viper Strike"
+    ],
+    "boss_note": "Poison first, Shroud out, two Ethereal Knives from Stealth to stack Impales, then Viper Strike again to extract. Each extraction explodes on the poisoned target."
+   }
+  },
+  {
+   "act": 2,
+   "title": "ACT 2 (15-30)",
+   "level_range": [
+    15,
+    30
+   ],
+   "zones": [
+    {
+     "area_id": "G2_town",
+     "name": "The Ardura Caravan",
+     "town": true
+    },
+    {
+     "area_id": "G2_1",
+     "name": "Vastiri Outskirts",
+     "area_level": 16
+    },
+    {
+     "area_id": "G2_10_1",
+     "name": "Mawdun Quarry",
+     "area_level": 17
+    },
+    {
+     "area_id": "G2_10_2",
+     "name": "Mawdun Mine",
+     "area_level": 18
+    },
+    {
+     "area_id": "G2_2",
+     "name": "Traitor's Passage",
+     "area_level": 19
+    },
+    {
+     "area_id": "G2_3",
+     "name": "The Halani Gates",
+     "area_level": 20
+    },
+    {
+     "area_id": "G2_5_1",
+     "name": "Mastodon Badlands",
+     "area_level": 21
+    },
+    {
+     "area_id": "G2_5_2",
+     "name": "The Bone Pits",
+     "area_level": 22
+    },
+    {
+     "area_id": "G2_13",
+     "name": "Trial of the Sekhemas",
+     "area_level": 22
+    },
+    {
+     "area_id": "G2_4_1",
+     "name": "Keth",
+     "area_level": 23
+    },
+    {
+     "area_id": "G2_4_2",
+     "name": "The Lost City",
+     "area_level": 24
+    },
+    {
+     "area_id": "G2_4_3",
+     "name": "Buried Shrines",
+     "area_level": 25
+    },
+    {
+     "area_id": "G2_6",
+     "name": "Valley of the Titans",
+     "area_level": 26
+    },
+    {
+     "area_id": "G2_7",
+     "name": "The Titan Grotto",
+     "area_level": 27
+    },
+    {
+     "area_id": "G2_8",
+     "name": "Deshar",
+     "area_level": 28
+    },
+    {
+     "area_id": "G2_9_1",
+     "name": "Path of Mourning",
+     "area_level": 29
+    },
+    {
+     "area_id": "G2_9_2",
+     "name": "The Spires of Deshar",
+     "area_level": 30
+    },
+    {
+     "area_id": "G2_12",
+     "name": "Dreadnought",
+     "area_level": 31
+    }
+   ],
+   "steps": [
+    {
+     "id": "a2-skinning-knife",
+     "kind": "gear",
+     "text": "Upgrade both daggers to Skinning Knife (vendors or ground loot)",
+     "trigger": {
+      "level": 16
+     },
+     "short": "Skinning Knives"
+    },
+    {
+     "id": "a2-whispers",
+     "kind": "gem",
+     "text": "Cut Whispers of the Damned with your first level 5 skill gem. It's a warcry and doesn't break Stealth",
+     "gem": "Whispers of the Damned",
+     "short": "Cut Whispers"
+    },
+    {
+     "id": "a2-shadow-extraction",
+     "kind": "gem",
+     "text": "Cut Shadow Extraction with your first level 7 skill gem",
+     "gem": "Shadow Extraction",
+     "short": "Cut Shadow Extraction"
+    },
+    {
+     "id": "a2-shadow-assault",
+     "kind": "gem",
+     "text": "Cut Shadow Assault when you have a spare skill gem",
+     "gem": "Shadow Assault",
+     "short": "Cut Shadow Assault"
+    },
+    {
+     "id": "a2-ascendancy-1",
+     "kind": "ascendancy",
+     "text": "Do your first Assassin ascendancy as soon as it's available (Prospero's Blade)",
+     "trigger": {
+      "area_id": "G2_13"
+     },
+     "short": "First ascendancy"
+    }
+   ],
+   "gems": [
+    {
+     "skill": "Shroud",
+     "level": 1,
+     "supports": [
+      "Conceal",
+      "Second Wind I"
+     ]
+    },
+    {
+     "skill": "Viper Strike",
+     "supports": [
+      "Escalating Poison",
+      "Brutality I",
+      "Deadly Poison I"
+     ]
+    },
+    {
+     "skill": "Ethereal Knives",
+     "supports": [
+      "Retreat I",
+      "Brutality I"
+     ]
+    },
+    {
+     "skill": "Blade of Night",
+     "supports": [
+      "Rapid Attacks I",
+      "Magnified Area I",
+      "Vampirism"
+     ]
+    },
+    {
+     "skill": "Shadow Assault",
+     "supports": [
+      "Rapid Attacks I"
+     ]
+    },
+    {
+     "skill": "Whispers of the Damned",
+     "supports": [
+      "Magnified Area I"
+     ]
+    },
+    {
+     "skill": "Jagged Edge",
+     "supports": []
+    }
+   ],
+   "tree_priority": [
+    "Nimble Hands",
+    "Weak Points",
+    "Concussive Attack",
+    "From the Shadows",
+    "Eye for Trouble",
+    "Lasting Anguish",
+    "Killer Instinct"
+   ],
+   "playstyle": {
+    "clear": [
+     "Shroud",
+     "Blade of Night"
+    ],
+    "clear_note": "Same as Act 1.",
+    "boss": [
+     "Blade of Night",
+     "Shadow Extraction",
+     "Shroud",
+     "Ethereal Knives",
+     "Ethereal Knives",
+     "Whispers of the Damned",
+     "Viper Strike"
+    ],
+    "boss_note": "Engulf with Blade of Night, Shadow Extraction makes a Shade, then Stealth, stack Impales, warcry, and extract. More Shades mean more hits."
+   }
+  },
+  {
+   "act": 3,
+   "title": "ACT 3 (30-40+)",
+   "level_range": [
+    30,
+    40
+   ],
+   "zones": [
+    {
+     "area_id": "G3_town",
+     "name": "Ziggurat Encampment",
+     "town": true
+    },
+    {
+     "area_id": "G3_1",
+     "name": "Sandswept Marsh",
+     "area_level": 33
+    },
+    {
+     "area_id": "G3_3",
+     "name": "Jungle Ruins",
+     "area_level": 34
+    },
+    {
+     "area_id": "G3_2_1",
+     "name": "Infested Barrens",
+     "area_level": 35
+    },
+    {
+     "area_id": "G3_4",
+     "name": "The Venom Crypts",
+     "area_level": 35
+    },
+    {
+     "area_id": "G3_5",
+     "name": "Chimeral Wetlands",
+     "area_level": 36
+    },
+    {
+     "area_id": "G3_6_1",
+     "name": "Jiquani's Machinarium",
+     "area_level": 37
+    },
+    {
+     "area_id": "G3_6_2",
+     "name": "Jiquani's Sanctum",
+     "area_level": 38
+    },
+    {
+     "area_id": "G3_10_Airlock",
+     "name": "The Temple of Chaos",
+     "area_level": 38
+    },
+    {
+     "area_id": "G3_2_2",
+     "name": "The Matlan Waterways",
+     "area_level": 39
+    },
+    {
+     "area_id": "G3_7",
+     "name": "The Azak Bog",
+     "area_level": 40
+    },
+    {
+     "area_id": "G3_8",
+     "name": "The Drowned City",
+     "area_level": 40
+    },
+    {
+     "area_id": "G3_9",
+     "name": "The Molten Vault",
+     "area_level": 41
+    },
+    {
+     "area_id": "G3_11",
+     "name": "Apex of Filth",
+     "area_level": 41
+    },
+    {
+     "area_id": "G3_12",
+     "name": "Temple of Kopec",
+     "area_level": 42
+    },
+    {
+     "area_id": "G3_14",
+     "name": "Utzaal",
+     "area_level": 43
+    },
+    {
+     "area_id": "G3_16",
+     "name": "Aggorat",
+     "area_level": 44
+    },
+    {
+     "area_id": "G3_17",
+     "name": "The Black Chambers",
+     "area_level": 45
+    }
+   ],
+   "steps": [
+    {
+     "id": "a3-obsidian-dagger",
+     "kind": "gear",
+     "text": "Upgrade to Obsidian Daggers",
+     "trigger": {
+      "level": 33
+     },
+     "short": "Obsidian Daggers"
+    },
+    {
+     "id": "a3-grim-bargain",
+     "kind": "gem",
+     "text": "Cut Grim Bargain with the spirit gem from the Azak Bog boss. Crits now give Darkness",
+     "gem": "Grim Bargain",
+     "trigger": {
+      "area_id": "G3_7"
+     },
+     "short": "Cut Grim Bargain"
+    },
+    {
+     "id": "a3-lesser-jeweller",
+     "kind": "gear",
+     "text": "Use Lesser Jeweller's Orbs on Blade of Night first, then Ethereal Knives",
+     "short": "Lesser Jeweller's"
+    },
+    {
+     "id": "a3-electrocution-trap",
+     "kind": "tip",
+     "text": "Optional: Electrocution Trap for extra lightning damage on bosses",
+     "short": "Electrocution Trap (optional)"
+    },
+    {
+     "id": "a3-darkness",
+     "kind": "tip",
+     "text": "Check Darkness before you Ambush. Save a full bar for rares",
+     "short": "Save Darkness for rares"
+    }
+   ],
+   "gems": [
+    {
+     "skill": "Shroud",
+     "supports": [
+      "Conceal",
+      "Second Wind I"
+     ]
+    },
+    {
+     "skill": "Viper Strike",
+     "supports": [
+      "Escalating Poison",
+      "Brutality I",
+      "Deadly Poison I"
+     ]
+    },
+    {
+     "skill": "Ethereal Knives",
+     "supports": [
+      "Retreat I",
+      "Brutality II"
+     ]
+    },
+    {
+     "skill": "Blade of Night",
+     "supports": [
+      "Rapid Attacks II",
+      "Magnified Area I",
+      "Vampirism"
+     ]
+    },
+    {
+     "skill": "Shadow Extraction",
+     "supports": [
+      "Impaling Blade I"
+     ]
+    },
+    {
+     "skill": "Shadow Assault",
+     "supports": [
+      "Rapid Attacks II"
+     ]
+    },
+    {
+     "skill": "Whispers of the Damned",
+     "supports": [
+      "Magnified Area I"
+     ]
+    },
+    {
+     "skill": "Grim Bargain",
+     "supports": []
+    }
+   ],
+   "tree_priority": [],
+   "playstyle": {
+    "clear": [
+     "Shroud",
+     "Blade of Night"
+    ],
+    "clear_note": "Same as before. Check your Darkness bar before you Ambush, and save a full bar for rares.",
+    "boss": [
+     "Viper Strike",
+     "Blade of Night",
+     "Shadow Extraction",
+     "Shroud",
+     "Ethereal Knives",
+     "Ethereal Knives",
+     "Whispers of the Damned",
+     "Shadow Assault"
+    ],
+    "boss_note": "Full rotation. When a boss is heavy-stunned, stop setting up and spam your hardest hitter."
+   }
+  },
+  {
+   "act": 4,
+   "title": "ACT 4 (40+-50+)",
+   "level_range": [
+    40,
+    50
+   ],
+   "zones": [
+    {
+     "area_id": "G4_town",
+     "name": "Kingsmarch",
+     "town": true
+    },
+    {
+     "area_id": "G4_2_1",
+     "name": "Kedge Bay",
+     "area_level": 46
+    },
+    {
+     "area_id": "G4_2_2",
+     "name": "Journey's End",
+     "area_level": 47
+    },
+    {
+     "area_id": "G4_5_1",
+     "name": "Abandoned Prison",
+     "area_level": 47
+    },
+    {
+     "area_id": "G4_5_2",
+     "name": "Solitary Confinement",
+     "area_level": 48
+    },
+    {
+     "area_id": "G4_3_1",
+     "name": "Whakapanu Island",
+     "area_level": 48
+    },
+    {
+     "area_id": "G4_3_2",
+     "name": "Singing Caverns",
+     "area_level": 49
+    },
+    {
+     "area_id": "G4_4_1",
+     "name": "Eye of Hinekora",
+     "area_level": 49
+    },
+    {
+     "area_id": "G4_4_2",
+     "name": "Halls of the Dead",
+     "area_level": 50
+    },
+    {
+     "area_id": "G4_1_1",
+     "name": "Isle of Kin",
+     "area_level": 50
+    },
+    {
+     "area_id": "G4_1_2",
+     "name": "Volcanic Warrens",
+     "area_level": 51
+    },
+    {
+     "area_id": "G4_4_3",
+     "name": "Trial of the Ancestors",
+     "area_level": 51
+    },
+    {
+     "area_id": "G4_7",
+     "name": "Shrike Island",
+     "area_level": 51
+    },
+    {
+     "area_id": "G4_8a",
+     "name": "Arastas",
+     "area_level": 52
+    },
+    {
+     "area_id": "G4_10",
+     "name": "The Excavation",
+     "area_level": 52
+    },
+    {
+     "area_id": "G4_11_1a",
+     "name": "Ngakanu",
+     "area_level": 53
+    },
+    {
+     "area_id": "G4_11_2",
+     "name": "Heart of the Tribe",
+     "area_level": 53
+    },
+    {
+     "area_id": "G4_13",
+     "name": "Plunder's Point",
+     "area_level": 53
+    }
+   ],
+   "steps": [
+    {
+     "id": "a4-kris-knife",
+     "kind": "gear",
+     "text": "Upgrade to Kris Knives",
+     "trigger": {
+      "level": 49
+     },
+     "short": "Kris Knives"
+    },
+    {
+     "id": "a4-eclipse",
+     "kind": "gem",
+     "text": "Keep an uncut skill gem ready for Eclipse (unlocks around level 52)",
+     "gem": "Eclipse",
+     "trigger": {
+      "level": 50
+     },
+     "short": "Save a gem for Eclipse"
+    },
+    {
+     "id": "a4-second-spirit",
+     "kind": "gem",
+     "text": "Cut a second spirit gem (the guide hasn't picked one yet)",
+     "short": "Second spirit gem"
+    },
+    {
+     "id": "a4-greater-jeweller",
+     "kind": "gear",
+     "text": "Use Greater Jeweller's Orbs on Blade of Night and Ethereal Knives",
+     "short": "Greater Jeweller's"
+    }
+   ],
+   "gems": [
+    {
+     "skill": "Shroud",
+     "supports": [
+      "Conceal",
+      "Second Wind II"
+     ]
+    },
+    {
+     "skill": "Ethereal Knives",
+     "supports": [
+      "Retreat II",
+      "Brutality II"
+     ]
+    },
+    {
+     "skill": "Blade of Night",
+     "supports": [
+      "Rapid Attacks II",
+      "Magnified Area I",
+      "Vampirism"
+     ]
+    },
+    {
+     "skill": "Shadow Extraction",
+     "supports": [
+      "Impaling Blade II",
+      "Rapid Attacks II"
+     ]
+    },
+    {
+     "skill": "Shadow Assault",
+     "supports": [
+      "Rapid Attacks II",
+      "Brutality II"
+     ]
+    },
+    {
+     "skill": "Whispers of the Damned",
+     "supports": []
+    },
+    {
+     "skill": "Grim Bargain",
+     "supports": []
+    },
+    {
+     "skill": "Eclipse",
+     "supports": []
+    }
+   ],
+   "tree_priority": [],
+   "playstyle": {
+    "clear": [
+     "Shroud",
+     "Blade of Night"
+    ],
+    "clear_note": "Same as before.",
+    "boss": [
+     "Viper Strike",
+     "Blade of Night",
+     "Shadow Extraction",
+     "Shroud",
+     "Ethereal Knives",
+     "Ethereal Knives",
+     "Whispers of the Damned",
+     "Shadow Assault"
+    ],
+    "boss_note": "Once you have Eclipse: build Shades first, then Eclipse, then spam."
+   }
+  },
+  {
+   "act": 5,
+   "title": "ACT 5 & 6",
+   "level_range": [
+    52,
+    null
+   ],
+   "zones": [],
+   "steps": [],
+   "gems": [],
+   "tree_priority": []
+  }
+ ],
+ "dagger_bases": [
+  {
+   "base": "Glass Shank",
+   "level": 1
+  },
+  {
+   "base": "Crone Knife",
+   "level": 5
+  },
+  {
+   "base": "Simple Dagger",
+   "level": 10
+  },
+  {
+   "base": "Skinning Knife",
+   "level": 16
+  },
+  {
+   "base": "Obsidian Dagger",
+   "level": 33
+  },
+  {
+   "base": "Kris Knife",
+   "level": 49
+  }
+ ],
+ "vendor_regex": "\"adds|mov|melee sk|ed phys|o max.*li|all ele\"",
+ "gem_upgrade_priority": [
+  "Blade of Night",
+  "Viper Strike",
+  "Ethereal Knives"
+ ],
+ "ascendancy": {
+  "class": "Assassin",
+  "order": [
+   "Prospero's Blade"
+  ],
+  "candidates": [
+   "Lethal Venom",
+   "Dark Fortune",
+   "Reaper's Touch",
+   "Soul Collector",
+   "Prospero's Blade",
+   "Elusive Shade"
+  ],
+  "note": "Only the first pick is set. The rest are the author's options, to be tested live."
+ },
+ "quest_rewards": [
+  {
+   "act": 2,
+   "zone": "Valley of the Titans",
+   "quest": "Medallion",
+   "pick": null
+  },
+  {
+   "act": 3,
+   "zone": "The Venom Crypts",
+   "quest": "Venom Draught",
+   "pick": null
+  },
+  {
+   "act": 4,
+   "zone": "Whakapanu Island",
+   "quest": "Great White One",
+   "pick": null
+  },
+  {
+   "act": 4,
+   "zone": "Halls of the Dead",
+   "quest": "Tawhoa's Test",
+   "pick": null
+  },
+  {
+   "act": 4,
+   "zone": "Abandoned Prison",
+   "quest": "Goddess of Justice",
+   "pick": null
+  },
+  {
+   "act": 4,
+   "zone": "Halls of the Dead",
+   "quest": "Tasalio's Test",
+   "pick": null
+  },
+  {
+   "act": 4,
+   "zone": "Halls of the Dead",
+   "quest": "Ngamahu's Test",
+   "pick": null
+  },
+  {
+   "act": 4,
+   "zone": "Halls of the Dead",
+   "quest": "Tribal Medicine",
+   "pick": null
+  }
+ ],
+ "golden_rule": "Stealth is your damage. Every rotation starts with Shroud. Keep Shroud at level 1 early, or it drains your mana.",
+ "skill_info": {
+  "Shroud": {
+   "role": "Stealth",
+   "what": "Dash into Stealth and leave a Shade behind. Every Ambush starts here. A kill outside Stealth resets it."
+  },
+  "Viper Strike": {
+   "role": "Poison",
+   "what": "Poisons the target. Poison first, then extract Impales so each one explodes."
+  },
+  "Ethereal Knives": {
+   "role": "Impale",
+   "what": "Throws knives that stack Impales without breaking Stealth. Two casts per Shroud."
+  },
+  "Blade of Night": {
+   "role": "Clear",
+   "what": "Your main pack clear. Engulfs enemies in Darkness, and they drop Darkness when they die."
+  },
+  "Jagged Edge": {
+   "role": "Spirit buff",
+   "what": "An always-on buff that uses Spirit. Set it once and forget it."
+  },
+  "Freezing Trap": {
+   "role": "Boss tool",
+   "what": "On weapon set 2. Turns Impales into ice and freezes bosses."
+  },
+  "Shrapnel Trap": {
+   "role": "Boss tool",
+   "what": "On weapon set 2. Free Impales from level 1."
+  },
+  "Shadow Extraction": {
+   "role": "Shade",
+   "what": "Uses up the Engulf from Blade of Night to make a Shade that hits with you."
+  },
+  "Shadow Assault": {
+   "role": "Boss damage",
+   "what": "A hard hitter. Its last hit sends a Shade dashing through enemies."
+  },
+  "Whispers of the Damned": {
+   "role": "Warcry",
+   "what": "A warcry that empowers your next attacks and doesn't break Stealth."
+  },
+  "Grim Bargain": {
+   "role": "Spirit buff",
+   "what": "Crits give you Darkness, so Ambushes stay fed on bosses."
+  },
+  "Eclipse": {
+   "role": "Ultimate",
+   "what": "At full Glory: every attack counts as an Ambush and Shades stop expiring."
+  }
+ }
+}

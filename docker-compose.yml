@@ -1,0 +1,14 @@
+# Guide update checker. Checks the guides at CHECK_TIMES and posts changes to Discord.
+# On a server: copy this folder over (or just updater/, this file and .env), then
+#   docker compose up -d --build
+services:
+  guide-watch:
+    build: ./updater
+    container_name: poe2-guide-watch
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: ${TZ:-UTC}
+      CHECK_TIMES: ${CHECK_TIMES:-09:00,21:00}
+    volumes:
+      - ./data:/data

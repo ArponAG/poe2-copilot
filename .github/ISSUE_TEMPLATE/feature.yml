@@ -1,0 +1,23 @@
+name: Something new
+description: A change or a new part for the site.
+labels: [feature]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you want
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Who it's for and why
+  - type: input
+    id: ticket
+    attributes:
+      label: Plane or Jira ticket
+      description: Like ITASSISTS-29, if there is one.
+  - type: textarea
+    id: picture
+    attributes:
+      label: Sketch or screenshot

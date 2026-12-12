@@ -1,0 +1,241 @@
+{
+ "source": "Mobalytics build data for this guide, copied 2026-12-12. Icon paths are relative to the game art CDN.",
+ "icon_base": "https://cdn.mobalytics.gg/assets/poe-2/images/game/",
+ "skills": {
+  "Shroud": {
+   "icon": "Art/2DArt/SkillIcons/ShadowSmokeBomb.webp",
+   "gem_icon": "Art/2DItems/Gems/New/ShadowSmokeBombSkillGem.webp"
+  },
+  "Viper Strike": {
+   "icon": "Art/2DArt/SkillIcons/ShadowVirulentStrike.webp",
+   "gem_icon": "Art/2DItems/Gems/New/ShadowVirulentStrikeSkillGem.webp"
+  },
+  "Ethereal Knives": {
+   "icon": "Art/2DArt/SkillIcons/ShadowEtherealKnives.webp",
+   "gem_icon": "Art/2DItems/Gems/New/ShadowEtherealKnivesSkillGem.webp"
+  },
+  "Blade of Night": {
+   "icon": "Art/2DArt/SkillIcons/ShadowBladeofNight.webp",
+   "gem_icon": "Art/2DItems/Gems/New/ShadowBladeofNightSkillGem.webp"
+  },
+  "Jagged Edge": {
+   "icon": "Art/2DArt/SkillIcons/ShadowJaggedEdge.webp",
+   "gem_icon": "Art/2DItems/Gems/New/ShadowJaggedEdgeSkillGem.webp"
+  },
+  "Freezing Trap": {
+   "icon": "Art/2DArt/SkillIcons/ShadowFreezingTrap.webp",
+   "gem_icon": "Art/2DItems/Gems/New/ShadowFreezingTrapSkillGem.webp"
+  },
+  "Shrapnel Trap": {
+   "icon": "Art/2DArt/SkillIcons/ShadowShrapnelTrap.webp",
+   "gem_icon": "Art/2DItems/Gems/New/ShadowShrapnelTrapSkillGem.webp"
+  },
+  "Shadow Assault": {},
+  "Whispers of the Damned": {},
+  "Shadow Extraction": {},
+  "Grim Bargain": {},
+  "Eclipse": {}
+ },
+ "supports": {
+  "Conceal": "Art/2DItems/Gems/New/NewSupport/GainDarknessStealthSupportGem.webp",
+  "Rapid Attacks I": "Art/2DItems/Gems/New/NewSupport/FasterAttackSupportGem.webp",
+  "Rapid Attacks II": "Art/2DItems/Gems/New/NewSupport/FasterAttackSupportGem.webp",
+  "Escalating Poison": "Art/2DItems/Gems/New/NewSupport/MultiplePoisonSupportGem.webp",
+  "Brutality I": "Art/2DItems/Gems/New/NewSupport/BrutalitySupportGem.webp",
+  "Brutality II": "Art/2DItems/Gems/New/NewSupport/BrutalitySupportGem.webp",
+  "Retreat I": "Art/2DItems/Gems/New/NewSupport/RetreatingAssaultSupportGem.webp",
+  "Retreat II": "Art/2DItems/Gems/New/NewSupport/RetreatingAssaultSupportGem.webp",
+  "Magnified Area I": "Art/2DItems/Gems/New/NewSupport/IncreasedAreaOfEffectSupportGem.webp",
+  "Second Wind I": "Art/2DItems/Gems/New/NewSupport/SecondWindSupportGem.webp",
+  "Second Wind II": "Art/2DItems/Gems/New/NewSupport/SecondWindSupportGem.webp",
+  "Deadly Poison I": "Art/2DItems/Gems/New/NewSupport/DeadlyPoisonSupportGem.webp",
+  "Vampirism": "Art/2DItems/Gems/New/NewSupport/VampiricStrikeSupportGem.webp"
+ },
+ "acts": [
+  {
+   "act": 1,
+   "equipment": {
+    "body": {
+     "name": "Rogue Armour",
+     "unique": false,
+     "cls": "body-armour",
+     "icon": "Art/2DItems/Armours/BodyArmours/Basetypes/BodyStrDex02.webp",
+     "mods": [
+      "+6% to Cold Resistance",
+      "+5 to Dexterity",
+      "15% increased Armour and Evasion"
+     ],
+     "stats": [
+      "Armour: 79",
+      "Evasion Rating: 67"
+     ]
+    },
+    "mainHand": {
+     "name": "Crone Knife",
+     "unique": false,
+     "cls": "dagger",
+     "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger02.webp",
+     "mods": [
+      "5% increased Attack Speed",
+      "40% increased Physical Damage",
+      "Adds 1 to 4 Physical Damage"
+     ],
+     "stats": [
+      "Minimum Physical Damage: 12",
+      "Maximum Physical Damage: 27",
+      "Critical Hit Chance: 17",
+      "Weapon Speed: 1.93",
+      "Minimum Range: 14"
+     ]
+    },
+    "offHand": {
+     "name": "Crone Knife",
+     "unique": false,
+     "cls": "dagger",
+     "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger02.webp",
+     "mods": [
+      "5% increased Attack Speed",
+      "Adds 1 to 3 Cold Damage",
+      "40% increased Physical Damage",
+      "+2.5% to Critical Hit Chance"
+     ],
+     "stats": [
+      "Minimum Physical Damage: 9",
+      "Maximum Physical Damage: 19",
+      "Minimum Cold Damage: 2",
+      "Maximum Cold Damage: 4",
+      "Critical Hit Chance: 20",
+      "Weapon Speed: 1.93",
+      "Minimum Range: 14"
+     ]
+    },
+    "weaponSet2": {
+     "name": "Clay Trap",
+     "note": "From the second chest in Act 1. Keep it on Weapon Set 2 for Shrapnel Trap."
+    }
+   },
+   "gem_order": [
+    "Conceal > Shroud",
+    "Escalating Poison > Viper Strike",
+    "Brutality I > Viper Strike",
+    "Retreat I > Ethereal Knives",
+    "Rapid Attacks I > Blade of Night",
+    "Magnified Area I > Blade of Night",
+    "Rapid Attacks I > Shroud"
+   ]
+  },
+  {
+   "act": 2,
+   "equipment": {},
+   "gem_order": [
+    "Conceal > Shroud",
+    "Second Wind I > Shroud",
+    "Escalating Poison > Viper Strike",
+    "Brutality I > Viper Strike",
+    "Deadly Poison I > Viper Strike",
+    "Retreat I > Ethereal Knives",
+    "Brutality I > Ethereal Knives",
+    "Rapid Attacks I > Blade of Night",
+    "Magnified Area I > Blade of Night",
+    "Vampirism > Blade of Night",
+    "Rapid Attacks I > Shadow Assault",
+    "Magnified Area I > Whispers of the Damned"
+   ]
+  },
+  {
+   "act": 3,
+   "equipment": {},
+   "gem_order": [
+    "Conceal > Shroud",
+    "Second Wind I > Shroud",
+    "Escalating Poison > Viper Strike",
+    "Brutality I > Viper Strike",
+    "Deadly Poison I > Viper Strike",
+    "Retreat I > Ethereal Knives",
+    "Brutality II > Ethereal Knives",
+    "Rapid Attacks II > Blade of Night",
+    "Magnified Area I > Blade of Night",
+    "Vampirism > Blade of Night",
+    "Impaling Blade I > Shadow Extraction",
+    "Rapid Attacks II > Shadow Assault",
+    "Magnified Area I > Whispers of the Damned"
+   ]
+  },
+  {
+   "act": 4,
+   "equipment": {},
+   "gem_order": [
+    "Conceal > Shroud",
+    "Second Wind II > Shroud",
+    "Retreat II > Ethereal Knives",
+    "Brutality II > Ethereal Knives",
+    "Rapid Attacks II > Blade of Night",
+    "Magnified Area I > Blade of Night",
+    "Vampirism > Blade of Night",
+    "Impaling Blade II > Shadow Extraction",
+    "Rapid Attacks II > Shadow Extraction",
+    "Rapid Attacks II > Shadow Assault",
+    "Brutality II > Shadow Assault"
+   ]
+  },
+  {
+   "act": 5,
+   "equipment": {},
+   "gem_order": []
+  }
+ ],
+ "gear_priorities": [
+  {
+   "slot": "Daggers (x2)",
+   "note": "Most important slot. Upgrade the weaker dagger first.",
+   "stats": [
+    "Flat Physical Damage / % increased Physical Damage",
+    "Flat Lightning Damage (powers Herald of Thunder)",
+    "Level of Melee Skills",
+    "Flat Cold / Fire Damage",
+    "Attack Speed"
+   ]
+  },
+  {
+   "slot": "Rings and gloves",
+   "stats": [
+    "Flat Physical / Lightning Damage to Attacks",
+    "Attack Speed (gloves)",
+    "Resistances",
+    "Max Life"
+   ]
+  },
+  {
+   "slot": "Amulet",
+   "stats": [
+    "Level of Melee Skills",
+    "Max Life / Resistances",
+    "Spirit, to run two spirit gems sooner"
+   ]
+  },
+  {
+   "slot": "Boots",
+   "stats": [
+    "Movement Speed (a must in the campaign)",
+    "Resistances",
+    "Max Life"
+   ]
+  },
+  {
+   "slot": "Helmet and body armour",
+   "stats": [
+    "Evasion or Evasion/ES base",
+    "Max Life",
+    "Resistances"
+   ]
+  },
+  {
+   "slot": "Belt",
+   "stats": [
+    "Max Life",
+    "Resistances"
+   ]
+  }
+ ],
+ "gear_tip": "Always compare total damage. A dagger with 1-12 lightning beats one with 2-4 physical. Check vendors at levels 10, 16 and 33 when the dagger bases change."
+}

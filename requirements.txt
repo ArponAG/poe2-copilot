@@ -1,0 +1,9 @@
+# Terminal display (step 4)
+rich>=13.7
+# Reads settings and secrets from .env
+python-dotenv>=1.0
+# Fetches the guide page (steps 3 and 6)
+requests>=2.32
+beautifulsoup4>=4.12
+# MCP server so Claude can read your progress
+mcp>=2.3

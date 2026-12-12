@@ -1,0 +1,489 @@
+"""Local web UI for the helper. Follows Client.txt and serves a page at http://localhost:8765
+
+    python webui.py            only this PC can open it
+    python webui.py --lan      phones and other PCs on your home network can open it too
+    python webui.py --port 9000
+
+Uses Python's built-in web server, nothing to install beyond requirements.txt.
+"""
+
+import argparse
+import json
+import os
+import re
+import socket
+import sys
+import threading
+import time
+import webbrowser
+from collections import deque
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+import requests
+from dotenv import load_dotenv
+
+from poe2helper.buildcheck import compare, guide_act_for_level, guide_build
+from poe2helper.gap import act_gap
+from poe2helper.guide import GUIDE_DIR, GuideError, available_guides, load_guide
+from poe2helper.logparse import LevelUp
+from poe2helper import mobalytics
+from poe2helper.owned import Owned
+from poe2helper.pob import TREE_PATH, PobError, Tree, decode_code, parse_build
+from poe2helper.pobsync import PobSync
+from poe2helper.memsync import MemSync
+from poe2helper.advisor import next_actions, tier_of
+from poe2helper.progress import Progress
+from poe2helper.treeview import tree_view
+from poe2helper.roadmap import roadmap
+from poe2helper.watcher import LogWatcher
+
+ROOT = Path(__file__).parent
+WEB = ROOT / "web"
+DATA = Path(os.getenv("POE2_DATA_DIR") or ROOT / "data")  # POE2_DATA_DIR is for testing
+UI_SETTINGS = DATA / "ui_settings.json"
+LAST_BUILD = DATA / "last_build.json"
+ICON_CACHE = DATA / "icon_cache"
+ICON_BASE = "https://cdn.mobalytics.gg/assets/poe-2/images/game/"
+ICON_PATH = re.compile(r"^(Art/[\w/ .'-]+\.(webp|png|avif)|classes/header/[a-z-]+\.jpg)$")
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+         ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".webp": "image/webp",
+         ".png": "image/png", ".avif": "image/avif", ".jpg": "image/jpeg"}
+
+
+class App:
+    def __init__(self, log_path: Path, character: str, guide_name: str):
+        self.lock = threading.RLock()
+        self.character = character
+        self.alerts = deque(maxlen=50)
+        self.alert_id = 0
+        self.tree = Tree()
+        self.guide_status_cache = {}
+        self.last_build = json.loads(LAST_BUILD.read_text(encoding="utf-8")) if LAST_BUILD.exists() else None
+        self.owned = Owned(DATA / "owned.json", character)
+        self.watcher = LogWatcher(log_path, DATA / "state.json", character, on_event=self.on_event)
+        self.watcher.run(follow=False)  # catch up, no alerts for old lines
+        self.use_guide(guide_name)
+        threading.Thread(target=self.watcher.run, kwargs={"follow": True}, daemon=True).start()
+        self.pobsync = PobSync(self.on_pob_file, want_class=lambda: self.watcher.state.get("class") or "",
+                               last_mtime=(self.last_build or {}).get("source_mtime", 0))
+        self.pobsync.check()  # pick up a save made while the helper was off
+        self.pobsync.start()
+        # live sync from the running game's memory (read-only), every 2 seconds
+        self.memsync = MemSync(self.on_mem_build, character=lambda: self.character,
+                               class_name=lambda: self.watcher.state.get("class") or "", tree=self.tree)
+        if os.getenv("POE2_MEMORY_SYNC", "1").strip() != "0":
+            self.memsync.start()
+        else:
+            self.memsync.status.update(error="off (POE2_MEMORY_SYNC=0)")
+
+    # ---- guide and progress ------------------------------------------
+    def use_guide(self, name: str):
+        guide = load_guide(name)
+        with self.lock:
+            self.guide_name, self.guide = name, guide
+            self.progress = Progress(guide, name, self.character, DATA / "progress.json")
+            # a "cut this gem" step is done once you own the gem
+            self.progress.extra_done = lambda step: bool(step.get("gem")) and step["gem"] in self.owned.gems
+            self.progress.sync(self.watcher.state)
+            self.progress.save()
+        DATA.mkdir(exist_ok=True)
+        UI_SETTINGS.write_text(json.dumps({"guide": name}), encoding="utf-8")
+
+    def guide_data(self) -> dict:
+        folder = GUIDE_DIR / self.guide_name
+        read = lambda f: json.loads((folder / f).read_text(encoding="utf-8")) if (folder / f).exists() else None
+        return {"folder": self.guide_name, "steps": self.guide, "assets": read("assets.json"), "tree": read("tree.json")}
+
+    def add_alert(self, kind: str, text: str):
+        self.alert_id += 1
+        self.alerts.append({"id": self.alert_id, "time": time.strftime("%H:%M"), "kind": kind, "text": text})
+
+    def on_event(self, event, state):
+        with self.lock:
+            for kind, text in self.progress.on_event(event, state):
+                self.add_alert(kind, text)
+            if isinstance(event, LevelUp) and event.name == self.character:
+                nxt = self.gap()["tree"]["next"]
+                if nxt and self.owned.nodes:
+                    self.add_alert("info", f"Passive point: take {nxt[0]['name']}")
+
+    def gap(self, act: int | None = None) -> dict:
+        with self.lock:
+            return act_gap(self.guide, GUIDE_DIR / self.guide_name, act or self.progress.act or 1,
+                           self.owned, self.tree, lambda sid: self.progress.status(
+                               next(s for s in self.progress.steps if s["id"] == sid)))
+
+    def set_owned(self, kind: str, key, owned: bool):
+        with self.lock:
+            self.owned.set(kind, key, owned)
+
+    def step_json(self, step, status):
+        p = self.progress
+        out = {"id": step["id"], "act": step["act"], "kind": step["kind"], "text": step["text"],
+               "status": status, "when": p.when(step), "auto": "min_level" in step}
+        for k in ("gem", "trigger", "before_zone", "min_level", "short"):
+            if k in step:
+                out[k] = step[k]
+        return out
+
+    def state(self) -> dict:
+        with self.lock:
+            st, p = dict(self.watcher.state), self.progress
+            act = p.act_data()
+            level, area_level = st.get("level"), st.get("area_level")
+            out = {
+                "character": self.character,
+                "class": st.get("class"),
+                "level": level,
+                "zone": st.get("zone"),
+                "area_id": st.get("area_id"),
+                "area_level": area_level,
+                "area_act": st.get("act"),
+                "level_gap": (level - area_level) if level and area_level else None,
+                "act": act["act"],
+                "next": [self.step_json(s, stt) for s, stt in p.next_steps(6)],
+                "act_steps": [self.step_json(s, stt) for s, stt in p.act_steps()],
+                "visited": sorted(p.visited),
+                "alerts": list(self.alerts),
+                "guide_folder": self.guide_name,
+                "guides": available_guides(),
+                "build": self.build_summary(),
+                "gap": self.gap(),
+                "owned": self.owned.as_json(),
+                "sync": self.sync_status(),
+                "live": self.memsync.live if self.memsync.status.get("running") else {},
+            }
+            try:
+                out["actions"] = next_actions(self.guide, out["act"], self.owned, out["gap"], out["live"], out, self.tree)
+            except Exception as e:  # the advisor must never break the page
+                out["actions"] = []
+                out["actions_error"] = str(e)
+            return out
+
+    def build_summary(self):
+        b = self.last_build
+        if not b:
+            return None
+        r = b["report"]
+        return {
+            "saved_at": b["saved_at"],
+            "level": r["mine"]["level"],
+            "label": r["label"],
+            "missing_skills": [s["skill"] for s in r["skills"] if not s["have"]],
+            "missing_supports": [{"skill": s["skill"], "supports": s["missing_supports"]}
+                                 for s in r["skills"] if s["have"] and s["missing_supports"]],
+            "have_skills": [s["skill"] for s in r["skills"] if s["have"]],
+            "tree_have": r["tree"]["have"],
+            "tree_total": r["tree"]["guide_points"],
+            "next_points": r["tree"]["next"],
+            "ascendancy_missing": r["ascendancy_missing"],
+            "items": b.get("items", {}),
+        }
+
+    # ---- build check -------------------------------------------------
+    def check_build(self, body: dict) -> dict:
+        mine = parse_build(decode_code(body.get("code", "")))
+        if body.get("guide_code", "").strip():
+            target = parse_build(decode_code(body["guide_code"]))
+            report = compare(mine, target, "the second PoB code", self.tree)
+            report["items"] = mine.items
+            return report
+        act = int(body["act"]) if str(body.get("act", "")).isdigit() else None
+        return self.use_build(mine, act, source="code")
+
+    def use_build(self, mine, act=None, source="code", source_mtime=0) -> dict:
+        """Compare a build of mine with the guide and remember what I own."""
+        target, label, act = guide_build(self.guide_name, act, mine.level, self.tree)
+        report = compare(mine, target, label, self.tree)
+        report["items"] = mine.items
+        report["act"], report["source"] = act, source
+        with self.lock:
+            self.owned.from_build(mine)
+            self.last_build = {"saved_at": time.strftime("%Y-%m-%d %H:%M"), "act": act, "report": report,
+                               "nodes": mine.nodes, "items": mine.items, "class": mine.class_name,
+                               "source": source, "source_mtime": source_mtime}
+            DATA.mkdir(exist_ok=True)
+            LAST_BUILD.write_text(json.dumps(self.last_build), encoding="utf-8")
+        return report
+
+    def on_pob_file(self, build, file, mtime):
+        first = not self.last_build
+        self.use_build(build, None, source=f"PoB2: {file.stem}", source_mtime=mtime)
+        if not first:
+            self.add_alert("sync", f"Synced from PoB2 ({file.stem}, level {build.level or '?'})")
+
+    def on_mem_build(self, build, first):
+        """A change read from the game. Alert what's new, then use it like a PoB2 save."""
+        with self.lock:
+            before_gems, before_sup, before_nodes = set(self.owned.gems), set(self.owned.supports), set(self.owned.nodes)
+        self.use_build(build, None, source="Game")
+        if first:
+            self.add_alert("sync", f"Reading your character live from the game (level {build.level})")
+            return
+        with self.lock:
+            news = [f"gem {g}" for g in sorted(self.owned.gems - before_gems)]
+            news += [f"support {s.replace('/', ' on ')}" for s in sorted(self.owned.supports - before_sup)]
+            news += [f"passive {self.tree.name(n)}" for n in sorted(self.owned.nodes - before_nodes)]
+        if news:
+            self.add_alert("sync", "Got " + ", ".join(news))
+
+    def sync_status(self) -> dict:
+        st = dict(self.pobsync.status)
+        st["game"] = dict(self.memsync.status)
+        b = self.last_build or {}
+        st.update(source=b.get("source"), saved_at=b.get("saved_at"))
+        return st
+
+    def ascendancy(self) -> dict:
+        g = self.guide["guide"]
+        asc = g.get("ascendancy", "")
+        info = self.guide.get("ascendancy", {})
+        nodes = []
+        for nid, n in self.tree.nodes.items():
+            if n.get("ascendancy") == asc and (n.get("notable") or n.get("keystone")):
+                nodes.append({"id": nid, "name": n["name"], "icon": n.get("icon"), "stats": n.get("stats", []),
+                              "taken": nid in self.owned.nodes,
+                              "pick": info.get("order", []).index(n["name"]) + 1 if n["name"] in info.get("order", []) else None,
+                              "candidate": n["name"] in info.get("candidates", [])})
+        nodes.sort(key=lambda x: (x["pick"] is None, x["pick"] or 0, not x["candidate"], x["name"]))
+        banner = f"classes/header/{g.get('class', '').lower()}-{asc.lower()}.jpg" if asc else None
+        return {"class": g.get("class"), "ascendancy": asc, "banner": banner, "nodes": nodes,
+                "note": info.get("note"), "quest_rewards": self.guide.get("quest_rewards", [])}
+
+    # ---- guide re-pull (data copied with the bookmark) -----------------
+    def guide_import(self, raw) -> dict:
+        payload = json.loads(raw) if isinstance(raw, str) else raw
+        new = mobalytics.parse(payload)
+        target = None
+        for name in available_guides():
+            try:
+                if load_guide(name)["guide"].get("url") == new["url"]:
+                    target = name
+                    break
+            except GuideError:
+                continue
+        target = target or re.sub(r"[^a-z0-9-]+", "-", new["slug"].lower()).strip("-")[:60] or "guide"
+        self.pending_import = {"folder": target, "new": new, "payload": payload}
+        d = mobalytics.diff(GUIDE_DIR / target, new)
+        d["folder"] = target
+        return d
+
+    def guide_import_apply(self) -> dict:
+        p = getattr(self, "pending_import", None)
+        if not p:
+            raise ValueError("Paste the guide data first.")
+        mobalytics.apply(GUIDE_DIR / p["folder"], p["new"], p["payload"])
+        self.pending_import = None
+        self.use_guide(p["folder"])
+        return {"ok": True, "folder": p["folder"]}
+
+    def roadmap_json(self) -> dict:
+        path = GUIDE_DIR / self.guide_name / "tree.json"
+        tree_guide = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        with self.lock:
+            level = self.watcher.state.get("level")
+            act = self.progress.act or guide_act_for_level(self.guide, level)
+            return roadmap(self.guide, tree_guide, self.progress, self.owned, self.tree,
+                           self.guide["guide"].get("class", ""), level, act)
+
+    def tree_json(self, act: int | None) -> dict:
+        if act is None:
+            act = self.progress.act or guide_act_for_level(self.guide, self.watcher.state.get("level"))
+        cls = self.guide["guide"].get("class", "")
+        mine = sorted(self.owned.nodes)
+        return tree_view(self.tree, TREE_PATH, GUIDE_DIR / self.guide_name / "tree.json", act, cls, mine)
+
+    # ---- guide update -------------------------------------------------
+    def guide_status(self) -> dict:
+        """Ask Mobalytics when the guide was last updated (cached 30 minutes)."""
+        url = self.guide["guide"].get("url", "")
+        cached = self.guide_status_cache.get(url)
+        if cached and time.time() - cached["at"] < 1800:
+            return cached["data"]
+        copied = self.guide["guide"].get("guide_updated_at")
+        try:
+            sys.path.insert(0, str(ROOT / "updater"))
+            from check_guides import fetch
+            live = fetch(url)["updated_at"]
+            data = {"live_updated_at": live, "copied_updated_at": copied, "changed": bool(copied and live != copied)}
+        except Exception as e:
+            data = {"error": str(e), "copied_updated_at": copied}
+        self.guide_status_cache[url] = {"at": time.time(), "data": data}
+        return data
+
+
+def get_icon(path: str) -> tuple[bytes, str] | None:
+    """Game art from the guide's CDN, downloaded once and kept in data/icon_cache."""
+    path = path.replace(".png", ".webp").split("?")[0]
+    if not ICON_PATH.match(path) or ".." in path:
+        return None
+    local = ICON_CACHE / path
+    if not local.exists():
+        try:
+            r = requests.get(ICON_BASE + path, timeout=15)
+        except requests.RequestException:
+            return None
+        body = r.content
+        is_image = (body[:4] == b"RIFF" and body[8:12] == b"WEBP" or body[:8] == b"\x89PNG\r\n\x1a\n"
+                    or body[4:12] == b"ftypavif" or body[:3] == b"\xff\xd8\xff")
+        if r.status_code != 200 or not is_image:  # the CDN labels some images as octet-stream
+            return None
+        local.parent.mkdir(parents=True, exist_ok=True)
+        local.write_bytes(r.content)
+    return local.read_bytes(), TYPES.get(local.suffix, "image/webp")
+
+
+def make_handler(app: App):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass  # keep the terminal quiet
+
+        def send(self, code: int, body: bytes, ctype: str, cache: bool = False):
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "max-age=604800" if cache else "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def send_json(self, data, code: int = 200):
+            self.send(code, json.dumps(data).encode("utf-8"), "application/json")
+
+        def do_GET(self):
+            url = urlparse(self.path)
+            path, q = url.path, parse_qs(url.query)
+            try:
+                if path == "/api/state":
+                    return self.send_json(app.state())
+                if path == "/api/guide-data":
+                    return self.send_json(app.guide_data())
+                if path == "/api/tree":
+                    act = q.get("act", [""])[0]
+                    return self.send_json(app.tree_json(int(act) if act.isdigit() else None))
+                if path == "/api/gap":
+                    act = q.get("act", [""])[0]
+                    return self.send_json(app.gap(int(act) if act.isdigit() else None))
+                if path == "/api/bookmarklet":
+                    js = (WEB / "bookmarklet.js").read_text(encoding="utf-8")
+                    js = "\n".join(ln for ln in js.splitlines() if not ln.strip().startswith("//"))
+                    host = self.headers.get("Host") or f"localhost:{self.server.server_address[1]}"
+                    js = js.replace("HELPER_URL", json.dumps(f"http://{host}"))
+                    return self.send_json({"href": "javascript:" + " ".join(js.split())})
+                if path == "/api/last-report":
+                    lb = app.last_build or {}
+                    rep = lb.get("report")
+                    if rep:
+                        rep = {**rep, "act": lb.get("act"), "source": lb.get("source"), "saved_at": lb.get("saved_at")}
+                    return self.send_json(rep)
+                if path == "/api/roadmap":
+                    return self.send_json(app.roadmap_json())
+                if path == "/api/act-steps":
+                    with app.lock:
+                        return self.send_json({str(a["act"]): [app.step_json(s, st) for s, st in app.progress.act_steps(a["act"])]
+                                               for a in app.guide["acts"]})
+                if path == "/api/ascendancy":
+                    return self.send_json(app.ascendancy())
+                if path == "/api/guide-status":
+                    return self.send_json(app.guide_status())
+                if path.startswith("/icon/"):
+                    got = get_icon(unquote(path[len("/icon/"):]))
+                    return self.send(200, *got, cache=True) if got else self.send(404, b"", "text/plain")
+            except (GuideError, ValueError) as e:
+                return self.send_json({"error": str(e)}, 400)
+            name = "index.html" if path == "/" else path.lstrip("/")
+            file = (WEB / name).resolve()
+            if WEB.resolve() in file.parents and file.is_file():
+                body = file.read_bytes()
+                if file.name == "index.html":  # stamp script and style links so the browser never runs an old copy
+                    for asset in sorted(WEB.glob("*.js")) + sorted(WEB.glob("*.css")):
+                        stamp = int(asset.stat().st_mtime)
+                        body = body.replace(f'"/{asset.name}"'.encode(), f'"/{asset.name}?v={stamp}"'.encode())
+                return self.send(200, body, TYPES.get(file.suffix, "application/octet-stream"))
+            self.send(404, b"Not found", "text/plain")
+
+        def do_POST(self):
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(length) or b"{}"
+                body = json.loads(raw)
+                if self.path == "/api/guide-import" and "data" not in body:
+                    body = {"data": body}
+            except (ValueError, json.JSONDecodeError):
+                return self.send_json({"error": "Bad request"}, 400)
+            try:
+                if self.path == "/api/step":
+                    with app.lock:
+                        ok = app.progress.set_done(str(body.get("id")), bool(body.get("done")))
+                    return self.send_json({"ok": ok}, 200 if ok else 404)
+                if self.path == "/api/owned":
+                    app.set_owned(str(body.get("kind")), body.get("key"), bool(body.get("owned")))
+                    return self.send_json({"ok": True})
+                if self.path == "/api/guide-import":
+                    return self.send_json(app.guide_import(body.get("data")))
+                if self.path == "/api/guide-import/apply":
+                    return self.send_json(app.guide_import_apply())
+                if self.path == "/api/sync":
+                    live = os.getenv("POE2_MEMORY_SYNC", "1").strip() != "0"
+                    ok = (live and app.memsync.check(force=True)) or app.pobsync.check(force=True)
+                    return self.send_json({"ok": ok, "sync": app.sync_status()})
+                if self.path == "/api/check":
+                    return self.send_json(app.check_build(body))
+                if self.path == "/api/guide":
+                    app.use_guide(str(body.get("name", "")))
+                    return self.send_json({"ok": True})
+            except (PobError, GuideError, ValueError, mobalytics.ImportError_) as e:
+                return self.send_json({"error": str(e)}, 400)
+            self.send_json({"error": "Not found"}, 404)
+
+    return Handler
+
+
+def lan_address() -> str:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            return s.getsockname()[0]
+    except OSError:
+        return "your-pc-ip"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--port", type=int, default=int(os.getenv("WEBUI_PORT", "8765")))
+    ap.add_argument("--lan", action="store_true", help="let other devices on your network open it")
+    ap.add_argument("--no-browser", action="store_true", help="don't open the page on start")
+    args = ap.parse_args()
+
+    load_dotenv(ROOT / ".env")
+    log_path = Path(os.getenv("POE2_LOG_PATH", ""))
+    character = os.getenv("POE2_CHARACTER", "").strip()
+    saved = json.loads(UI_SETTINGS.read_text(encoding="utf-8")).get("guide") if UI_SETTINGS.exists() else None
+    guide_name = saved if saved in available_guides() else os.getenv("GUIDE", "").strip()
+    if not log_path.is_file():
+        sys.exit(f"Can't find the log at '{log_path}'. Set POE2_LOG_PATH in .env.")
+    if not character:
+        sys.exit("Set POE2_CHARACTER in .env (run watch_log.py to see names).")
+    try:
+        app = App(log_path, character, guide_name)
+    except GuideError as e:
+        sys.exit(str(e))
+
+    host = "0.0.0.0" if args.lan else "127.0.0.1"
+    server = ThreadingHTTPServer((host, args.port), make_handler(app))
+    url = f"http://localhost:{args.port}"
+    print(f"PoE2 Copilot running at {url}")
+    if args.lan:
+        print(f"On your phone (same Wi-Fi): http://{lan_address()}:{args.port}")
+    print("Ctrl+C to stop.")
+    if not args.no_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+
+
+if __name__ == "__main__":
+    main()

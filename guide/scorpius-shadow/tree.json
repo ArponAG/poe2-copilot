@@ -1,0 +1,96 @@
+{
+ "source": "Mobalytics build data, passive tree per act. Node ids are the game's passive node ids, listed in the guide's order.",
+ "copied_on": "2026-12-12",
+ "acts": [
+  {
+   "act": 1,
+   "nodes": [
+    10364,
+    42857,
+    49220,
+    7576,
+    33866,
+    36778,
+    36479,
+    12925,
+    61196,
+    56045,
+    38676,
+    27910,
+    53938,
+    36931,
+    24647,
+    30634,
+    63064,
+    27955,
+    51477,
+    44914,
+    11604,
+    52765,
+    45481,
+    34300
+   ],
+   "named": {
+    "49220": "Nimble Hands",
+    "36479": "Weak Points",
+    "36931": "Concussive Attack",
+    "63064": "From the Shadows",
+    "44914": "Eye for Trouble",
+    "34300": "Conservative Casting"
+   },
+   "attribute_nodes": {
+    "61196": "dex"
+   },
+   "ascendancy": []
+  },
+  {
+   "act": 2,
+   "nodes": [
+    10364,
+    42857,
+    7576,
+    33866,
+    49220,
+    36778,
+    36479,
+    12925,
+    61196,
+    56045,
+    38676,
+    27910,
+    53938,
+    36931,
+    24647,
+    30634,
+    63064,
+    27955,
+    51477,
+    44914,
+    43691,
+    31288,
+    13890,
+    63365,
+    11604,
+    17088,
+    42750,
+    37691,
+    56453
+   ],
+   "named": {
+    "49220": "Nimble Hands",
+    "36479": "Weak Points",
+    "36931": "Concussive Attack",
+    "63064": "From the Shadows",
+    "44914": "Eye for Trouble",
+    "63365": "Lasting Anguish",
+    "56453": "Killer Instinct"
+   },
+   "attribute_nodes": {
+    "61196": "any"
+   },
+   "ascendancy": [
+    "Prospero's Blade"
+   ]
+  }
+ ]
+}

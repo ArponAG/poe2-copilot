@@ -1,0 +1,32 @@
+name: Something is broken
+description: A page, button or sync that doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, and what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The page or its address, like the Library, a request's page or Review.
+  - type: textarea
+    id: picture
+    attributes:
+      label: Screenshot
+      description: Drop a picture here if it helps.
+  - type: input
+    id: version
+    attributes:
+      label: Commit or date
+      description: The commit you run (git log -1 --oneline), or the day you saw it.

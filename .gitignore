@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+# Runtime state and pasted samples stay on this machine
+data/*
+!data/.gitkeep
+samples/*
+!samples/.gitkeep
+# guide copies from Mobalytics stay local
+guide/*/source.json

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PoE2 Copilot</title>
+  <link rel="icon" type="image/svg+xml" href="/icons/copilot.svg">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/now.css">
+  <link rel="stylesheet" href="/steps.css">
+  <link rel="stylesheet" href="/skills.css">
+  <link rel="stylesheet" href="/gear.css">
+  <link rel="stylesheet" href="/tree.css">
+  <link rel="stylesheet" href="/build.css">
+  <link rel="stylesheet" href="/guide.css">
+</head>
+<body>
+  <aside class="side">
+    <div class="brand"><img class="brand-mark" src="/icons/copilot.svg" alt="">PoE2 Copilot</div>
+
+    <div class="char">
+      <div class="char-level"><span id="level">?</span><small>level</small></div>
+      <div class="char-text">
+        <div class="char-name" id="char-name">...</div>
+        <div class="char-sub" id="char-sub"></div>
+      </div>
+    </div>
+    <div class="where">
+      <div class="where-zone" id="zone">...</div>
+      <div class="where-sub" id="zone-sub"></div>
+      <div class="gap" id="gap"></div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <a href="#now" data-page="now"><svg viewBox="0 0 20 20"><path d="M10 2a8 8 0 100 16 8 8 0 000-16zm0 3v5l3.5 2"/></svg>Now</a>
+      <a href="#steps" data-page="steps"><svg viewBox="0 0 20 20"><path d="M4 16h3v-3h3v-3h3V7h3"/><circle cx="4" cy="16" r="1.2"/></svg>Next steps</a>
+      <a href="#skills" data-page="skills"><svg viewBox="0 0 20 20"><path d="M10 2l6 4v8l-6 4-6-4V6z"/></svg>Skills</a>
+      <a href="#gear" data-page="gear"><svg viewBox="0 0 20 20"><path d="M4 16L14 6m-2-3l5 5-2 2-5-5zM3 17l2-1 1-2-1-1-2 1z"/></svg>Gear</a>
+      <a href="#tree" data-page="tree"><svg viewBox="0 0 20 20"><circle cx="10" cy="4" r="2"/><circle cx="4" cy="15" r="2"/><circle cx="16" cy="15" r="2"/><path d="M10 6v4m0 0l-5 4m5-4l5 4"/></svg>Passive tree</a>
+      <a href="#build" data-page="build"><svg viewBox="0 0 20 20"><path d="M4 4h12v12H4zM7 8h6M7 11h6M7 14h3"/></svg>Build check</a>
+      <a href="#guide" data-page="guide"><svg viewBox="0 0 20 20"><path d="M5 3h8l3 3v11H5zM8 9h5M8 12h5"/></svg>Guide</a>
+    </nav>
+
+    <div class="side-foot">
+      <button class="btn ghost small" id="sound">Sound off</button>
+      <div class="conn" id="conn">Connecting...</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- NOW -->
+    <section class="page" id="page-now">
+    </section>
+
+    <!-- SKILLS -->
+    <section class="page" id="page-steps"></section>
+
+    <section class="page" id="page-skills">
+    </section>
+
+    <!-- GEAR -->
+    <section class="page" id="page-gear">
+    </section>
+
+    <!-- TREE -->
+    <section class="page" id="page-tree">
+      <div class="tree-stage" id="tree-box">
+        <svg id="tree-svg"></svg>
+        <div class="tree-tip" id="tree-tip"></div>
+        <div class="tov tov-top">
+          <div class="tov-title">Passive tree</div>
+          <div class="acts" data-for="tree"></div>
+          <div class="tov-progress" id="tree-progress"></div>
+          <div class="tov-live" id="tree-live"></div>
+          <div class="tov-tools">
+            <button class="icon-btn" id="show-order-btn" title="Show the guide's order on the path"><svg viewBox="0 0 20 20"><path d="M4 5h2M4 10h2M4 15h2M9 5h7M9 10h7M9 15h7"/></svg></button>
+            <button class="icon-btn" id="tree-fit" title="Fit the path"><svg viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+            <button class="icon-btn on" id="tree-panel-btn" title="Show or hide the side panel"><svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12 4v12"/></svg></button>
+            <span id="tree-info"></span>
+          </div>
+          <input type="checkbox" id="show-order" hidden>
+        </div>
+        <aside class="tov tp" id="tree-panel"></aside>
+        <div class="tov tov-path" id="tree-notables"></div>
+      </div>
+    </section>
+
+    <!-- BUILD -->
+    <section class="page" id="page-build"></section>
+
+    <!-- GUIDE -->
+    <section class="page" id="page-guide"></section>
+  </main>
+
+  <div class="pop" id="pop"></div>
+  <script src="/core.js"></script>
+  <script src="/now.js"></script>
+  <script src="/steps.js"></script>
+  <script src="/skills.js"></script>
+  <script src="/gear.js"></script>
+  <script src="/build.js"></script>
+  <script src="/guide.js"></script>
+  <script src="/tree.js"></script>
+  <script src="/main.js"></script>
+</body>
+</html>
