@@ -20,12 +20,12 @@ PAGES.push(drawSteps);
 
 function drawEnd() {
   const e = RM.endgame;
-  const ask = `I'm playing the ${G?.steps?.guide?.name || "build guide"} in Path of Exile 2. The guide doesn't cover the endgame yet. Based on my live build (use poe2_status, poe2_live_build and poe2_next_steps), what should I plan for the endgame: final skills and supports, gear stats, and which ascendancy nodes after Prospero's Blade?`;
+  const ask = `I'm playing the ${G?.steps?.guide?.name || "build guide"} in Path of Exile 2. The guide doesn't cover the endgame yet. Based on my live build (use poe2_status, poe2_live_build and poe2_next_steps), what should I plan for the endgame: final skills and supports, gear stats, and which ascendancy nodes${e.ascendancy_order.length ? ` after ${e.ascendancy_order.at(-1)}` : ""}?`;
   $("ns-end").innerHTML = `
     <div class="card-head"><h2>Endgame</h2>${e.covered ? "" : `<span class="tag warn">The guide doesn't cover it yet</span>`}</div>
     <div class="ns-end-grid">
       <div>
-        <div class="bp-sub">Your last setup in the guide${e.setup_act ? ` (act ${e.setup_act})` : ""}</div>
+        <div class="bp-sub">${e.title ? `The guide's endgame setup (${esc(e.title)})` : `Your last setup in the guide${e.setup_act ? ` (act ${e.setup_act})` : ""}`}</div>
         <div class="ns-setup">${e.setup.map((g) => `<div class="ns-sk">
           <span class="ms-hex">${img(skillArt(g.skill), g.skill, "gemph")}</span>
           <div><b>${esc(g.skill)}</b><div class="bp-sups">${g.supports.map((x) => `<span class="bp-sup have">${img(supportArt(x), x, "gemph")}<i>${esc(x)}</i></span>`).join("") || `<span class="hint">No supports</span>`}</div></div></div>`).join("")}</div>

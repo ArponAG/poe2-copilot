@@ -65,6 +65,7 @@ OFF = {
     # component holds support gem entity pointers from +0x20 to +0x58. Found 2026-12-12.
     "inv_skill_gems": 47,
     "inv_granted_skills": 75,
+    "inv_ascendancy_skills": 76,   # skills from ascendancy nodes, like Bloodstalker from First Blood
     "sockets_first": 0x20,
     "sockets_last": 0x58,
     # +0x60/+0x68: begin and end of a byte vector with one entry per socket the gem has (2 on a fresh gem,
@@ -167,6 +168,22 @@ def _pattern_regex(pattern: str):
     parts = [p for p in parts if p != "^"]
     rx = b"".join(b"." if p.startswith("?") else re.escape(bytes([int(p, 16)])) for p in parts)
     return re.compile(rx, re.DOTALL), skip
+
+
+_SKILL_GEMS = None
+
+
+def _skill_gems() -> dict[str, str]:
+    """Skill id to gem name for skill gems in gem_ids.json: ReleaseToxins -> Release Toxins."""
+    global _SKILL_GEMS
+    if _SKILL_GEMS is None:
+        try:
+            ids = json.loads((Path(__file__).parent / "gem_ids.json").read_text(encoding="utf-8"))["gems"]
+        except (OSError, ValueError, KeyError):
+            ids = {}
+        _SKILL_GEMS = {k.rsplit("/SkillGem", 1)[1]: v["name"] for k, v in ids.items()
+                       if isinstance(v, dict) and v.get("kind") == "skill" and "/SkillGem" in k}
+    return _SKILL_GEMS
 
 
 class Game:
@@ -367,7 +384,8 @@ class Game:
     def gems(self) -> list[dict]:
         """[{name, supports, granted}] for socketed skill gems and skills from items."""
         out = []
-        for inv_id, granted in ((OFF["inv_skill_gems"], False), (OFF["inv_granted_skills"], True)):
+        for inv_id, granted in ((OFF["inv_skill_gems"], False), (OFF["inv_granted_skills"], True),
+                                (OFF["inv_ascendancy_skills"], "ascendancy")):
             for ent in self._inventory_entities(inv_id):
                 try:
                     path = self.wstring(self.ptr(ent + OFF["entity_details"]) + OFF["details_path"])
@@ -398,6 +416,17 @@ class Game:
                                 "sockets": n_sockets})
                 except MemError:
                     continue
+        # some items give a skill with no gem item of its own: Urn Trap gives Release Toxins as well as Shrapnel Trap.
+        # Those only show in the player's skill list, so add the ones the game data knows as a skill gem.
+        have = {x["name"] for x in out}
+        try:
+            for skill, _ in self.skills():
+                name = _skill_gems().get(skill)
+                if name and name not in have:
+                    have.add(name)
+                    out.append({"name": name, "supports": [], "granted": True, "level": None, "sockets": None})
+        except MemError:
+            pass
         return out
 
     def bag(self) -> list[dict]:
@@ -419,7 +448,7 @@ class Game:
         return out
 
     # inventories that aren't a stash: bag, worn gear, flasks, skill gems, charms and the like
-    NOT_STASH = {1, 12, 47, 75, *range(2, 18), *range(147, 151)}
+    NOT_STASH = {1, 12, 47, 75, 76, *range(2, 18), *range(147, 151)}
 
     def stash_gear(self, gear_path) -> dict[int, list[dict]]:
         """Gear and uncut gems the game holds in any other inventory, by inventory id. Stash tabs are only

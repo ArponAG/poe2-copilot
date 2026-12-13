@@ -5,12 +5,18 @@ whose level-up came last before it. Breaks longer than BREAK between two lines
 count as time away: the chart's clock skips them, so it shows play time.
 """
 
+import re
 from datetime import datetime
 from pathlib import Path
 
 from .logparse import AreaEntered, LevelUp, parse_line
 
 BREAK = 15 * 60  # seconds
+
+# an NPC or boss line, "Beira of the Rotten Pack: ...". Chat lines start with # @ $ or %, so they don't match.
+SPEECH = re.compile(r"\[INFO Client \d+\] ([A-Z][^:#@$%\[\]]{1,60}?): ")
+# log lines that look like speech but are the client talking
+NOT_NPC = ("hash", "passive skill", "adapter", "disconnect", "Freeze actions", "Achivement", "Achievement")
 
 
 class History:
@@ -19,11 +25,13 @@ class History:
         self.offset = 0
         self.events: list[tuple[float, str, dict]] = []  # (unix time, kind, data)
         self.owner = None  # the character the latest level-up belonged to
+        self.heard: dict[str, float] = {}  # NPC or boss name -> first time this character heard them
+        self.anyone: set[str] = set()  # names any character heard: says which quests the log can show at all
 
     def _read(self):
         size = self.log_path.stat().st_size
         if size < self.offset:  # the log was cleared
-            self.offset, self.events, self.owner = 0, [], None
+            self.offset, self.events, self.owner, self.heard, self.anyone = 0, [], None, {}, set()
         if size == self.offset:
             return
         with open(self.log_path, "rb") as f:
@@ -33,6 +41,11 @@ class History:
         self.offset += end
         for raw in data[:end].decode("utf-8", "replace").splitlines():
             if "is now level" not in raw and "Generating level" not in raw:
+                m = SPEECH.search(raw) if ": " in raw else None
+                if m and not any(w in m.group(1) for w in NOT_NPC):
+                    self.anyone.add(m.group(1))
+                    if self.owner == self.character and m.group(1) not in self.heard:
+                        self.heard[m.group(1)] = datetime.strptime(raw[:19], "%Y/%m/%d %H:%M:%S").timestamp()
                 continue
             ev = parse_line(raw)
             if ev is None:
@@ -44,6 +57,12 @@ class History:
                     self.events.append((t, "level", {"level": ev.level}))
             elif isinstance(ev, AreaEntered) and self.owner == self.character:
                 self.events.append((t, "area", {"area_id": ev.area_id, "area_level": ev.area_level, "act": ev.act}))
+
+    def speakers(self) -> tuple[list[str], list[str]]:
+        """NPCs and bosses this character heard talk (a boss talks when the fight starts and when it dies),
+        and the names any character in the log heard."""
+        self._read()
+        return list(self.heard), sorted(self.anyone)
 
     def points(self) -> list[dict]:
         """One point per level-up or zone change, on a play-time clock in minutes."""

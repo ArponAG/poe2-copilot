@@ -1,0 +1,189 @@
+"""Gear as numbers, for the MCP server (mcp_server.py) and the trade picks.
+
+Reads an item's mod text into stat totals, finds what the guide wants in each slot, and scores a trade
+listing against the item you wear: how much each stat the guide wants goes up or down, measured
+against what's good at your level (webui.py gear_targets), weighted by the guide's order.
+"""
+
+import re
+
+from .bagcheck import CATS, ONLY, _load, base_of, weapon_dps
+
+# slot -> the words a guide's priority entry uses for it (web/gear.js wantLines)
+SLOT_WORDS = {
+    "Weapon 1": r"weapon|dagger|sword|mace|axe|bow|staff|spear|claw|flail|wand|sceptre",
+    "Weapon 2": r"off.?hand|shield|focus|quiver|weapon|dagger",
+    "Helmet": r"helm", "Body Armour": r"body|chest", "Gloves": r"glove", "Boots": r"boot",
+    "Ring 1": r"ring", "Ring 2": r"ring", "Amulet": r"amulet", "Belt": r"belt",
+}
+SLOTS = list(SLOT_WORDS)
+
+# stat -> (label, unit, [(regex, multiplier)]); the first matching regex in a line counts
+MEASURE = {
+    "life": ("Life", "", [(r"\+(\d+) to maximum Life", 1)]),
+    "fire": ("Fire resistance", "%", [(r"\+(\d+)% to Fire Resistance", 1), (r"\+(\d+)% to all Elemental Resistances", 1),
+                                      (r"\+(\d+)% to Fire and \w+ Resistances", 1), (r"\+(\d+)% to \w+ and Fire Resistances", 1)]),
+    "cold": ("Cold resistance", "%", [(r"\+(\d+)% to Cold Resistance", 1), (r"\+(\d+)% to all Elemental Resistances", 1),
+                                      (r"\+(\d+)% to Cold and \w+ Resistances", 1), (r"\+(\d+)% to \w+ and Cold Resistances", 1)]),
+    "lightning": ("Lightning resistance", "%", [(r"\+(\d+)% to Lightning Resistance", 1), (r"\+(\d+)% to all Elemental Resistances", 1),
+                                                (r"\+(\d+)% to Lightning and \w+ Resistances", 1), (r"\+(\d+)% to \w+ and Lightning Resistances", 1)]),
+    "chaos": ("Chaos resistance", "%", [(r"\+(\d+)% to Chaos Resistance", 1)]),
+    "move": ("Movement speed", "%", [(r"(\d+)% increased Movement Speed", 1)]),
+    "aspd": ("Attack speed", "%", [(r"(\d+)% increased Attack Speed", 1)]),
+    "evasion_pct": ("Increased evasion", "%", [(r"(\d+)% increased Evasion Rating", 1)]),
+    "evasion_flat": ("Added evasion", "", [(r"\+(\d+) to Evasion Rating", 1)]),
+    "melee": ("Melee skill levels", "", [(r"\+(\d+) to Level of all Melee Skills", 1)]),
+    "spirit": ("Spirit", "", [(r"\+(\d+) to Spirit", 1)]),
+    "phys_pct": ("Increased physical damage", "%", [(r"(\d+)% increased Physical Damage", 1)]),
+    "phys_flat": ("Added physical damage (average)", "", [(r"Adds (\d+) to (\d+) Physical Damage", 0.5)]),
+    "lightning_flat": ("Added lightning damage (average)", "", [(r"Adds (\d+) to (\d+) Lightning Damage", 0.5)]),
+    "coldfire_flat": ("Added cold or fire damage (average)", "", [(r"Adds (\d+) to (\d+) (?:Cold|Fire) Damage", 0.5)]),
+    "crit": ("Critical hit chance", "%", [(r"(\d+)% increased Critical Hit Chance", 1)]),
+    "rarity": ("Rarity of items found", "%", [(r"(\d+)% increased Rarity of Items found", 1)]),
+}
+_RX = {k: [(re.compile(rx, re.I), m) for rx, m in v[2]] for k, v in MEASURE.items()}
+
+# a guide stat family (bagcheck.CATS) -> the numbers that show it
+FAMILY = {"life": ["life"], "res": ["fire", "cold", "lightning"], "move": ["move"], "aspd": ["aspd"],
+          "evasion": ["evasion_pct", "evasion_flat"], "melee": ["melee"], "spirit": ["spirit"],
+          "phys": ["phys_flat", "phys_pct"], "lightning": ["lightning_flat"], "coldfire": ["coldfire_flat"]}
+
+
+def lines_of(item: dict) -> list[str]:
+    """An item from game memory as readable mod lines: "+16 to maximum Life"."""
+    mods, _, family = _load()
+    out = []
+    for kind in ("enchant", "implicit", "explicit"):
+        for m in item.get(kind) or []:
+            mid, vals = m.get("id") or "", m.get("values") or []
+            tpl = (mods.get(mid) or mods.get(mid.rstrip("_")) or [None])[0] or family.get(re.sub(r"\d+_*$", "", mid))
+            if not tpl:
+                out.append(re.sub(r"([a-z])([A-Z])", r"\1 \2", mid) + (" " + " to ".join(map(str, vals)) if vals else ""))
+                continue
+
+            def fill(mt):
+                i, d = int(mt.group(1)), mt.group(2)
+                if i >= len(vals):
+                    return "#"
+                v = vals[i] / float(d) if d else vals[i]
+                return f"{v:g}"
+            out.extend(re.sub(r"\{(\d+)(?:/(-?[\d.e+]+))?\}", fill, tpl).split("\n"))
+    return out
+
+
+def measure(lines: list[str]) -> dict[str, float]:
+    """Stat totals from mod lines. Each line counts once per stat."""
+    out = {}
+    for t in lines:
+        for k, rxs in _RX.items():
+            for rx, mult in rxs:
+                m = rx.search(t)
+                if m:
+                    n = sum(float(g) for g in m.groups()) * mult
+                    out[k] = round(out.get(k, 0) + n, 1)
+                    break
+    return out
+
+
+def wants(slot: str, priorities: list) -> list[dict]:
+    """What the guide asks for in a slot, most important first: [{text, families}]."""
+    word = re.compile(SLOT_WORDS.get(slot, "^$"), re.I)
+    pr = next((p for p in priorities if word.search(p.get("slot") or "")), None)
+    if not pr:
+        return []
+    out = []
+    for text in pr.get("stats", []):
+        only = ONLY.search(text)
+        if only and only.group(1).lower().rstrip("s") not in slot.lower():
+            continue
+        fams = [k for k, (_, want, _) in CATS.items() if want.search(text)]
+        if fams:
+            out.append({"text": text, "families": fams})
+    return out
+
+
+def defence_of(item: dict | None) -> list[str]:
+    b = base_of(item or {})
+    return [n for n, f in (("evasion", "evasion"), ("armour", "armour"), ("energy shield", "energy_shield")) if b.get(f)]
+
+
+def worn_report(item: dict | None, slot: str, priorities: list, targets: dict) -> dict:
+    """One worn item: its lines, numbers, damage, defence type and how it does against your level."""
+    if not item:
+        return {"slot": slot, "empty": True, "guide_wants": [w["text"] for w in wants(slot, priorities)]}
+    lines = lines_of(item)
+    nums = measure(lines)
+    st = targets.get("stats") or {}
+    checks = []
+    for w in wants(slot, priorities):
+        for fam in w["families"]:
+            key = {"res": "res", "phys": "phys_pct" if slot.startswith("Weapon") else None, "evasion": None}.get(fam, fam)
+            have = sum(nums.get(k, 0) for k in FAMILY.get(fam, [])) if fam == "res" else nums.get(key or "", 0)
+            t = st.get(key or "")
+            checks.append({"wants": w["text"], "stat": fam, "have": have,
+                           "fine": t.get("min") if t else None, "good": t.get("good") if t else None,
+                           "verdict": None if not t else "good" if have >= t["good"] else "fine" if have >= t["min"] else "too low"})
+    out = {"slot": slot, "base": item.get("base"), "rarity": item.get("rarity", "Normal"), "mods": lines,
+           "numbers": nums, "defence": defence_of(item), "guide_wants": [w["text"] for w in wants(slot, priorities)],
+           "checks": checks}
+    if slot.startswith("Weapon") and weapon_dps(item):
+        out["dps"] = weapon_dps(item)
+    return out
+
+
+def totals(gear: dict) -> dict:
+    """Stat totals from everything you wear. Quest rewards and passives aren't in here."""
+    tot = {}
+    for slot, it in gear.items():
+        if slot.endswith("Swap"):
+            continue
+        for k, v in measure(lines_of(it)).items():
+            if k in ("phys_pct", "phys_flat", "lightning_flat", "coldfire_flat") and slot.startswith("Weapon"):
+                continue  # local to that weapon: its damage per second counts it
+            tot[k] = round(tot.get(k, 0) + v, 1)
+    return tot
+
+
+def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot: str, priorities: list,
+          targets: dict, level: int) -> dict:
+    """How much better a listing is than what you wear, for what the guide wants in the slot.
+    Each stat's change is measured against what's good at your level and weighted by the guide's order.
+    +100 means every stat the guide wants goes up by a full "good" amount."""
+    cand = measure(cand_lines)
+    mine = measure(lines_of(worn)) if worn else {}
+    st = targets.get("stats") or {}
+    good = {"life": (st.get("life") or {}).get("good") or 50, "res": (st.get("res") or {}).get("good") or 40,
+            "move": (st.get("move") or {}).get("good") or 15, "aspd": (st.get("aspd") or {}).get("good") or 8,
+            "evasion": (st.get("evasion") or {}).get("good") or 20, "melee": 1, "spirit": (st.get("spirit") or {}).get("good") or 15,
+            # flat added damage on jewellery: a guess at a good roll for your level, about "Adds 5 to 10" at level 30
+            "phys": max(3, level / 4), "lightning": max(4, level / 3), "coldfire": max(3, level / 4)}
+    ws = wants(slot, priorities) or [{"text": "Life", "families": ["life"]}, {"text": "Resistances", "families": ["res"]}]
+    n = len(ws)
+    parts, tot_w, tot = [], 0, 0.0
+    weapon = slot.startswith("Weapon")
+    if weapon and cand_dps is not None:
+        my_dps = weapon_dps(worn) or 0
+        g = (targets.get("dps") or {}).get("good") or max(my_dps, 30)
+        d = (cand_dps - my_dps) / g
+        parts.append({"stat": "damage per second", "you": round(my_dps, 1), "listing": cand_dps, "change": round(cand_dps - my_dps, 1)})
+        tot += max(-1.5, min(2.0, d)) * (n + 1)
+        tot_w += n + 1
+    seen = set()
+    for i, w in enumerate(ws):
+        for fam in w["families"]:
+            if fam in seen or (weapon and fam in ("phys", "aspd", "lightning", "coldfire")):
+                continue  # on a weapon those are in its damage per second already
+            seen.add(fam)
+            keys = FAMILY.get(fam, [])
+            if fam == "evasion":
+                keys = ["evasion_pct"]
+            if fam == "phys":
+                keys = ["phys_flat"]
+            a, b = sum(mine.get(k, 0) for k in keys), sum(cand.get(k, 0) for k in keys)
+            if fam == "evasion" and slot in ("Helmet", "Body Armour", "Gloves", "Boots"):
+                continue  # there the guide means an evasion base: the search already asks for one
+            wgt = n - i
+            parts.append({"stat": fam, "you": a, "listing": b, "change": round(b - a, 1)})
+            tot += max(-1.5, min(2.0, (b - a) / good.get(fam, 10))) * wgt
+            tot_w += wgt
+    return {"score": round(100 * tot / tot_w) if tot_w else 0, "changes": parts, "numbers": cand}

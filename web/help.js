@@ -144,7 +144,7 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   e.preventDefault();
   const row = b.closest(".do-row, .sk-act");
-  const list = row?.querySelector(".hw");
+  const list = row?.querySelector(".sa-more") || row?.querySelector(".hw");
   if (!list) return;
   list.classList.toggle("closed");
   b.classList.toggle("on", !list.classList.contains("closed"));
@@ -152,18 +152,7 @@ document.addEventListener("click", (e) => {
 });
 const howOpen = {};  // rows you opened stay open when the page redraws
 
-// hover text for game words
-document.addEventListener("mouseover", (e) => {
-  const w = e.target.closest(".hw-word");
-  let tip = $("hw-tip");
-  if (!w) { if (tip) tip.style.opacity = 0; return; }
-  if (!tip) { tip = document.createElement("div"); tip.id = "hw-tip"; document.body.appendChild(tip); }
-  tip.textContent = w.dataset.word;
-  const r = w.getBoundingClientRect();
-  tip.style.left = Math.min(window.innerWidth - 270, Math.max(8, r.left)) + "px";
-  tip.style.top = (r.bottom + 8) + "px";
-  tip.style.opacity = 1;
-});
+// hover text for game words: the shared tooltip in core.js shows data-word
 
 // ---------- welcome tour, shown once ----------
 const TOUR = [

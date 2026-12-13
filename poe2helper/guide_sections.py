@@ -31,7 +31,7 @@ LEAD = re.compile(r"^[^\w(\"'+\-]+")          # emojis and symbols at the start 
 TRAIL = re.compile(r"[^\w)\].!?\"'%+]+$")       # and at the end
 ARROW = re.compile(r"\s*(?:→|->|›)\s*|\s+>\s+")
 SLOT_NAMES = [  # (words in the author's heading, the app's slot group)
-    (("dagger", "weapon", "sword", "bow", "staff", "mace", "spear", "quarterstaff"), "Daggers (x2)"),
+    (("dagger", "weapon", "sword", "bow", "staff", "mace", "spear", "quarterstaff", "trap"), "Daggers (x2)"),
     (("ring", "glove"), "Rings and gloves"),
     (("amulet",), "Amulet"),
     (("boot",), "Boots"),
@@ -101,6 +101,7 @@ def chain(line: str, known: list[str]):
             hint = ""
         bare = re.sub(r"\([^()]*\)", "", p).replace("(", "").replace(")", "")
         bare = re.sub(r"\boptional\b", "", bare, flags=re.I).strip(" .!,")
+        bare = re.split(r"[.!?]\s", bare)[0].strip(" .!,")  # "Blade of Night. Example. You can also ..." ends at the dot
         skill = find_skill(bare, known)
         if i == 0 and not skill and kind is None and kind_of(bare) and len(bare) <= 30:
             kind = kind_of(bare)  # "Rares & Bosses → ..."
@@ -154,6 +155,14 @@ def _upgrades(note_secs, gem_secs, known):
                     level = [s["skill"] for s in c[1] if s.get("skill")]
                 elif not ln.lstrip().startswith("•"):
                     tips.append(tidy(ln))
+    for title, lines in gem_secs:  # "Upgrading Priority: A > B > C" or "Level-up order: A > B" on one line
+        for ln in lines:
+            t = tidy(ln)
+            m = re.match(r"(?:level.?up|upgrad\w*)\s*(?:prio\w*|order)?\s*:\s*(.+)$", t, re.I)
+            if m and not level:
+                c = chain(m[1], known)
+                if c:
+                    level = [s["skill"] for s in c[1] if s.get("skill")]
     for title, lines in note_secs:
         for ln in lines:
             t = tidy(ln)
@@ -202,10 +211,21 @@ def _rotation(note_secs, gem_secs, play_secs, known):
                     rot[k + "_tips"].append(tidy(ln))
         elif re.search(r"explanation", title, re.I) and last:
             rot[last + "_tips"] += [tidy(x) for x in lines if tidy(x) not in known]
+    # 1b. a short line naming a rotation ("Ideal boss setup/rotation") with the chain on the next line
+    pending = None
+    for title, lines in gem_secs:
+        for ln in lines:
+            t = tidy(ln)
+            c = chain(ln, known)
+            if not c and len(t) <= 60 and re.search(r"rotation|setup", t, re.I) and kind_of(t):
+                pending = kind_of(t)
+            elif c and pending:
+                take(c[0] or pending, c[1])
+                pending = None
     # 2. the act's own playstyle text
     for title, lines in note_secs:
         k_title = kind_of(title)
-        if not (re.search(r"playstyle", title, re.I) or k_title):
+        if not (re.search(r"playstyle|gameplay|rotation|how to play", title, re.I) or k_title):
             continue
         for ln in lines:
             c = chain(ln, known)
@@ -219,10 +239,58 @@ def _rotation(note_secs, gem_secs, play_secs, known):
                 rot[c[0] + "_tips"].append(rest[-1].strip())
             elif not c or not k:
                 rot["tips"].append(t)
+    # 2b. a rotation written one skill per line under "Single target rotation" or "AoE"
+    flat = [x for title, lines in note_secs for x in ([title] if title else []) + lines]
+    for kind, steps in _vertical(flat, known):
+        take(kind, steps)
     # 3. the guide's "How it Plays" text, which covers ranges of acts
     for kind, steps in play_secs:
         take(kind, steps)
     return rot
+
+
+def _vertical(lines, known):
+    """[(kind, steps)] for rotations written one skill per line:
+        Single target rotation (rotate on every Shroud Cooldown)
+        Shroud
+        Ethereal Knives x2 (should give x20 impale stacks)
+        ...
+        On Repeat"""
+    def kind(t):
+        return kind_of(t) or ("pack" if re.search(r"\baoe\b", t, re.I) else None)
+    out, i = [], 0
+    while i < len(lines):
+        t = tidy(lines[i])
+        k = kind(t)
+        if not (k and len(t) <= 80 and not find_skill(t, known, at_start=True) and not chain(t, known)):
+            i += 1
+            continue
+        steps, j = [], i + 1
+        while j < len(lines):
+            u = tidy(lines[j])
+            sk = find_skill(u, known, at_start=True)
+            if sk:
+                rest = u[len(sk):]
+                m = re.search(r"\bx\s*(\d)\b", rest, re.I)
+                step = {"skill": sk, "text": sk, "times": int(m[1]) if m else 1,
+                        "hint": " ".join(re.findall(r"\(([^()]*)\)", rest)).strip(), "spam": bool(re.search(r"\bspam\b", rest, re.I))}
+                steps.append({a: b for a, b in step.items() if b not in ("", False, None) or a == "skill"})
+                j += 1
+            elif re.fullmatch(r"(on )?repeat|rinse and repeat", u, re.I):
+                if steps:
+                    steps[-1]["repeat"] = True
+                j += 1
+                break
+            elif steps and j + 1 < len(lines) and find_skill(tidy(lines[j + 1]), known, at_start=True) and not kind(u):
+                j += 1  # a comment line between two steps
+            else:
+                break
+        if len(steps) >= 2:
+            out.append((k, steps))
+            i = j
+        else:
+            i += 1
+    return out
 
 
 def _how_it_plays(lines, known):
@@ -246,10 +314,10 @@ def _how_it_plays(lines, known):
                     stuck.setdefault(a, []).append(t)
                 continue
             c = chain(ln, known)
-            if c and acts:
+            if c:
                 k = c[0] or pending
                 if k:
-                    for a in acts:
+                    for a in acts or [0]:  # no "ACT n" heading: it's for the whole guide
                         by_act.setdefault(a, []).append((k, c[1]))
                     continue
     return by_act, stuck, tips
@@ -272,48 +340,126 @@ def game_base(name: str, level: int, item_class: str = "Dagger") -> str:
     return same[0] if len(same) == 1 else name
 
 
+# a dagger base with its level: "Kris Knife (49)", "Skinning Knife @ level 16", "Obsidian Dagger at level 33"
+BASE_RE = re.compile(r"([A-Z][\w' ]+?)\s*(?:\((\d+)|@\s*(?:level|lvl)?\s*(\d+)|\bat (?:level|lvl)\s*(\d+))")
+LEVEL_BASE = re.compile(r"level\s*(\d+)\s+([A-Z][\w' ]*?[A-Za-z])(?:\s*x\s*2)?(?:\s*\(.*)?$", re.I)
+KEEP_SLOT = re.compile(r"stat|prio|mods?\b|look for|^with$", re.I)  # "Useful stats:" under a slot stays in it
+
+
+def _slot_of(label: str) -> str | None:
+    low = label.lower()
+    return next((name for words, name in SLOT_NAMES if any(re.search(rf"\b{w}", low) for w in words)), None)
+
+
+def _inline_slot(t: str):
+    """(slot, label, rest) for a line like "Boots: Movement Speed > Resists" or "Gloves, Rings: Any gloves ..."."""
+    m = re.match(r"([A-Za-z][\w/ ,'&+-]{1,32}?):\s*(.+)$", t)
+    if m and len(m[1].split()) <= 4:
+        slot = _slot_of(m[1])
+        if slot:
+            return slot, m[1].strip(), m[2].strip()
+        first = m[2].split()[0] if m[2].split() else ""
+        if _slot_of(first):  # "Movement Speed: Boots with increased movement speed ..."
+            return _slot_of(first), first, t
+    return None
+
+
+def _new_slot(slot, title):
+    note = " ".join(re.findall(r"\(([^()]*)\)", title))
+    return {"slot": slot, "label": re.sub(r"\s*\([^()]*\)", "", title).strip().capitalize(), "note": note.capitalize(),
+            "stats": [], "tips": []}
+
+
+def _add(cur, t):
+    t = re.sub(r"^\d+[).]\s*", "", t)  # "1) Life"
+    if not t:
+        return
+    if ". " in t or t.endswith("."):
+        cur["tips"].append(t)
+    elif ARROW.search(t):  # "With: %IPD > Flat Lightning > ..." is the stats in order
+        rest = t.split(":", 1)[1] if re.match(r"[A-Za-z ]{1,12}:", t) else t
+        cur["stats"] += [x.strip() for x in ARROW.split(rest) if x.strip()]
+    elif len(re.sub(r"\([^()]*\)", "", t).split()) > 14:  # a long line without a dot is still a sentence
+        cur["tips"].append(t)
+    elif len(t.split()) > 6 and re.search(r"\b(is|are|should)\b", re.sub(r"\([^()]*\)", "", t), re.I):
+        cur["tips"].append(t)  # "Any weapon with Flat Damage is a buy early game" is advice, not a stat
+    else:
+        cur["stats"].append(t)
+
+
 def _gear(eq_secs, known):
+    """The vendor regex, the slots with what to look for, and the dagger path. Slots come from headings
+    ("DAGGERS:", "Amulet") and from "Slot: stats" lines; bases from "Name (49)" or "Name @ level 49"."""
     out = {"headline": "", "regex": "", "regex_notes": [], "slots": [], "dagger_bases": []}
-    cur = None
+    cur, steps = None, []
     for title, lines in eq_secs:
         low = title.lower()
+        mode = None
         if not title:
             head = []
             for i, ln in enumerate(lines):
-                if "regex" in ln.lower():  # "REGEX (Vendor search): ..." too long to read as a heading
-                    lines, title, low = lines[i:], "regex", "regex"
+                if "regex" in ln.lower() or _inline_slot(tidy(ln)):  # "REGEX (Vendor search): ..." is too long for a heading
+                    lines, mode = lines[i:], "regex" if "regex" in ln.lower() else None
                     break
-                head.append(tidy(ln))
-            out["headline"] = " ".join(head)
-        if "regex" in low:
-            for ln in lines:
-                m = re.search(r'"([^"]+)"', ln)
-                if m and not out["regex"]:
-                    out["regex"] = m[1]
-                elif not m:
-                    t = re.sub(r"^regex \(vendor search\):\s*", "", tidy(ln), flags=re.I)
-                    if t:
-                        out["regex_notes"].append(t)
-            continue
-        if "progression" in low or ("base" in low and cur):
-            for ln in lines:
-                c = re.findall(r"([A-Z][\w' ]+?)\s*\((\d+)", ln)
-                if len(c) >= 2 and not out["dagger_bases"]:
-                    out["dagger_bases"] = [{"base": game_base(b.strip(), int(lv)), "level": int(lv)} for b, lv in c]
-                elif cur:
-                    cur["tips"].append(tidy(ln))
-            continue
-        slot = next((name for words, name in SLOT_NAMES if any(w in low for w in words)), None)
-        if not slot:
+                if len(tidy(ln).split()) > 3 or "." in ln:  # not a bare "Equipment Guide" title
+                    head.append(tidy(ln))
+            else:
+                lines = []
+            # the first line is the headline; more lines before any slot (runes, flasks) are general tips
+            out["headline"] = head[0] if head else ""
+            if len(head) > 1:
+                out["slots"].append({"slot": "General", "label": "General tips", "note": "", "stats": [], "tips": head[1:]})
+        elif "regex" in low:
+            mode = "regex"
+        elif "progression" in low or ("base" in low and cur):
+            mode = "bases"
+        elif _slot_of(title):
+            cur = _new_slot(_slot_of(title), title)
+            out["slots"].append(cur)
+        elif not (cur and KEEP_SLOT.search(title)):
             cur = None
-            continue
-        note = " ".join(re.findall(r"\(([^()]*)\)", title))
-        cur = {"slot": slot, "label": re.sub(r"\s*\([^()]*\)", "", title).strip().capitalize(), "note": note.capitalize(), "stats": [], "tips": []}
         for ln in lines:
             t = tidy(ln)
-            sentence = ". " in t or t.endswith(".")
-            (cur["tips"] if sentence else cur["stats"]).append(t)
-        out["slots"].append(cur)
+            inline = _inline_slot(t)
+            c = [(x[1].strip(), int(x[2] or x[3] or x[4])) for x in BASE_RE.finditer(ln)]
+            if len(c) >= 2 and not out["dagger_bases"] and (mode == "bases" or inline or not cur or cur["slot"] == "Daggers (x2)"):
+                out["dagger_bases"] = [{"base": game_base(b, lv), "level": lv} for b, lv in c]
+                if inline and mode != "bases":
+                    cur, mode = _new_slot(inline[0], inline[1]), None
+                    out["slots"].append(cur)
+                continue
+            if mode == "regex":
+                q = re.findall(r'"([^"]+)"', ln)
+                if q:
+                    if not out["regex"]:
+                        out["regex"] = q[0] if len(q) == 1 else " ".join(f'"{x}"' for x in q)
+                    continue
+                if not inline:
+                    t2 = re.sub(r"^regex \(vendor search\):\s*", "", t, flags=re.I)
+                    if t2:
+                        out["regex_notes"].append(t2)
+                    continue
+            if mode == "bases" and not inline:
+                if cur:
+                    cur["tips"].append(t)
+                continue
+            if inline:
+                mode = None
+                cur = _new_slot(inline[0], inline[1])
+                out["slots"].append(cur)
+                _add(cur, inline[2])
+            elif len(t) <= 24 and not re.search(r"[:(.]", t) and _slot_of(t.split()[0]):  # "Amulet" on its own line
+                cur = _new_slot(_slot_of(t), t)
+                out["slots"].append(cur)
+            elif cur and cur["slot"] == "Daggers (x2)" and (lb := LEVEL_BASE.match(t)):
+                steps.append((lb[2].strip(), int(lb[1])))  # "Level 12 Simple Dagger x2", one base per line
+                cur["tips"].append(t)
+            elif cur and cur["slot"] == "Daggers (x2)" and re.match(r"level\s*\d+\b", t, re.I):
+                cur["tips"].append(t)  # "Level 16 (Craft this with ...)" is a breakpoint, not a stat
+            elif cur and not (len(t) <= 24 and KEEP_SLOT.search(t) and not t.endswith(".")):  # not "Useful stats"
+                _add(cur, t)
+    if not out["dagger_bases"] and len(steps) >= 2:
+        out["dagger_bases"] = [{"base": game_base(b, lv), "level": lv} for b, lv in steps]
     return out
 
 
@@ -361,9 +507,9 @@ def build(act: int, notes: list[str], gem_text: list[str], eq_text: list[str], t
     note_secs, gem_secs = sections(notes), sections(gem_text)
     by_act, stuck, _ = _how_it_plays(how_it_plays or [], known)
     entering, tips = _notes(note_secs)
-    rot = _rotation(note_secs, gem_secs, by_act.get(act, []), known)
+    rot = _rotation(note_secs, gem_secs, by_act.get(act, []) + by_act.get(0, []), known)
     if not rot["if_stuck"]:
-        rot["if_stuck"] = stuck.get(act, [])
+        rot["if_stuck"] = stuck.get(act, []) or stuck.get(0, [])
     notes_by_skill = {}
     for ln in gem_text or []:
         if ln.lstrip().startswith(("•", "-", "*")):
@@ -371,6 +517,11 @@ def build(act: int, notes: list[str], gem_text: list[str], eq_text: list[str], t
             s = find_skill(t, known, at_start=True)
             if s:
                 notes_by_skill.setdefault(s, t)
+    for ln in gem_text or []:  # "Frost Bomb for exposure, make sure ..." without a bullet
+        t = tidy(ln)
+        s = find_skill(t, known, at_start=True)
+        if s and s not in notes_by_skill and len(t) > len(s) + 15 and not chain(ln, known):
+            notes_by_skill[s] = t
     options = []
     for title, lines in gem_secs:
         if re.search(r"alternative|trap tech|^spirit gems|optional", title, re.I) and lines and not re.search(r"struggl", title, re.I):

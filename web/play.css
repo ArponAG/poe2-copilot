@@ -77,5 +77,6 @@
 .gf-stats li.top { color: var(--text); }
 .gf-stats li.top span { background: var(--gold); color: #1b1408; }
 .gf.compact .gf-stats li { font-size: 12px; }
-.gf-tips { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); padding-left: 16px; }
+.gf-more { margin-top: 8px; }
+.gf-tips { margin-top: 6px; padding-left: 16px; }
 .gf-tips li { font-size: 12px; }

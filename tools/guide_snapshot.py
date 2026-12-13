@@ -3,8 +3,9 @@
     python tools/guide_snapshot.py                     the guide in .env / ui_settings
     python tools/guide_snapshot.py <guide folder>
 
-Writes guide/<folder>/raw/full.json (the whole API answer) and raw/act<N>.json per act selector:
-{title, variant_id, act_text, widgets [{type, text}], build_data}. The query asks for every field the
+Writes guide/<folder>/raw/full.json (the whole API answer), raw/act<N>.json for the selector each act
+follows, raw/endgame.json and raw/other-<n>.json (see mobalytics.write_raw). Adding or updating a guide
+writes the same files. The query asks for every field the
 guide page itself shows (checked against the page's own data on 2026-12-13), so the snapshot can be
 compared act by act. raw/README.md holds that comparison.
 """
@@ -31,23 +32,8 @@ def snapshot(folder: str) -> list[str]:
     if r.get("errors"):
         raise SystemExit("Mobalytics refused the query: " + r["errors"][0].get("message", "?"))
     doc = r["data"]["game"]["documents"]["userGeneratedDocumentBySlug"]["data"]
-    raw = ROOT / "guide" / folder / "raw"
-    raw.mkdir(exist_ok=True)
-    (raw / "full.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
-    cv = next(c for c in doc["content"] if (c.get("__typename") or "").startswith("NgfDocumentCmWidgetContentVariants"))
-    by = {c.get("id"): c for c in doc["content"] if c.get("id")}
-    vals = {v["id"]: v for v in doc["data"]["buildVariants"]["values"]}
-    written = []
-    for i, v in enumerate(cv["data"]["childrenVariants"]):
-        n = (re.search(r"ACT\s*(\d+)", v["title"], re.I) or [None, str(i + 1)])[1]
-        out = {"title": v["title"], "variant_id": v["id"],
-               "act_text": m.clean_lines(m.rich_text((v.get("description") or {}).get("value", {}).get("root"))),
-               "widgets": [{"type": by[w]["__typename"], "text": m._desc(by[w].get("data") or {})}
-                           for w in v.get("childrenIds") or [] if w in by],
-               "build_data": vals.get(v["id"])}
-        (raw / f"act{n}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-        written.append(f"act{n}.json  {v['title']}")
-    return written
+    payload = {"source": "mobalytics-poe2", "doc": doc}
+    return m.write_raw(ROOT / "guide" / folder, doc, m.parse(payload))
 
 
 if __name__ == "__main__":

@@ -141,6 +141,12 @@ def roadmap(guide: dict, tree_guide: dict, progress, owned, tree, class_name: st
         "ascendancy_options": [c for c in asc.get("candidates", []) if c not in asc.get("order", [])],
         "note": guide["guide"].get("status_note", ""),
     }
+    # a guide with its own endgame selector ("Early Map", "Level 75") shows that setup instead
+    eg = guide.get("endgame") or {}
+    if eg.get("gems"):
+        endgame.update(covered=True, setup_act=None, title=eg.get("title"),
+                       setup=[{"skill": g["skill"], "supports": g.get("supports", [])} for g in eg["gems"]],
+                       ascendancy_order=eg.get("ascendancy_order") or endgame["ascendancy_order"])
 
     upcoming = [dict(e, act=x["act"]) for x in acts_out for e in x["entries"] if e["status"] != "done" and not e.get("auto")]
     upcoming.sort(key=lambda e: (e["status"] != "now", e["act"], e["level"] or 0))

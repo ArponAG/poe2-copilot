@@ -31,13 +31,17 @@ class Progress:
                                             "area_level": z.get("area_level"), "town": z.get("town", False)}
                 if not z.get("town"):
                     prev = z["area_id"]
-        saved = self._load_all().get(self.key, {})
+        everything = self._load_all()
+        saved = everything.get(self.key, {})
         self.done = list(saved.get("done", []))
-        self.visited = set(saved.get("visited", []))
+        # zones you visited are the character's, whichever guide you followed then
+        self.visited = set(saved.get("visited", [])).union(
+            *[v.get("visited", []) for k, v in everything.items() if k.split("|")[0] == character])
         self.act = saved.get("act")
         self.level = saved.get("level")
         self.here = None  # area id you're in
         self.extra_done = None  # optional check, e.g. "you own this step's gem"
+        self.other = None  # optional check: a step that isn't for you (another ascendancy's node)
 
     # ---- saving -------------------------------------------------------
     def _load_all(self) -> dict:
@@ -77,9 +81,11 @@ class Progress:
         return self.zones.get(area_id, {}).get("name", area_id or "?")
 
     def status(self, step: dict) -> str:
-        """'done', 'now' or 'later'."""
+        """'done', 'now', 'later', or 'other' for a step that isn't for you (another ascendancy's node)."""
         if step["id"] in self.done or (self.extra_done and self.extra_done(step)):
             return "done"
+        if self.other and self.other(step):
+            return "other"
         if step.get("act", 0) > (self.act or 1):
             return "later"  # a step of an act you haven't reached
         level = self.level or 0
@@ -121,7 +127,7 @@ class Progress:
         """Open steps of the current act, ready ones first, topped up from the next act."""
         act = self.act or 1
         open_steps = [(s, self.status(s)) for s in self.steps if s["act"] >= act]
-        open_steps = [(s, st) for s, st in open_steps if st != "done"]
+        open_steps = [(s, st) for s, st in open_steps if st not in ("done", "other")]
         current = [x for x in open_steps if x[0]["act"] == act]
         current.sort(key=lambda x: x[1] != "now")  # stable: keeps guide order
         later = [x for x in open_steps if x[0]["act"] > act]

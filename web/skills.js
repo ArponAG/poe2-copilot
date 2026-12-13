@@ -20,7 +20,7 @@ $("page-skills").innerHTML = `
           <div id="sk-rot"></div>
         </div>
         <div class="card sk-lvl">
-          <div class="card-head"><h2 id="sk-lvl-title">Level-up order</h2><span class="hint">Which gem gets stronger first</span></div>
+          <div class="card-head"><h2 id="sk-lvl-title">Level-up order</h2><span class="hint">Spare uncut gems go to number 1 first</span></div>
           <div id="sk-lvl"></div>
         </div>
       </section>
@@ -94,7 +94,7 @@ const supIco = (name, cls = "") => `<span class="sg-sup ${cls}">${artFor("suppor
 function drawBag() {
   const live = S.live || {};
   const uncut = live.uncut || [];
-  let read = live.read_at ? `Read from the game at ${esc(live.read_at)}` : "";
+  let read = live.read_at ? `Read from the game at ${live.read_at}` : "";
   if (!live.read_at) {
     $("sk-bag").innerHTML = `<div class="bag-off">${KIND_SVG.tip}<span>The game isn't open, so the helper can't see your bag. Open it and this fills in.</span></div>`;
     return;
@@ -104,11 +104,11 @@ function drawBag() {
   const stash = live.stash_uncut || [];
   // the stash is only read while a tab is open, so say when that was
   const seen = stash.map((u) => u.seen_at || "").sort().pop();
-  if (stash.length && seen) read = `Bag read at ${esc(live.read_at)}. Stash last seen at ${esc(seen.slice(11, 16) || seen)}.`;
+  if (stash.length && seen) read = `Bag read at ${live.read_at}. Stash last seen at ${seen.slice(11, 16) || seen}.`;
   $("sk-bag").innerHTML = `<span class="bag-label">In your bag</span>
     ${uncut.length ? toks(uncut) : `<span class="hint">No uncut gems right now.</span>`}
     ${stash.length ? `<span class="bag-sep"></span><span class="bag-label">In your stash</span>${toks(stash)}` : ""}
-    <span class="hint bag-read">${read}</span>${stashButtons(S.stash_seen || 0).replace("stash-btns", "stash-btns sm")}`;
+    <span class="bag-read" title="${esc(read)}"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg></span>${stashButtons(S.stash_seen || 0).replace("stash-btns", "stash-btns sm")}`;
 }
 
 function skAskBtn(a) {
@@ -154,7 +154,8 @@ function actionRow(a) {
     if (a.move_to) {
       what = `<span class="sa-pair">${pairArt(a.for, from, "swap")}</span>${ARROW}<span class="sa-pair">${pairArt(a.move_to, from)}</span>`;
       title = `Move ${esc(from)} to ${esc(a.move_to)}`;
-      sub = `The guide uses it in <b>${esc(a.move_to)}</b>, not ${esc(a.for)}.` + (a.to ? ` Then put ${esc(a.to)} in ${esc(a.for)}.` : "");
+      sub = `The guide uses it in <b>${esc(a.move_to)}</b>, not ${esc(a.for)}.` + (a.to ? ` Then put ${esc(a.to)} in ${esc(a.for)}.` : "")
+        + (ownsGem(a.move_to) ? "" : ` You don't have ${esc(a.move_to)} yet, so move it once you cut it.`);
     } else {
       what = `${supIco(from, "wrong")}${to ? ARROW + `<span class="sa-pair">${pairArt(a.for, to, "swap")}</span>` : ""}`;
       title = to ? `Swap ${esc(from)} for ${esc(to)}` : `Take ${esc(from)} out`;
@@ -175,14 +176,18 @@ function actionRow(a) {
   }
   if (a.gem_where === "stash") title += ` <span class="from-stash">${HW_ICON.town}In your stash</span>`;
   const unsure = a.unsure || a.ask;
+  if (unsure) title += ` <span class="sa-call" title="The guide doesn't settle this one. Open the panel to ask Claude">Your call</span>`;
   const open = !!howOpen[a.id];
+  // one control per row: How? opens the picture steps, and Ask sits at the end of them when the guide is unsure
+  const steps = howToHtml(a, true);
+  const more = steps || unsure ? `<div class="sa-more ${open ? "" : "closed"}"><div>${steps}${unsure ? `<div class="sa-askrow"><span>The guide doesn't settle this one.</span>${skAskBtn(a)}</div>` : ""}</div></div>` : "";
   return `<div class="sk-act ${a.kind} ${a.move_to ? "move" : ""} ${unsure ? "unsure" : ""}" data-how-id="${esc(a.id)}">
     <div class="sa-what">${what}</div>
     <div class="sa-text"><div class="sa-title">${title}</div><div class="sa-sub">${sub}</div>
       ${a.why ? `<div class="sa-why"><span>Why</span>${esc(a.why)}</div>` : ""}
       ${alts.length ? `<div class="sa-alts"><span class="hint">Or</span>${alts.join("")}</div>` : ""}</div>
-    <div class="sa-side">${howBtn(a).replace('class="how-btn"', `class="how-btn ${open ? "on" : ""}"`)}${unsure ? `<span class="sa-unsure">The guide doesn't settle this</span>` : ""}${unsure ? skAskBtn(a) : ""}</div>
-    ${howToHtml(a, open)}
+    <div class="sa-side">${more ? `<button class="how-btn ${open ? "on" : ""}" data-how>${steps ? "How?" : "Ask"}</button>` : ""}</div>
+    ${more}
   </div>`;
 }
 
@@ -191,7 +196,9 @@ function drawActions() {
   // order: what your uncut gems do first, then swaps, then old skills to remove
   const later = (a) => (a.kind === "swap_support" ? 1 : a.kind === "drop_skill" ? 2 : 0);
   acts.sort((a, b) => later(a) - later(b));
-  $("sk-acts").innerHTML = (acts.length ? acts.map((a, i) => actionRow(a).replace('<div class="sk-act', `<div style="--i:${i}" class="sk-act`)).join("") : "")
+  const asc = S.ascendancy || {};
+  $("sk-acts").innerHTML = (asc.mismatch ? `<p class="hint sk-asc-note">You are ${/^[aeiou]/i.test(asc.mine) ? "an" : "a"} ${esc(asc.mine)}. This guide's ascendancy is ${esc(asc.guide)}, so Copilot leaves its ascendancy steps out of your advice.</p>` : "")
+    + (acts.length ? acts.map((a, i) => actionRow(a).replace('<div class="sk-act', `<div style="--i:${i}" class="sk-act`)).join("") : "")
     + wishHtml(!acts.length);
 
   // the order to get things in: skill gems on one line, supports on the next, each as a chain
@@ -238,16 +245,14 @@ function gemChain(label, items) {
       <span class="gp-n">${i + 1}</span>${x.art}<span class="gp-t"><b>${esc(x.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span></li>`).join("")}</ol></div>`;
 }
 
-// copy an Ask Claude question (copyText lives in core.js)
+// copy an Ask question (copyText lives in core.js)
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-sk-ask]");
   if (!b) return;
   copyText(b.dataset.skAsk);
-  const side = b.closest(".sa-side");
-  side.querySelector(".ask-hint")?.remove();
-  side.insertAdjacentHTML("beforeend", `<span class="ask-hint">Copied. Paste it into Claude. It can read your live build with the helper's poe2_status and poe2_next_actions tools.</span>`);
+  toast({ kind: "done", art: CHECK_ART, title: "Question copied", sub: "Paste it into Claude" });
   b.lastChild.textContent = "Copied";
-  setTimeout(() => { side.querySelector(".ask-hint")?.remove(); if (b.isConnected) b.lastChild.textContent = "Ask Claude"; }, 9000);
+  setTimeout(() => { if (b.isConnected) b.lastChild.textContent = "Ask Claude"; }, 3000);
 });
 
 // ---------- section 2: your setup ----------
@@ -257,10 +262,11 @@ function setupCard(g, n) {
   const sock = has ? socketed(g.skill) : [];
   const wrong = sock.filter((s) => !g.supports.includes(s));
   const missing = g.supports.filter((sp) => !ownsSup(g.skill, sp));
-  const state = !has ? "missing" : wrong.length ? "wrong" : missing.length ? "partial" : "ready";
-  const badge = g.set === "set2" ? "Weapon set 2" : g.spirit ? `Spirit ${g.spirit}` : g.set === "set1" ? "Weapon set 1" : "";
+  const otherAsc = !has && (S.gap?.skills || []).find((x) => x.skill === g.skill)?.other_asc;
+  const state = otherAsc ? "other" : !has ? "missing" : wrong.length ? "wrong" : missing.length ? "partial" : "ready";
+  const badge = g.set === "set2" ? "Weapon set 2" : g.spirit ? (g.spirit === true ? "Spirit" : `Spirit ${g.spirit}`) : g.set === "set1" ? "Weapon set 1" : "";
   const allMove = wrong.length && wrong.every((sp) => (S.actions || []).some((a) => a.kind === "swap_support" && a.move_to && a.for === g.skill && a.icon?.name === sp));
-  const status = { missing: "Get this gem", wrong: allMove ? "Move a support" : "Swap a support", partial: `${missing.length} support${missing.length > 1 ? "s" : ""} to get`, ready: "Ready" }[state];
+  const status = { other: `From the ${otherAsc} ascendancy, not yours`, missing: "Get this gem", wrong: allMove ? "Move a support" : "Swap a support", partial: `${missing.length} support${missing.length > 1 ? "s" : ""} to get`, ready: "Ready" }[state];
   const low = has && g.level && lv != null && lv < g.level;
   // level 1 means "keep it at level 1", unless this act's level-up order levels it again (Shroud in act 2)
   const keep1 = g.level <= 1 && !levelOrderFor(n).includes(g.skill);
@@ -296,9 +302,10 @@ function setupCard(g, n) {
 
 function drawSetup(n) {
   const a = actData(n);
-  $("sk-setup-title").textContent = n === S.act ? "Your setup" : `Setup for ${a.title.replace(/\s*\(.*\)/, "").replace(/^ACT/i, "Act")}`;
+  $("sk-setup-title").textContent = n === S.act ? "Your setup" : `Setup for act ${a.act}`;
   const sa = setupData(n), cards = sa.gems;
-  if (sa !== a && cards.length) $("sk-setup-title").textContent += `, using act ${sa.act}'s skills`;
+  if (sa.early) $("sk-setup-title").textContent += `, the guide's early setup (${sa.early}) until you level past it`;
+  else if (sa !== a && cards.length) $("sk-setup-title").textContent += `, using act ${sa.act}'s skills`;
   const groups = [
     { key: "set1", title: "Weapon set 1", sub: "Your main skills", test: (g) => g.set === "set1" },
     { key: "spirit", title: "Spirit", sub: "Buffs that reserve spirit", test: (g) => g.spirit && g.set !== "set1" && g.set !== "set2" },
@@ -307,9 +314,11 @@ function drawSetup(n) {
   const left = cards.filter((g) => !groups.some((x) => x.test(g)));
   if (left.length) groups.push({ key: "other", title: "Other", sub: "", test: (g) => left.includes(g) });
   let i = 0;
+  const used = groups.filter((gr) => cards.some(gr.test)).length;  // one group only: its header would repeat the tally
   $("skill-cards").innerHTML = cards.length ? groups.map((gr) => {
     const list = cards.filter(gr.test);
     if (!list.length) return "";
+    if (used === 1) return `<div class="sk-grid">${list.map((g) => setupCard(g, n).replace('<div class="sk-card', `<div style="--i:${i++}" class="sk-card`)).join("")}</div>`;
     const ready = list.filter((g) => ownsGem(g.skill) && g.supports.every((sp) => ownsSup(g.skill, sp)) && !socketed(g.skill).some((x) => !g.supports.includes(x))).length;
     return `<div class="sk-group ${gr.key}"><div class="sk-group-h"><b>${gr.title}</b>${gr.sub ? `<span>${gr.sub}</span>` : ""}<i>${ready}/${list.length} ready</i></div>
       <div class="sk-grid">${list.map((g) => setupCard(g, n).replace('<div class="sk-card', `<div style="--i:${i++}" class="sk-card`)).join("")}</div></div>`;
@@ -326,7 +335,9 @@ function drawSetup(n) {
     if (!m && !w) ready++;
   });
   const req = Object.entries(a.requirements || {}).map(([k, v]) => `${v} ${k[0].toUpperCase() + k.slice(1)}`).join(", ");
-  $("sk-tally").innerHTML = cards.length ? `<span class="sk-t t-ok"><b>${ready}/${cards.length}</b> ready</span>
+  const C = 2 * Math.PI * 7, frac = cards.length ? ready / cards.length : 0;
+  const ring = `<svg class="sk-ring" viewBox="0 0 20 20"><circle class="sr-bg" cx="10" cy="10" r="7"/><circle class="sr-fg" cx="10" cy="10" r="7" stroke-dasharray="${(frac * C).toFixed(1)} ${C.toFixed(1)}"/></svg>`;
+  $("sk-tally").innerHTML = cards.length ? `<span class="sk-t t-ok">${ring}<b>${ready}/${cards.length}</b> ready</span>
     ${req ? `<span class="sk-t t-req" title="The attributes your gems need for this setup. Take attribute points on the tree or find them on gear.">Gems need <b>${esc(req)}</b></span>` : ""}
     ${gems ? `<span class="sk-t t-miss"><b>${gems}</b> gem${gems > 1 ? "s" : ""} to get</span>` : ""}
     ${sups ? `<span class="sk-t t-part"><b>${sups}</b> support${sups > 1 ? "s" : ""} to get</span>` : ""}
@@ -340,7 +351,7 @@ function drawSetup(n) {
 // ---------- section 3: later ----------
 async function drawLater(n) {
   const plan = (await planFor(n)).gem_plan;
-  $("changes-title").textContent = plan.next_act ? `Coming in ${actTitle(plan.next_act).replace(/\s*\(.*\)/, "").replace(/^ACT/i, "Act")}` : "Next act";
+  $("changes-title").textContent = plan.next_act ? `Coming in act ${plan.next_act}` : "Next act";
   $("changes-count").textContent = plan.next_act_changes.length ? `${plan.next_act_changes.length} changes` : "";
   const label = { new_skill: "New", upgrade: "Upgrade", swap: "Swap", add: "Add", remove: "Drop", drop_skill: "Drop" };
   $("changes-box").innerHTML = plan.next_act_changes.length ? `<ul class="changes">${plan.next_act_changes.map((c) => `<li class="${c.type}">
@@ -356,7 +367,7 @@ function drawRoadmap() {
   const order = [];
   acts.forEach((a) => a.gems.forEach((g) => { if (!order.includes(g.skill)) order.push(g.skill); }));
   const cur = curAct("skills");
-  $("roadmap").innerHTML = `<table class="rm"><thead><tr><th></th>${acts.map((a) => `<th class="${a.act === cur ? "cur" : ""}" data-act-pick="${a.act}">${esc(a.title.replace(/\s*\(.*\)/, ""))}<span>${esc((a.title.match(/\((.*)\)/) || [])[1] || "")}</span></th>`).join("")}</tr></thead><tbody>
+  $("roadmap").innerHTML = `<table class="rm"><thead><tr><th></th>${acts.map((a) => `<th class="${a.act === cur ? "cur" : ""}" data-act-pick="${a.act}">Act ${a.act}<span>${esc(levelText(a))}</span></th>`).join("")}</tr></thead><tbody>
     ${order.map((skill) => `<tr><td class="rm-skill">${artFor("gem", skill)}<span>${esc(skill)}<span class="hint">${esc(info(skill).role || "")}</span></span></td>
       ${acts.map((a, i) => {
         const g = a.gems.find((x) => x.skill === skill);
@@ -393,7 +404,7 @@ function drawOrder(n) {
 
 // ---------- how to fight and what to level, from the guide's text for the act ----------
 function drawPlay(n) {
-  const where = n === S.act ? "" : ` in act ${n === 5 ? "5-6" : n}`;
+  const where = n === S.act ? "" : ` in act ${n}`;
   $("sk-rot-title").textContent = "How to fight" + where;
   $("sk-lvl-title").textContent = "Level-up order" + where;
   $("sk-rot").innerHTML = rotationHtml(n);
@@ -407,7 +418,7 @@ function drawPlay(n) {
 // ---------- page ----------
 function drawSkills() {
   const n = curAct("skills");
-  $("sk-where").innerHTML = `Level <b>${S.level ?? "?"}</b> <span class="dot"></span> ${esc(actTitle(S.act).replace(/\s*\(.*\)/, "").replace(/^ACT/i, "Act"))}`;
+  $("sk-where").innerHTML = `Level <b>${S.level ?? "?"}</b> <span class="dot"></span> Act ${S.act ?? "?"}`;
   drawBag();
   drawActions();
   drawPlay(n);

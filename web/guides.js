@@ -7,6 +7,17 @@ $("page-guides").innerHTML = `
     <button class="btn" id="gu-update-all">Check all for updates</button>
   </div>
   <div class="gu-grid" id="gu-list"></div>
+  <div class="card gu-find">
+    <div class="card-head"><h2>Find a guide</h2><span class="hint">Verified and creator guides on Mobalytics</span></div>
+    <div class="gf-bar">
+      <input id="gf-q" type="search" spellcheck="false" placeholder="Search, like league starter or daggers">
+      <select id="gf-cls"></select>
+      <div class="gf-sort" id="gf-sort">
+        <button class="on" data-gf-sort="popular">Most favourited</button><button data-gf-sort="trending">Trending</button><button data-gf-sort="new">Newest</button>
+      </div>
+    </div>
+    <div class="gf-list" id="gf-list"></div>
+  </div>
   <div class="card gu-add">
     <div class="card-head"><h2>Add a guide</h2><span id="upd-info"></span></div>
     <div class="imp-src">
@@ -25,10 +36,14 @@ $("page-guides").innerHTML = `
       <details class="more"><summary>Or paste the copied data</summary><textarea id="import-box" rows="2" spellcheck="false" placeholder="Paste here"></textarea>
         <button class="btn small" id="import-btn">Read it</button></details>
     </details>
-    <p class="imp-note">Copilot reads each act's skills, supports, passive tree and gear. A guide's written tips aren't in the build data, so steps come out simple, like "Get Boneshatter".</p>
+    <p class="imp-note">Copilot reads each act's skills, supports, passive tree, gear and the author's written tips. Its own steps stay simple, like "Get Boneshatter".</p>
   </div>`;
 
-let guList = [], guKey = "", guBusy = new Set();
+let guList = [], guKey = "", guBusy = new Set(), guFavs = {};
+const HEART_SVG = '<svg viewBox="0 0 20 20"><path d="M10 16s-6-3.5-6-8a3.5 3.5 0 016-2.4A3.5 3.5 0 0116 8c0 4.5-6 8-6 8z"/></svg>';
+const favText = (n) => (n == null ? "" : n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K` : String(n));
+const favChip = (n) => (n == null ? "" : `<span class="gu-fav" title="${n.toLocaleString()} people favourited this guide on Mobalytics">${HEART_SVG}${favText(n)}</span>`);
+const guBanner = (c, a) => (c && a ? `background-image:linear-gradient(180deg, rgba(12,13,16,0) 20%, rgba(12,13,16,.95)), url('${icon(`classes/header/${c.toLowerCase()}-${a.toLowerCase().replace(/ /g, "-")}.jpg`)}')` : "");
 const ago = (iso) => {
   if (!iso) return "";
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -43,19 +58,19 @@ function checkText(c, busy) {
 
 async function loadGuides() {
   try { guList = (await (await fetch("/api/guides")).json()).guides || []; } catch { return; }
-  guKey = ""; drawGuides();
+  guKey = ""; drawGuides(); gfDraw();
+  if (!Object.keys(guFavs).length) fetch("/api/guides/favorites").then((r) => r.json()).then((f) => { guFavs = f || {}; guKey = ""; drawGuides(); gfDraw(); }).catch(() => {});
 }
 function drawGuides() {
   if (!$("gu-list")) return;
-  const key = JSON.stringify([guList, [...guBusy], S?.guide_folder]);
+  const key = JSON.stringify([guList, [...guBusy], S?.guide_folder, guFavs]);
   if (key === guKey) return;
   guKey = key;
   $("gu-list").innerHTML = guList.map((g) => {
-    const banner = g.class && g.ascendancy ? `classes/header/${g.class.toLowerCase()}-${g.ascendancy.toLowerCase()}.jpg` : "";
     const site = /maxroll/.test(g.url || "") ? "Maxroll" : /mobalytics/.test(g.url || "") ? "Mobalytics" : "";
     return `<div class="gu-card ${g.current ? "on" : ""}">
-      <div class="gu-ban" style="${banner ? `background-image:linear-gradient(180deg, rgba(12,13,16,0) 20%, rgba(12,13,16,.95)), url('${icon(banner)}')` : ""}">
-        ${g.current ? '<span class="gu-on">Following now</span>' : ""}
+      <div class="gu-ban" style="${guBanner(g.class, g.ascendancy)}">
+        ${g.current ? '<span class="gu-on">Following now</span>' : ""}${favChip(guFavs[g.folder])}
         <span class="gu-tags">${g.class ? `<span class="role">${esc(g.class)}</span>` : ""}${g.ascendancy ? `<span class="role">${esc(g.ascendancy)}</span>` : ""}</span>
       </div>
       <div class="gu-body">
@@ -87,6 +102,60 @@ async function updateGuide(name) {
   await loadGuides();
 }
 
+// ---------- finding a guide on Mobalytics ----------
+const GF_CLASSES = ["Druid", "Duelist", "Huntress", "Mercenary", "Monk", "Ranger", "Shadow", "Sorceress", "Warrior", "Witch"];
+let gfSort = "popular", gfRes = null, gfSeq = 0, gfTimer = 0;
+const slugOf = (u) => (u || "").split("?")[0].replace(/\/+$/, "").split("/").pop();
+function gfInitClass() {
+  const mine = G?.steps?.guide?.class || "";
+  $("gf-cls").innerHTML = `<option value="">All classes</option>` + GF_CLASSES.map((c) => `<option ${c === mine ? "selected" : ""}>${c}</option>`).join("");
+}
+async function gfSearch() {
+  const seq = ++gfSeq;
+  $("gf-list").innerHTML = '<p class="hint">Searching...</p>';
+  const p = new URLSearchParams({ q: $("gf-q").value.trim(), cls: $("gf-cls").value, sort: gfSort });
+  let r;
+  try { r = await (await fetch(`/api/guides/search?${p}`)).json(); } catch { r = { error: "Copilot isn't answering" }; }
+  if (seq !== gfSeq) return;
+  gfRes = r; gfDraw();
+}
+function gfDraw() {
+  if (!gfRes || !$("gf-list")) return;
+  if (gfRes.error) { $("gf-list").innerHTML = `<p class="error">${esc(gfRes.error)}</p>`; return; }
+  const saved = new Map(guList.filter((g) => g.url).map((g) => [slugOf(g.url), g]));
+  const myAsc = (S?.class || "").toLowerCase();
+  $("gf-list").innerHTML = gfRes.guides.length ? gfRes.guides.map((g) => {
+    const have = saved.get(slugOf(g.url));
+    const tags = (g.types || []).slice(0, 3);
+    return `<div class="gf-card">
+      <div class="gf-ban" style="${guBanner(g.class, g.ascendancy)}">${favChip(g.favorites)}
+        <span class="gu-tags">${g.ascendancy ? `<span class="role ${g.ascendancy.toLowerCase() === myAsc ? "mine" : ""}" ${g.ascendancy.toLowerCase() === myAsc ? 'title="Your ascendancy"' : ""}>${esc(g.ascendancy)}</span>` : g.class ? `<span class="role">${esc(g.class)}</span>` : ""}</span></div>
+      <div class="gf-body">
+        <div class="gf-name" title="${esc(g.name)}">${esc(g.name)}</div>
+        <div class="hint">${g.author ? `by ${esc(g.author)}` : ""}${g.updated_at ? ` · updated ${esc(ago(g.updated_at))}` : ""}</div>
+        <div class="gf-types">${tags.map((t) => `<span>${esc(t)}</span>`).join("")}</div>
+        <div class="gu-btns">
+          ${have ? (have.current ? `<span class="tag good">Following</span>` : `<button class="btn small" data-guide="${esc(have.folder)}">Follow</button><span class="hint">Saved</span>`)
+            : `<button class="btn primary small" data-gf-add="${esc(g.url)}">Add</button>`}
+          <a class="btn ghost small" href="${esc(g.url)}" target="_blank" rel="noopener">Website</a>
+        </div>
+      </div></div>`;
+  }).join("") : '<p class="empty">No guides found. Try other words or All classes.</p>';
+}
+$("gf-q").addEventListener("input", () => { clearTimeout(gfTimer); gfTimer = setTimeout(gfSearch, 450); });
+$("gf-cls").addEventListener("change", gfSearch);
+$("gf-sort").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-gf-sort]");
+  if (!b || b.dataset.gfSort === gfSort) return;
+  gfSort = b.dataset.gfSort;
+  $("gf-sort").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  gfSearch();
+});
+let gfStarted = false;
+const gfStart = () => { if (!gfStarted && G && location.hash === "#guides") { gfStarted = true; gfInitClass(); gfSearch(); } };
+PAGES.push(gfStart);
+window.addEventListener("hashchange", gfStart);
+
 // ---------- adding a guide ----------
 fetch("/api/bookmarklet").then((r) => r.json()).then((d) => { $("bm-link").href = d.href; });
 $("bm-link").addEventListener("click", (e) => { e.preventDefault(); toast("Don't click it here. Drag it up into your bookmarks bar."); });
@@ -106,14 +175,18 @@ async function importGuide(data) {
     loadGuides();
     return;
   }
-  $("import-result").innerHTML = `<div class="imp-head new"><b>Found it</b><span>${esc(r.name)}</span></div>
-    <div class="imp-acts">${r.acts.map((a) => `<div class="imp-act"><span class="qr-act">A${a.act}</span><span>${a.gems.length} skills · ${a.tree_points} tree points</span></div>`).join("")}</div>
+  const lv = (l) => Array.isArray(l) && l[0] != null ? ` · level ${l[0]}${l[1] != null ? `-${l[1]}` : "+"}` : "";
+  $("import-result").innerHTML = `<div class="imp-head new"><b>Found it</b><span>${esc(r.name)}${r.ascendancy ? ` · ${esc(r.ascendancy)}` : ""}</span></div>
+    <div class="imp-acts">${r.acts.map((a) => `<div class="imp-act"><span class="qr-act">A${a.act}</span><span>${a.gems.length} skills · ${a.tree_points} tree points${lv(a.levels)}</span></div>`).join("")}
+    ${r.endgame ? `<div class="imp-act"><span class="qr-act">End</span><span>${esc(r.endgame.title)} · ${r.endgame.gems} skills · ${r.endgame.tree_points} tree points</span></div>` : ""}</div>
     <div class="gu-btns"><button class="btn primary" data-import-apply="1">Save and follow it</button><button class="btn" data-import-apply="0">Just save it</button></div>`;
 }
 
 document.addEventListener("click", async (e) => {
   const t = e.target;
   if (t.id === "import-btn") { const v = $("import-box").value.trim(); if (v) importGuide(v); return; }
+  const gfa = t.closest("[data-gf-add]");
+  if (gfa) { $("mx-link").value = gfa.dataset.gfAdd; $("import-result").scrollIntoView({ behavior: "smooth", block: "center" }); importGuide(gfa.dataset.gfAdd); return; }
   if (t.id === "mx-btn") { const v = $("mx-link").value.trim(); if (v) importGuide(v); return; }
   if (t.id === "gu-update-all") {
     t.disabled = true;

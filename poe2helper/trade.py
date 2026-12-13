@@ -197,6 +197,49 @@ def link(league: str, q: dict) -> dict:
         return out
 
 
+def listings(league: str, q: dict, count: int = 20) -> dict:
+    """Run a search and fetch the cheapest listings in full, for scoring:
+    {url, total, items:[{name, base, rarity, ilvl, level, price, mods, dps, pdps, edps, defences, whisper, instant, account}]}."""
+    key = json.dumps(["listings", league, q, count], sort_keys=True)
+    with _lock:
+        hit = _cache.get(key)
+        if hit and time.time() - hit[0] < 300:
+            return hit[1]
+        try:
+            s = _post_search(league, q)
+            ids = s.get("result", [])[:max(1, min(count, 40))]
+            items = []
+            for i in range(0, len(ids), 10):  # the fetch call takes 10 at a time
+                if i:
+                    time.sleep(0.6)
+                r = requests.get(f"{API}/fetch/{','.join(ids[i:i + 10])}", params={"query": s["id"]}, headers=HEADERS, timeout=20)
+                r.raise_for_status()
+                for x in r.json().get("result", []):
+                    if not x:
+                        continue
+                    it, li = x.get("item", {}), x.get("listing", {})
+                    p = li.get("price") or {}
+                    req = {rq.get("name"): rq["values"][0][0] for rq in it.get("requirements", []) if rq.get("values")}
+                    ext = it.get("extended") or {}
+                    props = {pr.get("name"): pr["values"][0][0] for pr in it.get("properties", []) if pr.get("values")}
+                    mods = [_clean(m) for k in ("enchantMods", "runeMods", "implicitMods", "explicitMods", "craftedMods", "fracturedMods", "desecratedMods")
+                            for m in it.get(k, [])]
+                    items.append({"name": it.get("name") or "", "base": it.get("typeLine") or it.get("baseType") or "",
+                                  "rarity": it.get("rarity") or "", "ilvl": it.get("ilvl"),
+                                  "level": int(req["Level"]) if str(req.get("Level", "")).isdigit() else None,
+                                  "price": {"amount": p.get("amount"), "currency": CURRENCY.get(p.get("currency"), p.get("currency"))} if p else None,
+                                  "mods": mods, "dps": ext.get("dps"), "pdps": ext.get("pdps"), "edps": ext.get("edps"),
+                                  "defences": {k: v for k, v in props.items() if re.search(r"Armour|Evasion|Energy Shield", k or "")},
+                                  "corrupted": bool(it.get("corrupted")),
+                                  "whisper": li.get("whisper"), "instant": not li.get("whisper"),
+                                  "account": (li.get("account") or {}).get("name")})
+        except requests.RequestException as e:
+            raise TradeError(f"Couldn't reach the trade site: {e}")
+        out = {"url": f"{SITE}/{quote(league)}/{s['id']}", "total": s.get("total", 0), "items": items}
+        _cache[key] = (time.time(), out)
+        return out
+
+
 def build_query(slot: str, cats: list[str], level: int, min_dps: float | None = None,
                 cls: str = "", weapon_class: str = "", defence: str = "") -> tuple[dict, list[dict]]:
     """The cheap preset as one query, for search()."""

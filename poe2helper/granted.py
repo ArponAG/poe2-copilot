@@ -38,3 +38,31 @@ def node_taken(skill: str, nodes, tree) -> bool:
     if not info or tree is None:
         return False
     return info["node"] in {(tree.nodes.get(n) or {}).get("name") for n in nodes if tree.is_ascendancy(n)}
+
+
+# ---------- your ascendancy against the guide's ----------
+# The web UI sets this from the game ("Assassin"). When it differs from the guide's ascendancy
+# (an Assassin following an Infiltrator guide), that ascendancy's nodes and skills aren't yours to take.
+MINE = {"ascendancy": ""}
+
+
+@lru_cache(maxsize=1)
+def _asc_nodes() -> dict:
+    try:
+        data = json.loads(TREE_DATA.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    nodes = data.get("nodes", data)
+    return {n["name"]: n["ascendancy"] for n in nodes.values() if isinstance(n, dict) and n.get("ascendancy") and n.get("name")}
+
+
+def node_ascendancy(node: str) -> str | None:
+    """The ascendancy an ascendancy node belongs to ("Expert Planning" is the Infiltrator's)."""
+    return _asc_nodes().get((node or "").strip())
+
+
+def other_ascendancy(skill: str = "", node: str = "") -> str | None:
+    """The ascendancy this granted skill or node belongs to, when you're in a different one, else None."""
+    mine = MINE.get("ascendancy") or ""
+    asc = (granted_by(skill) or {}).get("ascendancy") if skill else node_ascendancy(node)
+    return asc if asc and mine and asc.lower() != mine.lower() else None

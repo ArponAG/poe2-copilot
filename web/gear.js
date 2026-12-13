@@ -66,7 +66,7 @@ const CATS = {
   phys: { label: "Physical damage", want: /physical/i, has: /Physical Damage/i },
   lightning: { label: "Lightning damage", want: /lightning/i, has: /Lightning Damage/i },
   coldfire: { label: "Cold or fire damage", want: /cold|fire/i, has: /(Cold|Fire) Damage/i },
-  melee: { label: "Melee skill levels", want: /melee skills/i, has: /Level of all Melee Skills/i },
+  melee: { label: "Melee skill levels", want: /melee skills?/i, has: /Level of all Melee Skills/i },
   aspd: { label: "Attack speed", want: /attack speed/i, has: /Attack Speed/i },
   move: { label: "Movement speed", want: /movement speed/i, has: /Movement Speed/i },
   res: { label: "Resistances", want: /resist/i, has: /Resistance/i },
@@ -174,7 +174,7 @@ function wantLines(sl) {
     const cats = Object.keys(CATS).filter((k) => CATS[k].want.test(text));
     return cats.length ? { text, cats } : null;
   }).filter(Boolean);
-  return { lines, note: pr.note || "", tips: pr.tips || [] };
+  return { lines, note: pr.from_item ? "" : pr.note || "", tips: pr.tips || [], from: pr.from_item ? pr.note : "" };
 }
 function checkSlot(sl, my, guideItem) {
   const { lines, note, tips } = wantLines(sl);
@@ -240,6 +240,7 @@ function drawGear() {
   if (!S || !G) return;
   gearKey = JSON.stringify([S.live?.gear || S.build?.items || null, S.level, curAct("gear"), (S.actions || []).filter((a) => a.kind === "gear"), S.bag_check || null, S.stash_check || null, S.stash_seen]);
   const n = curAct("gear"), guide = gearFor(n), { items: mine, src } = myItems();
+  loadTargets();
   const ups = pickUpgrades(mine, guide);
   if (!gearSel) gearSel = ups[0]?.sl.key || "mainHand";
 
@@ -258,7 +259,9 @@ function drawGear() {
         ${TRADE_CAT[u.sl.pob] ? `<span class="g-up-trade" data-trade-slot="${u.sl.key}">Find a cheap one</span>` : ""}
         ${u.look.length ? `<span class="g-up-look"><span class="g-k">Look for</span>${u.look.slice(0, 3).map((c) => `<span class="g-chip ${CAT_CLS[c]}">${esc(CATS[c].label)}</span>`).join("")}</span>` : ""}
       </span></button>`).join("")}</div>`
-    : `<div class="g-next-ok">${TICK}<span>Every slot matches what the guide asks for. Keep an eye on vendors for better dagger bases.</span></div>`;
+    : SLOTS.some((sl) => wantLines(sl).lines.length)
+      ? `<div class="g-next-ok">${TICK}<span>Every slot matches what the guide asks for. Keep an eye on vendors for better ${daggerPlan().bases.length ? "dagger bases" : "bases"}.</span></div>`
+      : `<div class="g-next-ok">${KIND_SVG?.tip || ""}<span>The guide gives no stats to check your gear against. Compare your items with the guide's items below.</span></div>`;
 
   // paper doll
   $("g-doll").innerHTML = SLOTS.map((sl) => {
@@ -285,7 +288,7 @@ function drawGear() {
 // what the guide wants on every slot for this act
 function drawFocus(n) {
   const g = actSec(n)?.gear || {};
-  $("g-focus-title").textContent = n === S.act ? "What to look for" : `What to look for in act ${n === 5 ? "5-6" : n}`;
+  $("g-focus-title").textContent = n === S.act ? "What to look for" : `What to look for in act ${n}`;
   $("g-headline").innerHTML = g.headline ? `${KIND_SVG.tip}<span>${esc(calm(g.headline))}</span>` : "";
   $("g-headline").style.display = g.headline ? "" : "none";
   $("g-focus").innerHTML = gearFocusHtml(n);
@@ -357,16 +360,90 @@ function guideCard(it, from, n) {
     </div></div>`;
 }
 
+// ---------- your numbers against what's fair for your level (webui.py gear_targets) ----------
+let gTargets = null, gTargetsAt = 0;
+function loadTargets() {
+  if (Date.now() - gTargetsAt < 20000) return;
+  gTargetsAt = Date.now();
+  fetch("/api/gear/targets").then((r) => r.json()).then((t) => {
+    const changed = JSON.stringify(t) !== JSON.stringify(gTargets);
+    gTargets = t;
+    if (changed && location.hash.startsWith("#gear")) { gearKey = ""; drawGear(); }
+  }).catch(() => {});
+}
+// how much of a stat an item's mod lines give, read from their text
+const MEASURE = {
+  life: { label: "Life", unit: "", rx: [[/\+(\d+) to maximum Life/i, 1]] },
+  res: { label: "Elemental resistances", unit: "%", rx: [[/\+(\d+)% to (?:Fire|Cold|Lightning) Resistance/i, 1], [/\+(\d+)% to all Elemental Resistances/i, 3], [/\+(\d+)% to (?:Fire|Cold|Lightning) and (?:Fire|Cold|Lightning) Resistances/i, 2]] },
+  move: { label: "Movement speed", unit: "%", rx: [[/(\d+)% increased Movement Speed/i, 1]] },
+  aspd: { label: "Attack speed", unit: "%", rx: [[/(\d+)% increased Attack Speed/i, 1]] },
+  evasion: { label: "Evasion", unit: "%", rx: [[/(\d+)% increased Evasion Rating/i, 1], [/(\d+)% increased Evasion Rating and Energy Shield/i, 1]] },
+  melee: { label: "Melee skill levels", unit: "", rx: [[/\+(\d+) to Level of all Melee Skills/i, 1]] },
+  spirit: { label: "Spirit", unit: "", rx: [[/\+(\d+) to Spirit/i, 1]] },
+  phys_pct: { label: "% physical damage", unit: "%", rx: [[/(\d+)% increased Physical Damage/i, 1]] },
+};
+function measure(lines, key) {
+  let n = 0;
+  for (const t of lines) for (const [rx, k] of MEASURE[key].rx) { const m = String(t).match(rx); if (m) { n += +m[1] * k; break; } }
+  return n;
+}
+function numbersFor(sl, my, c, guideItem) {
+  if (!gTargets || !my) return "";
+  const T = gTargets.stats || {}, lines = [...my.implicit, ...my.explicit].map((l) => l.text), gl = guideItem?.mods || [];
+  const keys = [...new Set(c.rows.flatMap((r) => r.cats || []))].map((k) => (sl.weapon && k === "phys" ? "phys_pct" : k)).filter((k) => MEASURE[k] && T[k])
+    .filter((k) => !(k === "evasion" && ["helmet", "body", "gloves", "boots"].includes(sl.key)));  // there the guide means an evasion base: the line below checks it
+  const rows = keys.map((k) => {
+    const have = measure(lines, k), t = T[k], g = measure(gl, k), u = MEASURE[k].unit;
+    const st = have >= t.good ? "good" : have >= t.min ? "ok" : "low";
+    return { label: MEASURE[k].label, have: `${have}${u}`, min: `${t.min}${u}`, good: `${t.good}${u}+`, guide: g ? `${g}${u}` : "",
+      st, gap: st === "good" ? "" : st === "ok" ? `${t.good - have}${u} short of good` : `${t.min - have}${u} below`, f: Math.min(1, have / t.good) };
+  });
+  // weapons: damage per second against a plain copy of the guide's base for your level
+  const D = gTargets.dps || {}, dps = D.have?.[sl.pob];
+  if (sl.weapon && dps != null && D.min) {
+    const st = dps >= D.good ? "good" : dps >= D.min ? "ok" : "low";
+    rows.unshift({ label: "Damage per second", have: String(Math.round(dps)), min: String(D.min), good: `${D.good}+`, guide: "", st,
+      gap: st === "good" ? "" : st === "ok" ? `${Math.round(D.good - dps)} short of good` : `${Math.round(D.min - dps)} below`, f: Math.min(1, dps / D.good),
+      tip: `A plain ${D.base} does about ${Math.round(D.min / 1.1)}. Fine is 10% more than that, good is 40% more.` });
+  }
+  // armour pieces: the defence type your class wants
+  let def = "";
+  const DF = gTargets.defence, armour = ["helmet", "body", "gloves", "boots"].includes(sl.key);
+  if (armour && DF && my.b) {
+    const has = [["ev", "evasion"], ["ar", "armour"], ["es", "energy_shield"]].filter(([, f]) => my.b[f] > 0).map(([k]) => k);
+    const names = { ev: "Evasion", ar: "Armour", es: "Energy shield" };
+    const ok = has.includes(DF.want);
+    def = `<div class="g-num-def ${ok ? "good" : "low"}">${ok ? TICK : CROSS}<span>${ok ? `${esc(names[DF.want])} base, the right type for your class`
+      : `${esc(has.map((k) => names[k]).join(" and ") || "No defence")} base. Your class wants ${esc(DF.label.toLowerCase())}`}</span></div>`;
+  }
+  if (!rows.length && !def) return "";
+  const word = { good: "Good", ok: "Fine", low: "Too low" };
+  return `<div class="g-nums">
+    <div class="g-nums-h"><h3>Your numbers at level ${gTargets.level}</h3>${infoBtn("Fine is the least worth having at your level. Good is a real upgrade. These are the same numbers as the Cheap and Solid presets in the trade search below.", "How these are set")}</div>
+    ${rows.length ? `<div class="g-num-grid"><span class="g-num-hd">Stat</span><span class="g-num-hd">You</span><span class="g-num-hd">Fine</span><span class="g-num-hd">Good</span><span class="g-num-hd"></span>
+      ${rows.map((r) => `<span class="g-num-l" ${r.tip ? `title="${esc(r.tip)}"` : ""}>${esc(r.label)}${r.guide ? `<small>Guide's item: ${esc(r.guide)}</small>` : ""}</span>
+        <span class="g-num-v ${r.st}"><b>${esc(r.have)}</b><span class="g-num-bar"><i style="width:${Math.round(r.f * 100)}%"></i></span></span>
+        <span class="g-num-t">${esc(r.min)}</span><span class="g-num-t">${esc(r.good)}</span>
+        <span class="g-num-s ${r.st}">${word[r.st]}${r.gap ? `<small>${esc(r.gap)}</small>` : ""}</span>`).join("")}</div>` : ""}
+    ${def}</div>`;
+}
+
 function drawCompare(mine, guide) {
   const n = curAct("gear"), sl = SLOTS.find((x) => x.key === gearSel) || SLOTS[0];
   const my = mine[sl.pob], got = guide[sl.key], c = checkSlot(sl, my, got?.item);
-  const verdict = !my ? ["bad", "Empty slot"] : c.level === 3 ? ["good", "Good match"] : c.level === 2 ? ["warn", "Partial match"] : ["bad", "Weak"];
+  // a guide item of another weapon type (a Trap where you hold a Dagger) is worth saying first
+  const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z]/g, "");
+  const wantCls = got?.item?.cls, myCls = BASE_BY_NAME[my?.base]?.c;
+  const otherType = wantCls && myCls && norm(wantCls) !== norm(myCls) ? BASE_BY_NAME[got.item.name]?.c || got.item.name : "";
+  const verdict = !my ? ["bad", "Empty slot"] : otherType ? ["warn", "Other item type"] : c.level === 3 ? ["good", "Good match"] : c.level === 2 ? ["warn", "Partial match"] : ["bad", "Weak"];
   $("g-cmp").innerHTML = `
     <div class="g-cmp-head"><span class="g-cmp-ico">${SLOT_SVG[sl.svg]}</span><h2>${esc(sl.name)}</h2>
       <span class="g-verdict ${verdict[0]}">${verdict[1]}</span>${c.note ? infoBtn(c.note) : ""}</div>
     <div class="g-cols">
       <div class="g-col"><div class="g-col-h">You have</div>${itemCard(my, c)}</div>
       <div class="g-col"><div class="g-col-h">Guide wants</div>
+        ${wantLines(sl).from ? `<p class="hint g-from">${esc(wantLines(sl).from)}. The author wrote no stat list for this slot.</p>` : ""}
+        ${otherType ? `<p class="hint">The guide uses a ${esc(otherType.replace("TrapTool", "Trap"))} here. You hold a ${esc(myCls.replace("TrapTool", "Trap"))}.</p>` : ""}
         ${c.rows.length ? `<ul class="g-checks">${c.rows.map((r, i) => `<li class="${r.ok ? "ok" : "no"}" title="${esc(r.text)}">
           <span class="g-ck">${r.ok ? TICK : CROSS}</span>
           <span class="g-ck-t">${r.cats ? `<span class="g-dots">${r.cats.map((k) => `<i class="${CAT_CLS[k]}"></i>`).join("")}</span>` : ""}<span>${esc(r.text)}</span></span>
@@ -375,7 +452,8 @@ function drawCompare(mine, guide) {
         ${c.tips?.length ? tipList(c.tips, "g-cmp-tips") : ""}
         ${guideCard(got?.item, got?.from, n)}
       </div>
-    </div>`;
+    </div>
+    ${numbersFor(sl, my, c, got?.item)}`;
 }
 
 function drawDaggers(mine) {

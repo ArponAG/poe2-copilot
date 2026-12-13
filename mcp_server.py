@@ -24,7 +24,8 @@ mcp = MCPServer(
         "These tools read the user's live Path of Exile 2 progress (level, zone, act from the game log), "
         "what gems, supports and passive points they own, and the build guide they follow. "
         "Use them when the user asks what to do next (poe2_next_actions first), what their plan is for the rest of the build or the endgame (poe2_next_steps), what to do with an uncut gem, which gem or support to get next (poe2_gem_plan), which passive to take, which quest "
-        "reward to pick, or how to play their build. Base answers on the guide's data and say clearly when "
+        "reward to pick, or how to play their build. For gear questions call poe2_my_gear, and to find an upgrade "
+        "to buy call poe2_trade_search for the slot, then judge the listings against their build. Base answers on the guide's data and say clearly when "
         "the guide doesn't cover something. Call poe2_status first. Only change their progress "
         "(poe2_mark_step, poe2_set_owned) when they ask you to."
     ),
@@ -165,6 +166,39 @@ def poe2_guide_act(act: int | None = None) -> dict:
         "ascendancy": steps.get("ascendancy"), "golden_rule": steps.get("golden_rule"),
         "quest_rewards": [q for q in steps.get("quest_rewards", []) if q["act"] == a["act"]],
     }
+
+
+@mcp.tool()
+def poe2_my_gear() -> dict:
+    """Everything the character wears, live from the game: each slot's base, mods as text, the numbers they add up to,
+    weapon damage per second, defence type, what the guide wants in that slot and how each wanted stat compares with
+    what's fine and good at the character's level. Also gear totals (life, resistances per element, movement speed,
+    spirit) and the targets for their level. Use it for "how is my gear", "what should I upgrade" and before judging
+    trade listings."""
+    return get("/api/gear/report")
+
+
+@mcp.tool()
+def poe2_trade_search(slot: str, tier: str = "cheap", price_max: float | None = None, currency: str | None = None,
+                      instant: bool = False, stats: dict | None = None, min_stats: int | None = None,
+                      count: int = 20, top: int = 8, rarity: str = "nonunique") -> dict:
+    """Search the PoE 2 trade site for one gear slot and rank the cheapest listings by how much they improve on what
+    the character wears, for what the guide wants in that slot.
+
+    slot: Weapon 1, Weapon 2, Helmet, Body Armour, Gloves, Boots, Ring 1, Ring 2, Amulet or Belt (or "boots", "ring",
+    "main hand"). tier: cheap, solid or top (how high the stat minimums are). price_max with currency (exalted, chaos,
+    divine, alch; leave currency out for any currency at exalted value). instant: only instant buyout listings.
+    stats: change a stat minimum or switch it off, keys life, res, move, aspd, evasion, phys, lightning, coldfire,
+    melee, spirit, dps, pdps, edps, like {"life": 50, "spirit": 0}. min_stats: how many of the stats an item needs.
+    count: listings to fetch (cheapest first, up to 40). top: how many ranked picks to return.
+
+    Each pick has its price, mods, damage per second for weapons, upgrade_score and the change in each stat. Read
+    the mods yourself too: the score is a guide, not the final word. Weigh score against price, mention resistances
+    the character would lose, and give the trade_url so the user can open the search. Never buy or message sellers:
+    the user does that in the game. The trade site allows about 5 searches per 10 seconds, so don't loop."""
+    body = {"slot": slot, "tier": tier, "price_max": price_max, "currency": currency, "instant": instant,
+            "stats": stats or {}, "min_stats": min_stats, "count": count, "top": top, "rarity": rarity}
+    return post("/api/trade/pick", body)
 
 
 @mcp.tool()

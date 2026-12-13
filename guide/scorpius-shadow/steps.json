@@ -5,8 +5,8 @@
   "url": "https://mobalytics.gg/poe-2/builds/scorpius-shadow-league-starter",
   "class": "Shadow",
   "ascendancy": "Assassin",
-  "guide_updated_at": "2026-12-12T22:06:32Z",
-  "copied_on": "2026-12-13",
+  "guide_updated_at": "2026-12-13T21:14:22Z",
+  "copied_on": "2026-12-14",
   "status_note": "The author updates the guide live through launch. Act 5 and 6 are empty, the tree is not final, and quest rewards are not picked yet.",
   "loot_filter": "https://www.pathofexile.com/account/view-profile/Scorpius-4591/item-filters"
  },
@@ -456,6 +456,7 @@
     },
     {
      "skill": "Jagged Edge",
+     "spirit": true,
      "supports": []
     },
     {
@@ -691,6 +692,7 @@
     {
      "skill": "Grim Bargain",
      "level": 11,
+     "spirit": true,
      "supports": []
     }
    ],
@@ -906,6 +908,7 @@
     {
      "skill": "Grim Bargain",
      "level": 13,
+     "spirit": true,
      "supports": []
     },
     {
@@ -965,15 +968,223 @@
   },
   {
    "act": 5,
-   "title": "ACT 5 & 6",
+   "title": "ACT 5 & 6 (50+-60+)",
    "level_range": [
-    52,
-    null
+    50,
+    55
+   ],
+   "zones": [],
+   "steps": [
+    {
+     "id": "a5-auto-nightmare",
+     "kind": "gem",
+     "gem": "Nightmare",
+     "text": "Get Nightmare (added from the guide)",
+     "short": "Get Nightmare"
+    }
+   ],
+   "gems": [
+    {
+     "skill": "Shroud",
+     "level": 14,
+     "supports": [
+      "Conceal",
+      "Magnified Area II",
+      "Rapid Attacks II"
+     ]
+    },
+    {
+     "skill": "Blade of Night",
+     "level": 14,
+     "supports": [
+      "Brutality II",
+      "Vampirism",
+      "Rapid Attacks II",
+      "Heavy Swing"
+     ]
+    },
+    {
+     "skill": "Shadow Assault",
+     "level": 14,
+     "supports": [
+      "Concentrated Area",
+      "Ancestral Crescendo",
+      "Rapid Attacks II",
+      "Brutality II"
+     ]
+    },
+    {
+     "skill": "Bloodstalker",
+     "level": 14,
+     "supports": [
+      "Conceal",
+      "Brutality II",
+      "Retreat II"
+     ]
+    },
+    {
+     "skill": "Eclipse",
+     "level": 14,
+     "supports": [
+      "Efficiency I",
+      "Glorious Carnage"
+     ]
+    },
+    {
+     "skill": "Nightmare",
+     "level": 14,
+     "supports": [
+      "Impale",
+      "Glorious Carnage",
+      "Rapid Attacks I"
+     ]
+    },
+    {
+     "skill": "Grim Bargain",
+     "level": 13,
+     "spirit": true,
+     "supports": []
+    },
+    {
+     "skill": "Jagged Edge",
+     "level": 12,
+     "spirit": true,
+     "supports": []
+    }
+   ],
+   "tree_priority": [
+    "Nimble Hands",
+    "Weak Points",
+    "Concussive Attack",
+    "From the Shadows",
+    "Eye for Trouble",
+    "Blinding Strike",
+    "Dizzying Sweep",
+    "Killer Instinct",
+    "Oath of the Brotherhood",
+    "Stylebender",
+    "A Debt to Darkness",
+    "Dissimulation",
+    "Perandus Heirloom",
+    "Tenfold Attacks",
+    "Staggering Palm",
+    "Silent Steps",
+    "Deceptive Coin",
+    "Resolute Reach",
+    "Frantic Reach",
+    "Material Solidification"
+   ],
+   "requirements": {
+    "str": 35,
+    "dex": 45,
+    "int": 15
+   }
+  },
+  {
+   "act": 6,
+   "title": "ACT 5 & 6 (50+-60+)",
+   "level_range": [
+    56,
+    60
    ],
    "zones": [],
    "steps": [],
-   "gems": [],
-   "tree_priority": []
+   "gems": [
+    {
+     "skill": "Shroud",
+     "level": 14,
+     "supports": [
+      "Conceal",
+      "Magnified Area II",
+      "Rapid Attacks II"
+     ]
+    },
+    {
+     "skill": "Blade of Night",
+     "level": 14,
+     "supports": [
+      "Brutality II",
+      "Vampirism",
+      "Rapid Attacks II",
+      "Heavy Swing"
+     ]
+    },
+    {
+     "skill": "Shadow Assault",
+     "level": 14,
+     "supports": [
+      "Concentrated Area",
+      "Ancestral Crescendo",
+      "Rapid Attacks II",
+      "Brutality II"
+     ]
+    },
+    {
+     "skill": "Bloodstalker",
+     "level": 14,
+     "supports": [
+      "Conceal",
+      "Brutality II",
+      "Retreat II"
+     ]
+    },
+    {
+     "skill": "Eclipse",
+     "level": 14,
+     "supports": [
+      "Efficiency I",
+      "Glorious Carnage"
+     ]
+    },
+    {
+     "skill": "Nightmare",
+     "level": 14,
+     "supports": [
+      "Impale",
+      "Glorious Carnage",
+      "Rapid Attacks I"
+     ]
+    },
+    {
+     "skill": "Grim Bargain",
+     "level": 13,
+     "spirit": true,
+     "supports": []
+    },
+    {
+     "skill": "Jagged Edge",
+     "level": 12,
+     "spirit": true,
+     "supports": []
+    }
+   ],
+   "tree_priority": [
+    "Nimble Hands",
+    "Weak Points",
+    "Concussive Attack",
+    "From the Shadows",
+    "Eye for Trouble",
+    "Blinding Strike",
+    "Dizzying Sweep",
+    "Killer Instinct",
+    "Oath of the Brotherhood",
+    "Stylebender",
+    "A Debt to Darkness",
+    "Dissimulation",
+    "Perandus Heirloom",
+    "Tenfold Attacks",
+    "Staggering Palm",
+    "Silent Steps",
+    "Deceptive Coin",
+    "Resolute Reach",
+    "Frantic Reach",
+    "Material Solidification"
+   ],
+   "requirements": {
+    "str": 35,
+    "dex": 45,
+    "int": 15
+   }
   }
  ],
  "dagger_bases": [
@@ -1024,12 +1235,11 @@
   "class": "Assassin",
   "order": [
    "First Blood",
-   "Reaper's Touch"
-  ],
-  "candidates": [
+   "Reaper's Touch",
    "Dark Fortune"
   ],
-  "note": "The order from the guide's act 4 notes. Dark Fortune is the author's other option."
+  "candidates": [],
+  "note": "The order from the guide's act 6 notes."
  },
  "quest_rewards": [
   {
@@ -1270,6 +1480,276 @@
   "Eclipse": {
    "role": "Ultimate",
    "what": "At full Glory: every attack counts as an Ambush and Shades stop expiring."
+  }
+ },
+ "endgame": {
+  "title": "Early Endgame",
+  "level_range": null,
+  "notes": [
+   "I am using and testing multiple abilities such as Duplicity, Sniper's Mark, Ethereal Knives and other support gems. My goal is to reduce the Rotation to as LITTLE abilities used as possible and even though we are MELTING bosses and higher tier maps, sometimes Single Target is awkward.",
+   "ENTERING EARLY ENDGAME:",
+   "2x Daggers with high physical, +Melee Levels, Attack Speed",
+   "Upgrade abilities & support gems",
+   "Ascend to all 4 nodes: First Blood > Reaper's Touch > Prospero's Blade > Dark Fortune",
+   "For Prospero's Blade, check the coins here -> ALL COINS",
+   "Cap your Resistances",
+   "Start stacking EV/ES Hybrid but make sure you respect node like Subterfuge Mask.",
+   "ABILITY UPGRADES PRIO:",
+   "Use Perfect Jeweller's Orb on Blade of Night first, then Shadow Assault.",
+   "Use 4x Gemcutter's Prism on Blade of Night first.",
+   "If you have any questions, feel free to join me Live on Twitch or check the FAQ below."
+  ],
+  "gems": [
+   {
+    "skill": "Shroud",
+    "set": null,
+    "level": 3,
+    "supports": [
+     "Conceal",
+     "Magnified Area II",
+     "Rapid Attacks II"
+    ]
+   },
+   {
+    "skill": "Blade of Night",
+    "set": null,
+    "level": 16,
+    "supports": [
+     "Vampirism",
+     "Inner Rage",
+     "Brutality II",
+     "Heavy Swing"
+    ]
+   },
+   {
+    "skill": "Shadow Assault",
+    "set": null,
+    "level": 16,
+    "supports": [
+     "Concentrated Area",
+     "Ancestral Crescendo",
+     "Rapid Attacks II",
+     "Brutality II"
+    ]
+   },
+   {
+    "skill": "Nightmare",
+    "set": null,
+    "level": 16,
+    "supports": [
+     "Glorious Carnage",
+     "Impale",
+     "Rapid Attacks II"
+    ]
+   },
+   {
+    "skill": "Eclipse",
+    "set": null,
+    "level": 15,
+    "supports": [
+     "Efficiency II",
+     "Glorious Carnage"
+    ]
+   },
+   {
+    "skill": "Grim Bargain",
+    "set": null,
+    "level": 14,
+    "supports": []
+   },
+   {
+    "skill": "Jagged Edge",
+    "set": null,
+    "level": 14,
+    "supports": [
+     "Prolonged Duration I",
+     "Clarity I"
+    ]
+   }
+  ],
+  "ascendancy_order": [
+   "First Blood",
+   "Reaper's Touch",
+   "Prospero's Blade",
+   "Dark Fortune"
+  ],
+  "sections": {
+   "entering": [
+    "2x Daggers with high physical, +Melee Levels, Attack Speed",
+    "Upgrade abilities & support gems",
+    "Ascend to all 4 nodes: First Blood > Reaper's Touch > Prospero's Blade > Dark Fortune",
+    "For Prospero's Blade, check the coins here -> ALL COINS",
+    "Cap your Resistances",
+    "Start stacking EV/ES Hybrid but make sure you respect node like Subterfuge Mask."
+   ],
+   "tips": [
+    "I am using and testing multiple abilities such as Duplicity, Sniper's Mark, Ethereal Knives and other support gems. My goal is to reduce the Rotation to as LITTLE abilities used as possible and even though we are MELTING bosses and higher tier maps, sometimes Single Target is awkward."
+   ],
+   "upgrades": {
+    "level_order": [
+     "Blade of Night",
+     "Shadow Assault"
+    ],
+    "currency": [
+     {
+      "item": "Perfect Jeweller's Orb",
+      "count": 1,
+      "order": [
+       "Blade of Night",
+       "Shadow Assault"
+      ],
+      "text": "Use Perfect Jeweller's Orb on Blade of Night first, then Shadow Assault."
+     },
+     {
+      "item": "Gemcutter's Prism",
+      "count": 4,
+      "order": [
+       "Blade of Night"
+      ],
+      "text": "Use 4x Gemcutter's Prism on Blade of Night first."
+     }
+    ],
+    "tips": [
+     "If you have any questions, feel free to join me Live on Twitch or check the FAQ below."
+    ]
+   },
+   "rotation": {
+    "pack": [],
+    "boss": [],
+    "pack_tips": [],
+    "boss_tips": [],
+    "if_stuck": [],
+    "tips": []
+   },
+   "skill_notes": {},
+   "gem_options": [],
+   "gear": {
+    "headline": "MOST IMPORTANT UPGRADE FOR THIS BUILD IS YOUR DAGGERS AND ANY OFFENSIVE RELATED ITEMS SUCH AS RINGS, AMULETS ETC!",
+    "regex": "",
+    "regex_notes": [],
+    "slots": [
+     {
+      "slot": "Daggers (x2)",
+      "label": "Daggers",
+      "note": "",
+      "stats": [
+       "Flat Physical Damage",
+       "increased Physical Damage",
+       "Level of Melee Skills",
+       "Flat Cold / Fire Damage",
+       "Attack Speed"
+      ],
+      "tips": []
+     },
+     {
+      "slot": "Rings and gloves",
+      "label": "Rings & gloves",
+      "note": "",
+      "stats": [
+       "Adds + Physical",
+       "Adds + Elemental",
+       "Attack Speed",
+       "Resistances",
+       "Max Life"
+      ],
+      "tips": []
+     },
+     {
+      "slot": "Amulet",
+      "label": "Amulet",
+      "note": "",
+      "stats": [
+       "Level of Melee Skills"
+      ],
+      "tips": []
+     },
+     {
+      "slot": "Boots",
+      "label": "Boots",
+      "note": "",
+      "stats": [
+       "(HYBRID or PURE EV / ES) Sekhema Sandals",
+       "Movement Speed",
+       "EV/ES or Pure",
+       "Resistances",
+       "Max Life"
+      ],
+      "tips": []
+     },
+     {
+      "slot": "Helmet and body armour",
+      "label": "Body armour",
+      "note": "",
+      "stats": [
+       "(HYBRID EV/ES BASE) Sleek Jacket / Reckoner Jacket",
+       "+Evasion and Energy Shield",
+       "Increased Evasion and Energy Shield",
+       "Max Life",
+       "Resistances",
+       "Deflection OR Energy Shield Recharge"
+      ],
+      "tips": [
+       "TIP: We want to get as much EVASION as we can so we can either go into a HYBRID EV/ES or pure EV due to Spectral Ward",
+       "+ Energy Shield",
+       "Increased Energy Shield",
+       "Max Life",
+       "Critical Hit Chance",
+       "Resistances",
+       "Deflection OR Energy Shield Recharge"
+      ]
+     },
+     {
+      "slot": "Helmet and body armour",
+      "label": "Helmet",
+      "note": "",
+      "stats": [
+       "TIP: Helmet needs to be a ENERGY SHIELD only base due to Subterfuge Mask"
+      ],
+      "tips": []
+     },
+     {
+      "slot": "Belt",
+      "label": "Belt",
+      "note": "",
+      "stats": [
+       "Atleast 2 Charms",
+       "Max Life",
+       "Resistances"
+      ],
+      "tips": []
+     }
+    ],
+    "dagger_bases": []
+   },
+   "tree": {
+    "nodes": [],
+    "ascendancy": [
+     {
+      "name": "First Blood",
+      "why": "This unlocks a new STEALTH ability called Bloodstalker which is really good for clear. When used you will go stealth and mark a random enemy for 8 seconds which you want to focus on killing. This will deal EXTRA damage and recover some health.",
+      "alt": false
+     },
+     {
+      "name": "Reaper's Touch",
+      "why": "This is INSANE for bosses and since this build has no issues with clearing, we could use the help on Unique Bosses. With this Shadow Assault should be melting the bosses if you do the rotation correctly.",
+      "alt": false
+     },
+     {
+      "name": "Prospero's Blade",
+      "why": "This allows us to find and equip COINS which provide us with special mods that can be insanely good. However, early on it's pretty underwhelming especially if you cant just buy em.",
+      "alt": false
+     },
+     {
+      "name": "Dark Fortune",
+      "why": "This is the better progression path from First Blood not only does it give us constant regeneration of Darkness but also provides us with a decent Defensive Buff called SHADOWCLOAK. This is has infinite duration and it stacks allowing us to mitigate Physical damage per stack.",
+      "alt": false
+     }
+    ],
+    "tips": [
+     "To be able to get The Hollowkeeper you will need to get both First Teachings of the Keeper and First Principle of the Hollow.",
+     "If you have a good Sapphire or Emerald then take the Empty Jewel slot by Silent Steps."
+    ]
+   }
   }
  }
 }

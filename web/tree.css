@@ -1,14 +1,14 @@
 /* ---------- passive tree page v2 ---------- */
 .tov-live { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); background: rgba(13,14,18,.8); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; white-space: nowrap; }
-.lv-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px rgba(108,196,138,.18); animation: lvpulse 2s ease-in-out infinite; }
-.lv-dot.off { background: var(--dim); box-shadow: none; animation: none; }
-@keyframes lvpulse { 50% { box-shadow: 0 0 0 6px rgba(108,196,138,.05); } }
+.lv-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px rgba(108,196,138,.18); }
+.lv-dot.off { background: var(--dim); box-shadow: none; }
 
 /* side panel: one glass panel, sections split by thin lines */
 .tp { top: 70px; right: 16px; bottom: 120px; width: 320px; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin;
   background: rgba(14,15,19,.86); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.06); border-radius: 16px;
   box-shadow: 0 20px 50px rgba(0,0,0,.45); }
-.tp.hidden { display: none; }
+.tp { transition: opacity .3s var(--ease), transform .3s var(--ease), visibility 0s; }
+.tp.hidden { opacity: 0; visibility: hidden; transform: translateX(12px); pointer-events: none; transition: opacity .3s var(--ease), transform .3s var(--ease), visibility 0s .3s; }
 .tp-sec { padding: 16px 18px; flex: none; border-top: 1px solid rgba(255,255,255,.05); }
 .tp-head { display: flex; align-items: center; gap: 8px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); margin-bottom: 12px; }
 .tp-head.bad { color: var(--bad); }
@@ -32,7 +32,7 @@
 .tp-next { background: radial-gradient(ellipse at 0% 0%, rgba(108,196,138,.09), transparent 60%); }
 .tp-hero, .tp-row { display: flex; align-items: center; gap: 14px; cursor: pointer; }
 .tp-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.tp-name { font-size: 19px; font-weight: 650; line-height: 1.15; transition: color .2s; }
+.tp-name { font-size: 19px; font-weight: 650; line-height: 1.15; transition: color var(--t) var(--ease); }
 .tp-name.sm { font-size: 15px; }
 .tp-hero:hover .tp-name, .tp-row:hover b { color: var(--gold-2); }
 .tp-kind { align-self: flex-start; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px;
@@ -43,8 +43,7 @@
 .tp-ico { position: relative; flex: none; display: block; }
 .tp-ico img, .tp-ico .ph { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: var(--panel-2); display: flex; align-items: center; justify-content: center; }
 .tp-ico.big { width: 60px; height: 60px; }
-.tp-ico.big::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid rgba(108,196,138,0.303); box-shadow: 0 0 18px rgba(108,196,138,.3); animation: tp-glow 2.4s ease-in-out infinite; }
-@keyframes tp-glow { 50% { box-shadow: 0 0 26px rgba(108,196,138,.45); border-color: rgba(108,196,138,0.44); } }
+.tp-ico.big::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid rgba(108,196,138,.28); box-shadow: 0 0 20px rgba(108,196,138,.28); }
 .tp-ico.big img { border: 2px solid #0e0f13; }
 .tp-ico.md { width: 44px; height: 44px; }
 .tp-ico.md img, .tp-ico.md .ph { border: 1.5px dashed rgba(201,162,74,0.33); }
@@ -55,13 +54,13 @@
 
 .tp-stats { list-style: none; margin: 14px 0 0; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; border-radius: 10px; background: rgba(255,255,255,.025); }
 .tp-stats li { font-size: 12.5px; color: #c9c6e8; line-height: 1.4; }
-.tp-stats em { font-style: normal; font-weight: 650; color: #fff; }
+.tp-stats em { font-style: normal; font-weight: 650; color: var(--text); }
 .tp-stats.dim { background: none; padding: 0; margin-top: 10px; }
 .tp-stats.dim li { color: var(--muted); }
 .tp-stats.dim em { color: var(--text); }
 
 .tp-toward { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; padding: 7px 10px; border-radius: 9px; border: 1px solid rgba(201,162,74,0.088);
-  background: rgba(201,162,74,.05); font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; text-align: left; transition: border-color .2s; }
+  background: rgba(201,162,74,.05); font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; text-align: left; }
 .tp-toward:hover { border-color: rgba(201,162,74,0.22); }
 .tp-toward b { color: var(--gold-2); font-weight: 600; }
 .tp-toward i { margin-left: auto; font-style: normal; color: var(--dim); white-space: nowrap; }
@@ -71,17 +70,17 @@
 /* after that: a numbered timeline */
 .tp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; position: relative; }
 .tp-list::before { content: ""; position: absolute; left: 14px; top: 16px; bottom: 16px; width: 1px; background: var(--line-2); }
-.tp-list li { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 4px; border-radius: 9px; cursor: pointer; position: relative; transition: background .15s; }
+.tp-list li { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 4px; border-radius: 9px; cursor: pointer; position: relative; transition: background-color var(--t) var(--ease); }
 .tp-list li:hover { background: rgba(255,255,255,.035); }
 .tp-num { width: 20px; height: 20px; flex: none; border-radius: 50%; background: #0e0f13; border: 1.5px solid rgba(108,196,138,0.33); color: var(--good);
   font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; position: relative; z-index: 1; }
 .tp-txt { display: flex; flex-direction: column; min-width: 0; }
-.tp-txt b { font-size: 13px; font-weight: 600; line-height: 1.25; transition: color .2s; }
+.tp-txt b { font-size: 13px; font-weight: 600; line-height: 1.25; transition: color var(--t) var(--ease); }
 .tp-txt i { font-style: normal; font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tp-list li:hover b { color: var(--gold-2); }
 
 /* goal */
-.tp-goal { cursor: pointer; transition: background .2s; }
+.tp-goal { cursor: pointer; transition: background-color var(--t) var(--ease); }
 .tp-goal:hover { background: rgba(201,162,74,.04); }
 .tp-away { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--gold-2); }
 .tp-dots { display: inline-flex; gap: 3px; }

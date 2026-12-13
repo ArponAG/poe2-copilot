@@ -1,16 +1,16 @@
 """What to do next, in order, from the guide and what the game shows right now.
 
-Each action is a card in the web UI and an answer for Claude over MCP:
+Each action is a card in the web UI and an answer over MCP:
   {id, kind, title, detail, icon, choices, step, unsure, ask}
 kind is one of: cut_gem, level_gem, cut_support, passive, step, swap_support, drop_skill, gear, level.
-unsure means the guide doesn't settle it; ask is a question to hand to Claude.
+unsure means the guide doesn't settle it; ask is a question the user can copy and ask an AI.
 """
 
 import json
 import re
 from pathlib import Path
 
-from .granted import granted_by
+from .granted import granted_by, other_ascendancy
 from .guide import setup_act
 
 TIERS_FILE = Path(__file__).parent / "gem_tiers.json"
@@ -72,6 +72,8 @@ def _item_skills(live: dict) -> set[str]:
 def _role(guide: dict, skill: str) -> str:
     """The skill's role from the guide's skill_info, lowercased for use mid-sentence ("poison")."""
     r = (guide.get("skill_info", {}).get(skill) or {}).get("role") or ""
+    if not r and any(g.get("spirit") for a in guide.get("acts", []) for g in a.get("gems", []) if g["skill"] == skill):
+        r = "spirit buff"  # a guide with no hand-written roles still knows its spirit gems
     return r[:1].lower() + r[1:] if r else ""
 
 
@@ -104,6 +106,8 @@ def _why_level(guide: dict, skill: str, from_level, act: int = 1) -> str:
     prio = level_order(guide, act)
     if skill in prio:
         return f"{head}, number {prio.index(skill) + 1} in the guide's level-up order for act {act}."
+    if not role:
+        return f"At level {from_level}, {skill} is the lowest skill this gem can raise."
     return f"{head}. At level {from_level} it's the lowest skill this gem can raise."
 
 
@@ -136,8 +140,8 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
     for a in sorted((x for x in guide["acts"] if x["act"] <= act), key=lambda x: -x["act"]):
         for g in a["gems"]:
             info = granted_by(g["skill"])
-            if not info or g["skill"] in owned.gems or g["skill"] in seen_asc:
-                continue
+            if not info or g["skill"] in owned.gems or g["skill"] in seen_asc or other_ascendancy(g["skill"]):
+                continue  # another ascendancy's skill isn't yours to take
             seen_asc.add(g["skill"])
             node_taken = info["node"] in {(tree.nodes.get(n) or {}).get("name") for n in owned.nodes} if tree else False
             out.append({"id": f"asc-skill-{g['skill'].lower().replace(' ', '-')}", "kind": "ascendancy",
@@ -259,7 +263,8 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
         def fits_room(y):
             left = room.get(y["for"], open_slots(y["for"]) - sum(1 for t in taken if t[1] == y["for"]))
             return left > 0
-        pick = [y for y in ready + later if fits_room(y)]
+        # only supports for skills you have: one for a skill you haven't cut yet would sit in your bag
+        pick = [y for y in ready if fits_room(y)]
         if pick:
             use = []
             for y in pick:
@@ -283,6 +288,12 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
                         "cuts": [{"name": y["name"], "for": y["for"]} for y in use],
                         "choices": [{"name": y["name"], "for": y["for"], "tier": tier_of(y["name"], "support")} for y in ([x] + rest)[:4]],
                         "why": _why_support(guide, x), "unsure": not ready})
+        elif later:  # every support the guide wants now is for a skill you don't have yet
+            wait = later[0]
+            out.append({"id": f"cut-support-{lv}", "kind": "cut_support", "title": f"Keep your Level {lv} support gem",
+                        "detail": f"Save it for {wait['name']} in {wait['for']}. Cut it once you have {wait['for']}.",
+                        "icon": {"type": "uncut", "name": "support"}, "uncut": label, "choices": [], "unsure": False,
+                        "waits_for": wait["for"]})
         else:
             out.append({"id": f"cut-support-{lv}", "kind": "cut_support", "title": f"Keep your Level {lv} support gem",
                         "detail": (f"Your other uncut gems already cover every support the guide wants now. Keep this one for later."

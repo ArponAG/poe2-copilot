@@ -7,7 +7,11 @@
 // an act with no gems yet is the author's placeholder text, so it counts as empty
 const actSec = (n) => { const s = actData(n)?.sections; return s && !s.draft ? s : null; };
 // the act whose gems apply at act n: act 5's placeholder has none yet, so it uses act 4's
-const setupData = (n) => actData(n)?.gems?.length ? actData(n)
+// while your level is in an act's earlier stage ("lvl 1-5"), that stage's setup is the one to play
+const earlyStage = (n) => n === S?.act && S?.early_setup
+  ? (actData(n)?.stages || []).find((x) => !x.used && x.gems?.length && x.title.trim() === S.early_setup.title) : null;
+const setupData = (n) => earlyStage(n) ? { ...actData(n), gems: earlyStage(n).gems, early: earlyStage(n).title.trim() }
+  : actData(n)?.gems?.length ? actData(n)
   : G.steps.acts.filter((x) => x.act <= n && x.gems.length).sort((x, y) => y.act - x.act)[0] || actData(n);
 // the newest act at or before n that has this part (act 5 reuses act 4's currency order, say)
 function secUpTo(n, pick) {
@@ -77,11 +81,10 @@ function levelOrderHtml(n) {
   const own = new Set(S?.owned?.gems || []);
   const tips = (actSec(n)?.upgrades?.tips || []);
   if (!order.length && !cur.length) return `<p class="empty">The guide has no level-up order for this act.</p>`;
-  return `${order.length ? `<ol class="lu">${order.map((g, i) => `${i ? '<li class="rq-arrow" aria-hidden="true"></li>' : ""}
+  return `${order.length ? `<ol class="lu" title="Put each uncut skill gem you don't need for a new skill into number 1 first, then 2, and so on.">${order.map((g, i) => `${i ? '<li class="rq-arrow" aria-hidden="true"></li>' : ""}
       <li class="lu-step ${own.has(g) ? "" : "missing"}" title="${own.has(g) ? "" : "You don't have this gem yet"}">
         <span class="lu-rank">${i + 1}</span><span class="lu-ico">${img(skillArt(g) || gemArt(g), g, "gemph")}${lv[g] != null ? `<i>Lv ${lv[g]}</i>` : ""}</span>
-        <span class="lu-name">${esc(g)}</span></li>`).join("")}</ol>
-    <p class="hint lu-help">Put each uncut skill gem you don't need for a new skill into number 1 first, then 2, and so on.</p>` : ""}
+        <span class="lu-name">${esc(g)}</span></li>`).join("")}</ol>` : ""}
     ${cur.length ? `<div class="lu-cur">${cur.map((c) => `<div class="lu-cur-row">
         <span class="lu-orb">${c.count > 1 ? `<b>${c.count}x</b>` : ""}${esc(c.item)}</span><span class="lu-on">on</span>
         <span class="lu-cur-gems">${c.order.map((g, i) => `${i ? '<span class="lu-then">then</span>' : ""}<span class="lu-mini">${img(skillArt(g) || gemArt(g), g, "gemph")}${esc(g)}</span>`).join("")}</span></div>`).join("")}</div>` : ""}
@@ -97,5 +100,5 @@ function gearFocusHtml(n, { compact = false, only = null } = {}) {
   return `<div class="gf ${compact ? "compact" : ""}">${slots.map((s) => `<div class="gf-slot">
       <div class="gf-h"><span class="gf-ico">${svg(s)}</span><b>${esc(s.label || s.slot)}</b>${s.note ? `<span class="gf-note">${esc(s.note)}</span>` : ""}</div>
       <ol class="gf-stats">${(compact ? s.stats.slice(0, 3) : s.stats).map((t, i) => `<li class="${i === 0 ? "top" : ""}"><span>${i + 1}</span>${esc(t)}</li>`).join("")}</ol>
-      ${!compact && s.tips?.length ? tipList(s.tips, "gf-tips") : ""}</div>`).join("")}</div>`;
+      ${!compact && s.tips?.length ? `<details class="pl-why gf-more"><summary>${s.tips.length} tip${s.tips.length > 1 ? "s" : ""}</summary>${tipList(s.tips, "gf-tips")}</details>` : ""}</div>`).join("")}</div>`;
 }

@@ -25,11 +25,13 @@ from urllib.parse import parse_qs, unquote, urlparse
 import requests
 from dotenv import load_dotenv
 
-from poe2helper.buildcheck import compare, guide_act_for_level, guide_build
+from poe2helper.buildcheck import base_class, compare, guide_act_for_level, guide_build
+from poe2helper import granted
 from poe2helper.gap import act_gap
-from poe2helper.guide import GUIDE_DIR, GuideError, available_guides, load_guide
+from poe2helper.guide import GUIDE_DIR, GuideError, available_guides, early_stage, guide_for_level, load_guide
 from poe2helper.logparse import LevelUp
 from poe2helper import mobalytics
+from poe2helper import gearscore
 from poe2helper.owned import Owned
 from poe2helper.pob import TREE_PATH, PobError, Tree, decode_code, parse_build
 from poe2helper.pobsync import PobSync
@@ -66,6 +68,8 @@ class App:
         self.alert_id = 0
         self.tree = Tree()
         self.guide_status_cache = {}
+        self.search_cache: dict = {}
+        self.favs_cache: tuple[float, dict] = (0, {})
         self.update_lock = threading.Lock()
         try:
             self.guide_checks = json.loads(GUIDE_CHECKS.read_text(encoding="utf-8"))
@@ -86,10 +90,10 @@ class App:
         # live sync from the running game's memory (read-only), every 2 seconds
         self.memsync = MemSync(self.on_mem_build, character=lambda: self.character,
                                class_name=lambda: self.watcher.state.get("class") or "", tree=self.tree)
-        if os.getenv("POE2_MEMORY_SYNC", "1").strip() != "0":
+        if memory_sync_on():
             self.memsync.start()
         else:
-            self.memsync.status.update(error="off (POE2_MEMORY_SYNC=0)")
+            self.memsync.status.update(error="Live sync is off. Copilot uses your PoB saves instead")
         if os.getenv("POE2_GUIDE_UPDATES", "1").strip() != "0":
             threading.Thread(target=self._update_loop, daemon=True).start()
 
@@ -102,10 +106,30 @@ class App:
             self.progress = Progress(guide, name, self.character, DATA / "progress.json")
             # a "cut this gem" step is done once you own the gem
             self.progress.extra_done = self.step_done_by_itself
+            # a step for another ascendancy's node isn't yours (an Assassin following an Infiltrator guide)
+            self.progress.other = lambda st: bool(st.get("kind") == "ascendancy" and st.get("node")
+                                                  and granted.other_ascendancy(node=st["node"]))
+            self.update_ascendancy()
             self.progress.sync(self.watcher.state)
             self.progress.save()
         DATA.mkdir(exist_ok=True)
         UI_SETTINGS.write_text(json.dumps({"guide": name}), encoding="utf-8")
+        # the build check compares with the guide you follow, so compare the last build again
+        mine = getattr(self, "last_mine", None)
+        if mine is not None:
+            try:
+                self.use_build(mine, None, source=(self.last_build or {}).get("source") or "Game",
+                               source_mtime=(self.last_build or {}).get("source_mtime", 0))
+            except GuideError:
+                pass
+
+    def update_ascendancy(self) -> dict:
+        """Your ascendancy from the game (the log and memory name it as the class, "Assassin") against the guide's."""
+        cls = self.watcher.state.get("class") or (self.last_build or {}).get("class") or ""
+        mine = cls if cls and base_class(cls).lower() != cls.lower() else ""
+        granted.MINE["ascendancy"] = mine
+        theirs = self.guide["guide"].get("ascendancy") or ""
+        return {"mine": mine, "guide": theirs, "mismatch": bool(mine and theirs and mine.lower() != theirs.lower())}
 
     def step_done_by_itself(self, step: dict) -> bool:
         """A step the game shows done: you own its gem, both daggers are at least the base it names,
@@ -173,9 +197,13 @@ class App:
                 if nxt and self.owned.nodes:
                     self.add_alert("info", f"Passive point: take {nxt[0]['name']}")
 
+    def level_guide(self, act: int | None = None) -> dict:
+        """The guide as it applies at your level: an act's earlier stage while you're still in its levels."""
+        return guide_for_level(self.guide, act or self.progress.act or 1, self.watcher.state.get("level"))
+
     def gap(self, act: int | None = None) -> dict:
         with self.lock:
-            return act_gap(self.guide, GUIDE_DIR / self.guide_name, act or self.progress.act or 1,
+            return act_gap(self.level_guide(act), GUIDE_DIR / self.guide_name, act or self.progress.act or 1,
                            self.owned, self.tree, lambda sid: self.progress.status(
                                next(s for s in self.progress.steps if s["id"] == sid)))
 
@@ -187,6 +215,8 @@ class App:
         p = self.progress
         out = {"id": step["id"], "act": step["act"], "kind": step["kind"], "text": step["text"],
                "status": status, "when": p.when(step), "auto": "min_level" in step}
+        if status == "other":
+            out["other_asc"] = granted.other_ascendancy(node=step.get("node", ""))
         for k in ("gem", "trigger", "before_zone", "min_level", "short"):
             if k in step:
                 out[k] = step[k]
@@ -194,6 +224,7 @@ class App:
 
     def state(self) -> dict:
         with self.lock:
+            asc = self.update_ascendancy()
             st, p = dict(self.watcher.state), self.progress
             act = p.act_data()
             level, area_level = st.get("level"), st.get("area_level")
@@ -203,6 +234,10 @@ class App:
             out = {
                 "character": self.character,
                 "class": st.get("class"),
+                "ascendancy": asc,
+                # the act's earlier setup the advice follows at your level ("lvl 1-5"), if any
+                "early_setup": (lambda e: e and {"title": e["title"].strip(), "level_range": e["level_range"]})(
+                    early_stage(self.guide, act["act"], level)),
                 "level": level,
                 "zone": st.get("zone"),
                 "area_id": st.get("area_id"),
@@ -225,8 +260,9 @@ class App:
                 "live": self.memsync.live if self.memsync.status.get("running") else {},
             }
             try:
-                out["actions"] = next_actions(self.guide, out["act"], self.owned, out["gap"], out["live"], out, self.tree)
-                out["gem_wishlist"] = gem_wishlist(self.guide, out["act"], self.owned, out["gap"], out["live"] or {})
+                lg = self.level_guide(out["act"])
+                out["actions"] = next_actions(lg, out["act"], self.owned, out["gap"], out["live"], out, self.tree)
+                out["gem_wishlist"] = gem_wishlist(lg, out["act"], self.owned, out["gap"], out["live"] or {})
             except Exception as e:  # the advisor must never break the page
                 out["actions"] = []
                 out["actions_error"] = str(e)
@@ -300,6 +336,7 @@ class App:
 
     def use_build(self, mine, act=None, source="code", source_mtime=0) -> dict:
         """Compare a build of mine with the guide and remember what I own."""
+        self.last_mine = mine
         target, label, act = guide_build(self.guide_name, act, mine.level, self.tree)
         report = compare(mine, target, label, self.tree)
         report["items"] = mine.items
@@ -404,8 +441,9 @@ class App:
     def history_json(self) -> dict:
         with self.history_lock:
             points = self.history.points()
+            heard, anyone = self.history.speakers()
         acts = [{"act": a["act"], "levels": a.get("level_range"), "title": a.get("title")} for a in self.guide.get("acts", [])]
-        return {"points": points, "acts": acts, "character": self.history.character}
+        return {"points": points, "acts": acts, "character": self.history.character, "heard": heard, "heard_any": anyone}
 
     def roadmap_json(self) -> dict:
         path = GUIDE_DIR / self.guide_name / "tree.json"
@@ -547,6 +585,113 @@ class App:
         p["league"], p["weapon_class"], p["your_dps"] = c["league"], c["weapon_class"], round(c["dps"] * 1.1) if c["dps"] else None
         return p
 
+    def gear_targets(self) -> dict:
+        """What each stat should be at your level, for the Gear page's "Your numbers" table:
+        min is the trade builder's Cheap preset (fine while levelling), good is its Solid preset.
+        Weapons get damage per second: a plain copy of the guide's weapon base for your level is the floor."""
+        level = int(self.watcher.state.get("level") or 1)
+        cats = [c for c in trade.STATS if trade.STATS[c][0][1]]
+        lo = {r["cat"]: r["min"] for r in trade.plan("Boots", cats, level, tier="cheap")["rows"]}
+        hi = {r["cat"]: r["min"] for r in trade.plan("Boots", cats, level, tier="solid")["rows"]}
+        stats = {c: {"min": lo.get(c), "good": hi.get(c)} for c in cats if lo.get(c)}
+        if "melee" in stats:  # +2 melee skill levels is rare while levelling: +1 is already good
+            stats["melee"]["good"] = stats["melee"]["min"]
+        # % increased physical damage on a weapon: the second phys stat's minimum
+        ph = trade.STATS["phys"][1][1](level)
+        stats["phys_pct"] = {"min": round(ph * trade.TIERS["cheap"]["stat"]), "good": round(ph * trade.TIERS["solid"]["stat"])}
+        from poe2helper.bagcheck import _load
+        bases = _load()[1]
+        want = [d for d in self.guide.get("dagger_bases", []) if d.get("level", 99) <= level]
+        plain, base_name = None, None
+        if want:
+            base_name = want[-1]["base"]
+            path = next((p for p, b in bases.items() if b.get("n") == base_name and b.get("dmg")), None)
+            plain = weapon_dps({"path": path}) if path else None
+        live = self.memsync.live if self.memsync.status.get("running") else {}
+        gear = (live or {}).get("gear") or {}
+        weapons = {s: weapon_dps(gear.get(s)) for s in ("Weapon 1", "Weapon 2") if gear.get(s)}
+        cls = self.guide["guide"].get("class") or ""
+        d = trade.CLASS_DEFENCE.get(cls)
+        return {"level": level, "stats": stats,
+                "dps": {"base": base_name, "min": round(plain * trade.TIERS["cheap"]["dps"]) if plain else None,
+                        "good": round(plain * trade.TIERS["solid"]["dps"]) if plain else None, "have": weapons},
+                "defence": {"want": d, "label": trade.DEFENCE_LABEL.get(d)} if d else None}
+
+    def _live_gear(self) -> dict:
+        live = self.memsync.live if self.memsync.status.get("running") else {}
+        return (live or {}).get("gear") or {}
+
+    def gear_report(self) -> dict:
+        """Everything you wear as numbers, against the guide and your level, for mcp_server.py."""
+        st = self.watcher.state
+        act = int(st.get("act") or 1)
+        pri = self.gear_priorities(act)
+        targets = self.gear_targets()
+        gear = self._live_gear()
+        src = "game"
+        if not gear:  # game closed: the last PoB sync has the items as text
+            src = "none"
+        tot = gearscore.totals(gear)
+        res = {k: tot.get(k, 0) for k in ("fire", "cold", "lightning", "chaos")}
+        return {"character": st.get("character"), "class": st.get("class"), "level": targets["level"], "act": act,
+                "guide": self.guide["guide"].get("name"), "guide_class": self.guide["guide"].get("class"),
+                "guide_ascendancy": self.guide["guide"].get("ascendancy"), "source": src,
+                "targets_for_your_level": targets,
+                "totals_from_gear": {"life": tot.get("life", 0), "resistances": res, "movement_speed": tot.get("move", 0),
+                                     "spirit": tot.get("spirit", 0), "melee_skill_levels": tot.get("melee", 0),
+                                     "note": "From worn items only. Quest rewards, passives and buffs add more. Resistances cap at 75%."},
+                "slots": [gearscore.worn_report(gear.get(sl), sl, pri, targets) for sl in gearscore.SLOTS],
+                "weapon_set_2": gearscore.worn_report(gear.get("Weapon 1 Swap"), "Weapon 1 Swap", pri, targets) if gear.get("Weapon 1 Swap") else None,
+                "guide_dagger_path": self.guide.get("dagger_bases") or []}
+
+    def trade_pick(self, body: dict) -> dict:
+        """Search the trade site for one slot and rank the cheapest listings by how much they improve on what you wear."""
+        names = {s.lower(): s for s in gearscore.SLOTS}
+        names.update({"main hand": "Weapon 1", "weapon": "Weapon 1", "mainhand": "Weapon 1", "off hand": "Weapon 2", "offhand": "Weapon 2",
+                      "body": "Body Armour", "chest": "Body Armour", "helm": "Helmet", "ring": "Ring 1", "left ring": "Ring 1", "right ring": "Ring 2"})
+        slot = names.get(str(body.get("slot") or "").strip().lower())
+        if not slot:
+            raise ValueError("Slot must be one of: " + ", ".join(gearscore.SLOTS))
+        act = int(self.watcher.state.get("act") or 1)
+        pri = self.gear_priorities(act)
+        cats = sorted({f for w in gearscore.wants(slot, pri) for f in w["families"]} & set(trade.STATS)) or ["life", "res"]
+        c = self._trade_ctx({"slot": slot, "cats": cats, "league": body.get("league") or ""})
+        tier = str(body.get("tier") or "cheap")
+        p = trade.plan(slot, cats, c["level"], c["dps"], c["cls"], c["weapon_class"], c["defence"], tier)
+        rows = p["rows"]
+        for r in rows:  # the caller can change a minimum or switch a stat off: {"life": 50, "spirit": 0}
+            if r["cat"] in (body.get("stats") or {}):
+                v = body["stats"][r["cat"]]
+                r["on"], r["min"] = bool(v), (float(v) if v else r["min"])
+        q = trade.query_from(p["category"], rows, int(body.get("min_stats") or p["count"]), body.get("level_max") or p["level_max"],
+                             p["defence"], body.get("price_max"), body.get("currency") or None, bool(body.get("instant")),
+                             str(body.get("rarity") or "nonunique"))
+        got = trade.listings(c["league"], q, int(body.get("count") or 20))
+        targets = self.gear_targets()
+        worn = self._live_gear().get(slot)
+        if slot == "Ring 1" and not body.get("exact"):  # compare a ring with the weaker one you wear
+            r2 = self._live_gear().get("Ring 2")
+            if r2 is not None and (worn is None or gearscore.score(gearscore.lines_of(r2), None, None, slot, pri, targets, c["level"])["score"]
+                                   < gearscore.score(gearscore.lines_of(worn), None, None, slot, pri, targets, c["level"])["score"]):
+                worn = r2
+        if slot == "Weapon 1" and not body.get("exact"):  # a dagger replaces the weaker of the two you hold
+            w2 = self._live_gear().get("Weapon 2")
+            if w2 and gearscore.weapon_dps(w2) and gearscore.weapon_dps(worn or {}) and gearscore.weapon_dps(w2) < gearscore.weapon_dps(worn):
+                worn = w2
+        picks = []
+        for it in got["items"]:
+            sc = gearscore.score(it["mods"], it.get("dps"), worn, slot, pri, targets, c["level"])
+            picks.append({**it, "upgrade_score": sc["score"], "changes": sc["changes"]})
+        picks.sort(key=lambda x: -x["upgrade_score"])
+        return {"slot": slot, "league": c["league"], "tier": tier, "filters": [r for r in rows if r["on"]],
+                "defence": p["defence_label"], "trade_url": got["url"], "total_listed": got["total"], "fetched": len(picks),
+                "compared_with": {"base": (worn or {}).get("base"), "mods": gearscore.lines_of(worn) if worn else [],
+                                  "dps": gearscore.weapon_dps(worn) if worn and slot.startswith("Weapon") else None},
+                "how_scored": ("upgrade_score: +100 means every stat the guide wants in this slot goes up by a full 'good' amount for "
+                               "your level, weighted by the guide's order; negative means a downgrade. Weapons count damage per second first. "
+                               "Listings are the cheapest that pass the filters, so compare score with price."),
+                "picks": picks[:int(body.get("top") or 8)]}
+
     def trade_link(self, body: dict) -> dict:
         """Send your filters to the trade site and return the link that opens the search."""
         q = trade.query_from(str(body.get("category") or ""), body.get("rows") or [], int(body.get("count") or 0),
@@ -569,6 +714,37 @@ class App:
                         "copied_on": g.get("copied_on"), "current": name == self.guide_name,
                         "check": self.guide_checks.get(name)})
         return {"guides": out}
+
+    def guide_search(self, text: str, cls: str, sort: str) -> dict:
+        """Featured Mobalytics guides, cached 10 minutes per search."""
+        key = (text.strip().lower(), cls.strip().lower(), sort)
+        hit = self.search_cache.get(key)
+        if hit and time.time() - hit[0] < 600:
+            return hit[1]
+        try:
+            data = mobalytics.search(text, cls, sort)
+        except mobalytics.ImportError_ as e:
+            return {"error": str(e), "guides": []}
+        self.search_cache[key] = (time.time(), data)
+        return data
+
+    def guide_favorites(self) -> dict:
+        """Favourite counts for the saved Mobalytics guides, cached an hour."""
+        if time.time() - self.favs_cache[0] < 3600:
+            return self.favs_cache[1]
+        out = {}
+        for name in available_guides():
+            try:
+                url = load_guide(name)["guide"].get("url") or ""
+            except GuideError:
+                continue
+            if "mobalytics" in url:
+                try:
+                    out[name] = mobalytics.favorites(url)
+                except mobalytics.ImportError_:
+                    pass
+        self.favs_cache = (time.time() if out else 0, out)
+        return out
 
     def guide_status(self) -> dict:
         """Ask Mobalytics when the guide was last updated (cached 30 minutes)."""
@@ -670,6 +846,15 @@ def make_handler(app: App):
                         return self.send_json({"error": str(e), "leagues": []})
                 if path == "/api/guides":
                     return self.send_json(app.guides_json())
+                if path == "/api/guides/search":
+                    one = lambda k: (q.get(k) or [""])[0]
+                    return self.send_json(app.guide_search(one("q"), one("cls"), one("sort") or "popular"))
+                if path == "/api/gear/report":
+                    return self.send_json(app.gear_report())
+                if path == "/api/gear/targets":
+                    return self.send_json(app.gear_targets())
+                if path == "/api/guides/favorites":
+                    return self.send_json(app.guide_favorites())
                 if path.startswith("/icon/"):
                     got = get_icon(unquote(path[len("/icon/"):]))
                     return self.send(200, *got, cache=True) if got else self.send(404, b"", "text/plain")
@@ -707,6 +892,11 @@ def make_handler(app: App):
                     return self.send_json(app.guide_import(body.get("data")))
                 if self.path == "/api/guide-import/apply":
                     return self.send_json(app.guide_import_apply(use=body.get("use", True) is not False))
+                if self.path == "/api/trade/pick":
+                    try:
+                        return self.send_json(app.trade_pick(body))
+                    except trade.TradeError as e:
+                        return self.send_json({"error": str(e)}, 400)
                 if self.path in ("/api/trade/plan", "/api/trade/link"):
                     try:
                         return self.send_json(app.trade_plan(body) if self.path.endswith("plan") else app.trade_link(body))
@@ -723,7 +913,7 @@ def make_handler(app: App):
                     app.memsync.forget_stash()
                     return self.send_json({"ok": True})
                 if self.path == "/api/sync":
-                    live = os.getenv("POE2_MEMORY_SYNC", "1").strip() != "0"
+                    live = memory_sync_on()
                     with app.memsync.lock:
                         mem_ok = live and app.memsync.check(force=True)
                     ok = mem_ok or app.pobsync.check(force=True)
@@ -749,30 +939,54 @@ def lan_address() -> str:
         return "your-pc-ip"
 
 
+def memory_sync_on() -> bool:
+    """Live sync from game memory: off with POE2_MEMORY_SYNC=0 in .env, or when the installer's
+    "Live sync" box was left unticked (it writes data/settings.ini)."""
+    if os.getenv("POE2_MEMORY_SYNC", "1").strip() == "0":
+        return False
+    import configparser
+    ini = configparser.ConfigParser()
+    ini.read(DATA / "settings.ini", encoding="utf-8")
+    return ini.get("copilot", "memory_sync", fallback="1").strip() != "0"
+
+
+class StartError(RuntimeError):
+    pass
+
+
+def start(port: int = 8765, lan: bool = False, ask: bool = True):
+    """Set up the app and its web server: (server, url). Finds the log and character by itself
+    (poe2helper/firstrun.py) when .env doesn't name them."""
+    load_dotenv(ROOT / ".env")
+    from poe2helper.firstrun import resolve
+    log_path, character = resolve(DATA, ask=ask)
+    if not log_path:
+        raise StartError("Copilot can't find the Path of Exile 2 log (logs/Client.txt). Start the game once, then try again.")
+    if not character:
+        raise StartError("Copilot doesn't know your character yet. Level up once in the game, then start Copilot again.")
+    saved = json.loads(UI_SETTINGS.read_text(encoding="utf-8")).get("guide") if UI_SETTINGS.exists() else None
+    guides = available_guides()
+    guide_name = saved if saved in guides else os.getenv("GUIDE", "").strip()
+    if guide_name not in guides:
+        guide_name = guides[0] if guides else guide_name
+    try:
+        app = App(log_path, character, guide_name)
+    except GuideError as e:
+        raise StartError(str(e))
+    server = ThreadingHTTPServer(("0.0.0.0" if lan else "127.0.0.1", port), make_handler(app))
+    return server, f"http://localhost:{port}"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=int(os.getenv("WEBUI_PORT", "8765")))
     ap.add_argument("--lan", action="store_true", help="let other devices on your network open it")
     ap.add_argument("--no-browser", action="store_true", help="don't open the page on start")
     args = ap.parse_args()
-
-    load_dotenv(ROOT / ".env")
-    log_path = Path(os.getenv("POE2_LOG_PATH", ""))
-    character = os.getenv("POE2_CHARACTER", "").strip()
-    saved = json.loads(UI_SETTINGS.read_text(encoding="utf-8")).get("guide") if UI_SETTINGS.exists() else None
-    guide_name = saved if saved in available_guides() else os.getenv("GUIDE", "").strip()
-    if not log_path.is_file():
-        sys.exit(f"Can't find the log at '{log_path}'. Set POE2_LOG_PATH in .env.")
-    if not character:
-        sys.exit("Set POE2_CHARACTER in .env (run watch_log.py to see names).")
     try:
-        app = App(log_path, character, guide_name)
-    except GuideError as e:
+        server, url = start(args.port, args.lan)
+    except StartError as e:
         sys.exit(str(e))
-
-    host = "0.0.0.0" if args.lan else "127.0.0.1"
-    server = ThreadingHTTPServer((host, args.port), make_handler(app))
-    url = f"http://localhost:{args.port}"
     print(f"PoE2 Copilot running at {url}")
     if args.lan:
         print(f"On your phone (same Wi-Fi): http://{lan_address()}:{args.port}")

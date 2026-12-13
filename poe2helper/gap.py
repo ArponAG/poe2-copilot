@@ -6,7 +6,7 @@ from pathlib import Path
 from .buildcheck import next_nodes
 from .owned import Owned
 from .pob import Tree
-from .granted import granted_by, node_taken
+from .granted import granted_by, node_taken, other_ascendancy
 from .guide import setup_act
 
 
@@ -30,7 +30,9 @@ def act_gap(guide: dict, guide_dir: Path, act: int, owned: Owned, tree: Tree, st
         have = g["skill"] in owned.gems or node_taken(g["skill"], owned.nodes, tree)
         sups = [{"name": s, "have": f"{g['skill']}/{s}" in owned.supports} for s in g["supports"]]
         skills.append({"skill": g["skill"], "have": have, "set": g.get("set"), "spirit": g.get("spirit"),
-                       "level": g.get("level"), "supports": sups, "how": how_to_get(g["skill"])})
+                       "level": g.get("level"), "supports": sups, "how": how_to_get(g["skill"]),
+                       # granted by another ascendancy than yours: you can't get it
+                       "other_asc": other_ascendancy(g["skill"])})
 
     tree_file = guide_dir / "tree.json"
     t = None
@@ -96,7 +98,7 @@ def make_gem_plan(guide: dict, guide_dir: Path, a: dict, owned: Owned, how_to_ge
         if name not in owned.gems and not any(x["name"] == name for x in get_next):
             get_next.append({"kind": "gem", "name": name, "for": None, "why": "In the guide's setup for this act"})
     # a skill from an ascendancy node comes from the node, not a gem; once you hold the node it's yours
-    get_next = [x for x in get_next if not node_taken(x["name"], owned.nodes, tree)]
+    get_next = [x for x in get_next if not node_taken(x["name"], owned.nodes, tree) and not other_ascendancy(x["name"])]
     for x in get_next:
         info = granted_by(x["name"])
         if info:

@@ -112,3 +112,29 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def early_stage(guide: dict, act: int, level: int | None) -> dict | None:
+    """The guide's earlier setup for this act when your level is still in it: Fubgun's act 1 follows
+    "lvl 6-14", but at level 3 its "lvl 1-5" setup is the one to play."""
+    a = next((x for x in guide.get("acts", []) if x["act"] == act), None)
+    if not a or not level:
+        return None
+    used = next((s for s in a.get("stages", []) if s.get("used")), None)
+    start = (used or {}).get("level_range", [None])[0] if used and used.get("level_range") else None
+    for s in a.get("stages", []):
+        lv = s.get("level_range")
+        if s.get("used") or not s.get("gems") or not lv or lv[1] is None:
+            continue
+        if level <= lv[1] and (start is None or lv[1] < start):
+            return s
+    return None
+
+
+def guide_for_level(guide: dict, act: int, level: int | None) -> dict:
+    """The guide with this act's setup swapped for its earlier stage while your level is in that stage."""
+    st = early_stage(guide, act, level)
+    if not st:
+        return guide
+    acts = [dict(x, gems=st["gems"], early=st["title"]) if x["act"] == act else x for x in guide["acts"]]
+    return {**guide, "acts": acts}

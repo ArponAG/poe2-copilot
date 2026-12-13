@@ -26,6 +26,7 @@
 .bp-track { height: 6px; border-radius: 999px; background: var(--panel-3); overflow: hidden; }
 .bp-track i { display: block; height: 100%; border-radius: 999px; background: var(--gold); }
 .bp-track i.full { background: var(--good); }
+.bp-bar b { transition: color var(--t) var(--ease); }
 .bp-bar:hover b { color: var(--gold-2); }
 
 .bp-fix { margin-bottom: 18px; }
@@ -92,8 +93,8 @@
 
 .bp-sources summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; list-style: none; font-weight: 600; }
 .bp-sources summary::-webkit-details-marker { display: none; }
-.bp-sources summary::after { content: "+"; color: var(--muted); font-size: 18px; margin-left: 12px; }
-.bp-sources[open] summary::after { content: "-"; }
+.bp-sources summary::after { content: ""; width: 7px; height: 7px; margin: 0 4px 0 14px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform var(--t) var(--ease); }
+.bp-sources[open] summary::after { transform: rotate(225deg); }
 .bp-sources summary .hint { margin-left: auto; font-weight: 400; }
 .bp-src-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
 .bp-src-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); }

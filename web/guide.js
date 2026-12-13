@@ -104,7 +104,7 @@ async function drawRoad() {
   const total = G.steps.acts.length;
   const doneActs = G.steps.acts.filter((a) => a.act < S.act).length;
   const cur = gdSteps[String(S.act)] || [];
-  $("gh-stats").innerHTML = `<span><b>Act ${S.act}</b> of ${total}</span><span><b>${cur.filter((x) => x.status === "done").length}/${cur.length}</b> steps this act</span><span><b>Level ${S.level ?? "?"}</b></span>`;
+  $("gh-stats").innerHTML = `<span><b>Act ${S.act}</b> of ${total}</span><span><b>${cur.filter((x) => x.status === "done").length}/${cur.filter((x) => x.status !== "other").length}</b> steps this act</span><span><b>Level ${S.level ?? "?"}</b></span>`;
 
   $("gd-acts").innerHTML = G.steps.acts.map((a) => {
     const st = gdSteps[String(a.act)] || [];
@@ -157,13 +157,14 @@ function drawActDetail(n) {
             : `<button class="gd-check ${x.status === "done" ? "on" : ""}" data-step="${esc(x.id)}" data-done="${x.status !== "done"}" title="${x.status === "done" ? "Mark not done" : "Mark done"}"></button>`}
           ${kindIcon(x)}
           <span class="gd-st-txt">${esc(x.text)}${x.when ? `<span class="hint">${esc(x.when)}</span>` : ""}</span>
-          ${x.status === "now" ? `<span class="gd-now">Now</span>` : ""}</li>`).join("")}</ol>
+          ${x.status === "now" ? `<span class="gd-now">Now</span>` : ""}${x.status === "other" ? `<span class="gd-otherasc" title="Your ascendancy is different, so this step isn't for you">${esc(x.other_asc || "Other")} only</span>` : ""}</li>`).join("")}</ol>
       </div>
       <div class="gd-act-side">
         <div class="bp-sub">Skills by the end of act ${n}</div>
         <div class="gd-gems">${a.gems.map((g) => `<span class="gd-gem ${ownsGemG(g.skill) ? "own" : ""}" title="${esc(g.skill)}${g.supports?.length ? "\nSupports: " + esc(g.supports.join(", ")) : ""}">
           <span class="ms-hex">${img(skillArt(g.skill), g.skill, "gemph")}</span><i>${esc(g.skill)}</i></span>`).join("")}</div>
         ${tp ? `<div class="gd-tp"><span>Passive tree</span><b>${tp.nodes.length} points</b><a href="#tree" class="link">Tree</a></div>` : ""}
+        ${otherSetups(a)}
       </div>
     </div>`,
     arrive: () => `<ol class="gd-arrive">${(sec.entering || []).map((x, i) => `<li><span>${i + 1}</span>${esc(calm(x))}</li>`).join("")}</ol>
@@ -194,4 +195,21 @@ document.addEventListener("click", (e) => {
   gdAct = +b.dataset.gdAct;
   drawRoad();
 });
+
+// the guide's other setups for this act, stored but not followed: an earlier stage ("lvl 1-5") or a
+// reference build ("Guy's End of Act 2"). Shown small, so the act's own setup stays the main one.
+function otherSetups(a) {
+  const used = (a.stages || []).find((x) => x.used);
+  const rest = (a.stages || []).filter((x) => !x.used && x.skills?.length);
+  if (!rest.length) return "";
+  return `<details class="gd-other"><summary>${rest.length === 1 ? "1 other setup" : `${rest.length} other setups`} in the guide for this act</summary>
+    ${rest.map((x) => {
+      const early = x.level_range?.[1] != null && used?.level_range?.[0] != null && x.level_range[1] < used.level_range[0];
+      const kind = early ? "Early setup" : "For reference";
+      const lv = levelText(x);
+      return `<div class="gd-oth"><div class="hint"><b>${kind}</b> · ${esc(x.title.trim())}${lv && !/\d/.test(x.title) ? ` · ${esc(lv)}` : ""}</div>
+        <div class="gd-gems small">${x.skills.map((sk) => `<span class="gd-gem ${ownsGemG(sk) ? "own" : ""}" title="${esc(sk)}"><span class="ms-hex">${img(skillArt(sk), sk, "gemph")}</span><i>${esc(sk)}</i></span>`).join("")}</div></div>`;
+    }).join("")}
+    <p class="hint">Copilot follows ${esc((used?.title || "the act's setup").trim())}${used?.level_range && !/\d/.test(used.title) ? ` (${esc(levelText(used))})` : ""}.</p></details>`;
+}
 

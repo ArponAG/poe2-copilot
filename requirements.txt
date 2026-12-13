@@ -5,5 +5,5 @@ python-dotenv>=1.0
 # Fetches the guide page (steps 3 and 6)
 requests>=2.32
 beautifulsoup4>=4.12
-# MCP server so Claude can read your progress
+# MCP server so an AI assistant can read your progress
 mcp>=2.3

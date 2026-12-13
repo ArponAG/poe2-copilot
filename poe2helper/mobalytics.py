@@ -109,6 +109,65 @@ def fetch(url: str) -> dict:
             "copied_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "doc": doc["data"]}
 
 
+CLASSES = {"druid", "duelist", "huntress", "mercenary", "monk", "ranger", "shadow", "sorceress", "warrior", "witch", "templar", "marauder"}
+
+
+# ---------- finding guides ----------
+# Only featured guides (verified and creator builds) have a public link like /poe-2/builds/<slug>;
+# the link's slug is featured.slug, not slugifiedName.
+_LIST = ("query Q($input: Poe2UserGeneratedDocumentsListInput!, $page: Poe2UserGeneratedDocumentsListPage!) { game: poe2 { documents { "
+         "userGeneratedDocuments(input: $input, page: $page) { error pageInfo { total } documents { "
+         "updatedAt author { name } featured { slug } favorites { favoritesCount } "
+         "tags { data { groupSlug name slug } } data { ... on Poe2UserGeneratedDocumentData { name } } } } } } }")
+_FAVS = ("query Q($input: Poe2UserGeneratedDocumentInputBySlug!) { game: poe2 { documents { "
+         "userGeneratedDocumentBySlug(input: $input) { error data { favorites { favoritesCount } } } } } }")
+SORTS = {"popular": "TOP", "trending": "TRENDING", "new": "NEW"}
+
+
+def _post(query: str, variables: dict) -> dict:
+    import requests
+    try:
+        body = requests.post(API, timeout=20, json={"query": query, "variables": variables}).json()
+    except (requests.RequestException, ValueError) as e:
+        raise ImportError_(f"Couldn't reach Mobalytics: {e}")
+    if body.get("errors"):
+        raise ImportError_("Mobalytics changed its search: " + body["errors"][0].get("message", "unknown error"))
+    return body["data"]["game"]["documents"]
+
+
+def search(text: str = "", cls: str = "", sort: str = "popular", limit: int = 24) -> dict:
+    """Featured Mobalytics guides matching a text and a class or ascendancy, with their favourite counts."""
+    inp = {"type": "builds", "sortBy": SORTS.get(sort, "TOP"), "featuredStatuses": ["FEATURED"], "documentStatus": ["PUBLISHED"]}
+    if text.strip():
+        inp["name"] = text.strip()[:80]
+    if cls.strip():
+        slug = re.sub(r"[^a-z0-9]+", "-", cls.strip().lower()).strip("-")
+        inp["tags"] = [{"groupSlug": "ascendancy" if slug not in CLASSES else "class", "slug": slug}]
+    res = _post(_LIST, {"input": inp, "page": {"limit": max(1, min(limit, 48))}})["userGeneratedDocuments"]
+    out = []
+    for d in res.get("documents") or []:
+        slug = (d.get("featured") or {}).get("slug")
+        if not slug:
+            continue
+        tags = (d.get("tags") or {}).get("data") or []
+        by = lambda grp: [t["name"] for t in tags if t.get("groupSlug") == grp]
+        out.append({"name": (d.get("data") or {}).get("name") or slug_name(slug), "url": f"https://mobalytics.gg/poe-2/builds/{slug}",
+                    "author": (d.get("author") or {}).get("name"), "favorites": (d.get("favorites") or {}).get("favoritesCount"),
+                    "class": (by("class") or [None])[0], "ascendancy": (by("ascendancy") or [None])[0],
+                    "types": by("build-type"), "patch": (by("patch") or [None])[0],
+                    "verified": bool(by("vefified")), "updated_at": d.get("updatedAt")})
+    return {"total": (res.get("pageInfo") or {}).get("total"), "guides": out}
+
+
+def favorites(url: str) -> int | None:
+    """How many people favourited a Mobalytics guide."""
+    m = URL_RE.search(url or "")
+    if not m:
+        return None
+    doc = _post(_FAVS, {"input": {"slug": m["slug"], "type": m["type"]}})["userGeneratedDocumentBySlug"]
+    return ((doc.get("data") or {}).get("favorites") or {}).get("favoritesCount")
+
+
 def slug_name(slug: str) -> str:
     return " ".join(w.upper() if re.fullmatch(r"i{1,3}|iv", w) else w.capitalize() for w in slug.split("-"))
 
@@ -132,6 +191,70 @@ def _desc(d: dict) -> list[str]:
         if k.startswith("description") and isinstance(v, dict) and isinstance(v.get("value"), dict):
             return clean_lines(rich_text(v["value"].get("root")))
     return []
+
+
+def _act_levels() -> dict:
+    """Area levels per campaign act, used when a selector names levels but no act, and to split a selector
+    for several acts. Acts 1 to 4 come from the area levels in zones.json (read from the game log); acts 5
+    and 6 from poe2db's act pages (Act 5 areas 54 to 60, Act 6 areas 61 to 65, checked 2026-12-13; its
+    act 4 table, 46 to 53, matches the game log). Each act runs up to the level where the next one starts."""
+    lo_hi = {5: (54, 60), 6: (61, 65)}
+    try:
+        for a, zs in json.loads(ZONES.read_text(encoding="utf-8"))["acts"].items():
+            lv = [z["area_level"] for z in zs if z.get("area_level")]
+            if lv:
+                lo_hi[int(a)] = (min(lv), max(lv))
+    except (OSError, ValueError, KeyError):
+        lo_hi.update({1: (1, 15), 2: (16, 31), 3: (33, 45), 4: (46, 53)})
+    acts = sorted(lo_hi)
+    return {a: (1 if i == 0 else lo_hi[a][0], lo_hi[acts[i + 1]][0] - 1 if i + 1 < len(acts) else lo_hi[a][1])
+            for i, a in enumerate(acts)}
+
+
+ACT_LEVELS = _act_levels()
+_ACTS_RE = re.compile(r"\bacts?\s*(\d+)((?:\s*(?:,|&|and|-|–|to)\s*\d+)*)", re.I)
+_RANGE_RE = re.compile(r"(\d+)\s*\+?\s*(?:-|–|to)\s*(\d+)\s*\+?")
+_ENDGAME_RE = re.compile(r"\b(maps?|mapping|endgame|end game|atlas|pinnacle|t\d+)\b", re.I)
+
+
+def variant_acts(title: str) -> list[int]:
+    """The acts a selector title names: "Act 2, 3, 4", "Act 4 - 6", "ACT 5 & 6", "Guy's End of Act 3"."""
+    m = _ACTS_RE.search(title or "")
+    if not m:
+        return []
+    out, prev, joint = [int(m[1])], int(m[1]), None
+    for tok in re.findall(r"(,|&|and|-|–|to)|(\d+)", m[2]):
+        if tok[0]:
+            joint = tok[0]
+        else:
+            n = int(tok[1])
+            out += list(range(prev + 1, n + 1)) if joint in ("-", "–", "to") else [n]
+            prev = n
+    return sorted({a for a in out if 1 <= a <= 10})
+
+
+def variant_levels(title: str, notes: list[str]) -> list | None:
+    """[low, high] character levels from a selector title ("ACT 1 (1-15)", "Level 1-13 (Act 1)", "lvl 6-14",
+    "lvl 52+", "Level 75"), else from a "Level 15 - 30" line at the top of the selector's own text.
+    high is None for an open end."""
+    def read(text, need_word):
+        text = _ACTS_RE.sub(" ", text or "")  # "Act 4 - 6" is acts, not levels
+        if need_word and not re.search(r"\b(level|lvl|lv)\b", text, re.I):
+            return None
+        m = _RANGE_RE.search(text)
+        if m:
+            return [int(m[1]), int(m[2])]
+        m = re.search(r"\b(?:level|lvl|lv)\.?\s*(\d+)\s*(\+)?", text, re.I)
+        return [int(m[1]), None] if m else None
+    return read(title, False) or next((r for ln in (notes or [])[:3] if (r := read(ln, True))), None)
+
+
+def _acts_for_levels(lv) -> list[int]:
+    """The acts a level range is mostly in: "lvl 15-30" is act 2, though level 15 is act 1's last."""
+    lo, hi = lv[0], lv[1] if lv[1] is not None else ACT_LEVELS[max(ACT_LEVELS)][1]
+    need = min(3, hi - lo + 1)
+    out = [a for a, (alo, ahi) in ACT_LEVELS.items() if min(hi, ahi) - max(lo, alo) + 1 >= need]
+    return out or [a for a, (alo, ahi) in ACT_LEVELS.items() if lo <= ahi and hi >= alo][:1]
 
 
 def parse(payload: dict, known_extra=None) -> dict:
@@ -163,10 +286,15 @@ def parse(payload: dict, known_extra=None) -> dict:
     for i, v in enumerate((doc.get("data") or {}).get("buildVariants", {}).get("values", [])):
         cv = titles.get(v.get("id"), {})
         title = cv.get("title") or f"Variant {i + 1}"
-        m = re.search(r"ACT\s*(\d+)", title, re.I)
-        act = int(m[1]) if m else i + 1
-        lv = re.search(r"\((\d+)\+?\s*-\s*(\d+)?", title)
         notes = clean_lines(rich_text(((cv.get("description") or {}).get("value") or {}).get("root")))
+        # which acts the selector is for: named in its title, else read from its levels. A selector for
+        # maps or for levels past the campaign is the endgame, kept apart from the acts.
+        lv = variant_levels(title, notes)
+        covers = variant_acts(title)
+        endgame = not covers and (bool(_ENDGAME_RE.search(title)) or bool(lv and lv[0] > ACT_LEVELS[6][1]))
+        if not covers and not endgame:
+            covers = _acts_for_levels(lv) if lv else [i + 1]
+        act = covers[0] if covers else 0
         # the act's own widget texts, found by the ids the act lists
         wt = {"Equipment": [], "SkillGems": [], "PassiveTree": []}
         for wid in cv.get("childrenIds") or []:
@@ -223,30 +351,223 @@ def parse(payload: dict, known_extra=None) -> dict:
         # the gem attributes this act's setup needs, and the ascendancy nodes in the author's order
         req = {k: v_ for k, v_ in (sg.get("gemRequirements") or {}).items() if v_}
         asc_order = [x.get("name") for x in ((v.get("passiveTree") or {}).get("ascendancyTree") or {}).get("priorityList") or [] if x.get("name")]
-        acts.append({"act": act, "title": title, "requirements": req, "ascendancy_order": asc_order,
-                     "level_range": [int(lv[1]), int(lv[2]) if lv and lv[2] else None] if lv else None,
-                     "notes": notes, "gems": gems, "gem_order": order, "equipment": eq,
+        acts.append({"act": act, "covers": covers, "endgame": endgame, "order": i, "title": title,
+                     "requirements": req, "ascendancy_order": asc_order, "level_range": lv,
+                     "has_text": bool(notes or any(wt.values())), "notes": notes, "gems": gems, "gem_order": order, "equipment": eq,
                      "tree": {"nodes": nodes, "named": named, "attribute_nodes": attrs} if nodes else None,
                      "skills_art": skills_art, "supports_art": supports_art, "sections": sections})
 
     if not acts:
         raise ImportError_("The guide data has no build variants.")
+    acts, endgame, extra = pick_acts(acts)
+    stats_from_items(acts, (endgame or {}).get("equipment") or {})
     return {
         "name": (doc.get("data") or {}).get("name") or doc.get("slugifiedName"),
-        "slug": doc.get("slugifiedName") or "guide",
+        # the folder name: the link's own slug (what you pasted), else the guide's internal name
+        "slug": (URL_RE.search(payload.get("url") or "") or {"slug": None})["slug"] or doc.get("slugifiedName") or "guide",
         "author": (doc.get("author") or {}).get("name"),
         "url": payload.get("url"),
         "updated_at": doc.get("updatedAt"),
         "class": tags.get("class"), "ascendancy": tags.get("ascendancy"),
-        "acts": acts, "texts": texts,
+        "acts": acts, "texts": texts, "endgame": endgame, "extra_variants": extra,
         "about": guide_sections.about(texts, strengths, weaknesses, list(known)),
         "loot_filter": (doc.get("data") or {}).get("lootFilter"),
         # every campaign quest reward on the page: the author's choice where there is one, and the fixed ones
-        "quest_rewards": [{"act": int(re.sub(r"\D", "", (q.get("quest") or {}).get("act") or "0") or 0),
+        "quest_rewards": [{"act": _quest_act((q.get("quest") or {}).get("act")),
+                           "interlude": "interlude" in ((q.get("quest") or {}).get("act") or "").lower(),
                            "quest": (q.get("quest") or {}).get("name"), "zone": (q.get("quest") or {}).get("area"),
                            "reward": (q.get("reward") or {}).get("name"), "effect": (q.get("reward") or {}).get("bakedDescription")}
                           for q in ((doc.get("data") or {}).get("questRewards") or {}).get("quests") or []],
     }
+
+
+def _quest_act(text) -> int:
+    """"Act 2" is 2. The interludes come after act 4, so their quests sort there."""
+    if "interlude" in (text or "").lower():
+        return 4
+    return int(re.sub(r"\D", "", text or "0") or 0)
+
+
+# Quests where you pick one of several rewards (the rest give a fixed reward), from the game. A quest
+# whose reward has its own name ("Tabana's Pillar" gives "Halani's Pillar") is a choice too.
+CHOICE_QUESTS = {"Medallion", "Venom Draught", "Great White One", "Tawhoa's Test", "Goddess of Justice",
+                 "Tasalio's Test", "Ngamahu's Test", "Tribal Medicine", "Tabana's Pillar"}
+
+
+# ---------- stat lists from the guide's example items ----------
+# The equipment keys of each slot group the gear page uses, and the stat types in the order they matter,
+# matched on the item's mod lines. Numbers are left out: the list says what to look for, not how much.
+ITEM_GROUPS = [("Daggers (x2)", ("mainHand", "offHand"), "Weapon"), ("Rings and gloves", ("gloves", "leftRing", "rightRing"), "Rings and gloves"),
+               ("Amulet", ("amulet",), "Amulet"), ("Boots", ("boots",), "Boots"),
+               ("Helmet and body armour", ("helmet", "body"), "Helmet and body armour"), ("Belt", ("belt",), "Belt")]
+STAT_TYPES = [
+    ("Movement speed", r"movement speed"),
+    ("Melee skill levels", r"level of all melee"),
+    ("Trap skill levels", r"level of all trap"),
+    ("Skill levels", r"to level of all"),
+    ("Increased physical damage", r"increased physical damage"),
+    ("Flat physical damage", r"adds .* physical damage"),
+    ("Flat lightning damage", r"adds .* lightning damage"),
+    ("Flat cold or fire damage", r"adds .* (cold|fire) damage"),
+    ("Attack speed", r"attack speed"),
+    ("Critical hit chance", r"critical"),
+    ("Maximum life", r"maximum life"),
+    ("Resistances", r"resistance"),
+    ("Spirit", r"to spirit"),
+    ("Evasion and energy shield", r"evasion|energy shield"),
+    ("Attributes", r"strength|dexterity|intelligence|attributes"),
+    ("Maximum mana", r"maximum mana"),
+    ("Accuracy", r"accuracy"),
+    ("Item rarity", r"rarity"),
+]
+
+
+# how an author writes each stat type in their own lists ("Flat Phys", "Life", "Resists")
+AUTHOR_WORDS = {
+    "Movement speed": r"movement|move speed", "Melee skill levels": r"melee skill", "Trap skill levels": r"trap skill",
+    "Skill levels": r"skill levels?|level of all", "Increased physical damage": r"%\s*(increased )?phys|\bipd\b|increased phys",
+    "Flat physical damage": r"flat phys|phys\w* damage to attacks|adds .*phys", "Flat lightning damage": r"lightning",
+    "Flat cold or fire damage": r"\bcold\b|\bfire\b", "Attack speed": r"attack speed", "Critical hit chance": r"\bcrit",
+    "Maximum life": r"\blife\b", "Resistances": r"resist", "Spirit": r"spirit",
+    "Evasion and energy shield": r"evasion|energy shield|\bes\b", "Attributes": r"attribute|strength|dexterity|intelligence",
+    "Maximum mana": r"\bmana\b", "Accuracy": r"accuracy", "Item rarity": r"rarity",
+}
+
+
+def _author_order(slots: list[dict], own: list[dict] = ()) -> list[str]:
+    """The stat types in the order the author names them: first in this slot's own tips ("Movement speed
+    on boots is ... mandatory"), then in the author's lists for the act's other slots."""
+    out = []
+    lines = [ln for sl in own for ln in (sl.get("stats") or []) + (sl.get("tips") or [])]
+    lines += [ln for sl in slots if not sl.get("from_item") and sl not in own for ln in sl.get("stats") or []]
+    for line in lines:
+        for label, _ in STAT_TYPES:
+            if label not in out and re.search(AUTHOR_WORDS[label], line, re.I):
+                out.append(label)
+    return out
+
+
+def _stat_types(items: list[dict], weapon: bool) -> list[str]:
+    lines = [m for it in items for m in it.get("mods") or []]
+    if not weapon:  # an armour base's own defence ("Evasion Rating: 47") says which base type to pick
+        lines += [st for it in items for st in it.get("stats") or [] if re.match(r"(evasion|energy shield|armour)", st, re.I)]
+    out = []
+    for label, pat in STAT_TYPES:
+        if label not in out and any(re.search(pat, ln, re.I) for ln in lines):
+            if label == "Skill levels" and any(x in out for x in ("Melee skill levels", "Trap skill levels")):
+                continue
+            out.append(label)
+    return out
+
+
+def stats_from_items(acts: list[dict], endgame_eq: dict) -> None:
+    """A slot the author wrote no stat list for gets one from the act's example item: its stat types,
+    most useful first, without numbers. With no item in the act, the guide's endgame item is a rough target.
+    Such a list says where it comes from ("From the guide's Laced Boots"). The author's own list always wins."""
+    for a in acts:
+        gear = (a.get("sections") or {}).setdefault("gear", {"headline": "", "regex": "", "regex_notes": [], "slots": [], "dagger_bases": []})
+        slots = gear.setdefault("slots", [])
+        for group, keys, label in ITEM_GROUPS:
+            mine = [x for x in slots if x.get("slot") == group]
+            if any(x.get("stats") for x in mine):
+                continue
+            items, rough = [a["equipment"][k] for k in keys if (a.get("equipment") or {}).get(k)], False
+            if not items:
+                items, rough = [endgame_eq[k] for k in keys if endgame_eq.get(k)], True
+            stats = _stat_types(items, group == "Daggers (x2)")
+            if not stats:
+                continue
+            # what the author values elsewhere comes first; the fixed order breaks ties
+            prefer = _author_order(slots, mine)
+            stats.sort(key=lambda x: prefer.index(x) if x in prefer else len(prefer) + [l for l, _ in STAT_TYPES].index(x))
+            names = ", ".join(dict.fromkeys(it["name"] for it in items if it.get("name")))
+            note = (f"Rough target from the guide's endgame {names}" if rough else f"From the guide's {names}")
+            if mine:
+                mine[0].update(stats=stats, from_item=names, rough=rough, note=mine[0].get("note") or note)
+            else:
+                slots.append({"slot": group, "label": label, "note": note, "stats": stats, "tips": [], "from_item": names, "rough": rough})
+
+
+def _split_levels(lv, covers, act):
+    """This act's share of a selector's levels: "Level 14-51 (Act 2, 3, 4)" gives 14-32, 33-45, 46-51.
+    The first act keeps the low end, the last the high end, and each split is where the next act starts.
+    A split outside the range ("ACT 5 & 6 (50-60)") falls back to even shares."""
+    lo, hi = lv[0], lv[1] if lv[1] is not None else ACT_LEVELS.get(covers[-1], (0, lv[0]))[1]
+    cuts = []
+    for i, a in enumerate(covers[:-1]):
+        c = ACT_LEVELS.get(a, (0, None))[1]
+        even = lo + round((hi - lo + 1) * (i + 1) / len(covers)) - 1
+        cuts.append(c if c is not None and lo <= c < hi else even)
+    bounds = [lo - 1] + cuts + [hi]
+    i = covers.index(act)
+    out = [bounds[i] + 1, bounds[i + 1]]
+    if act == covers[-1] and lv[1] is None:
+        out[1] = None
+    return out
+
+
+def pick_acts(recs: list[dict]) -> tuple[list[dict], dict | None, list[dict]]:
+    """One selector per campaign act, the endgame selector, and the selectors the app doesn't follow.
+
+    A guide can have several selectors for one act: "Level 1-13 (Act 1)" next to "Guy's End of Act 1"
+    (one player's character with no text), or "lvl 1-5" and "lvl 6-14". The act follows the one with the
+    author's text, then the one with gems and a tree, then the later one on the page (the setup you end
+    the act with). A part the chosen selector lacks (no tree, no gear) comes from another selector for the
+    same act. A selector for several acts ("Level 14-51 (Act 2, 3, 4)") is used for each of them, with each
+    act's own share of its levels; a placeholder with no gems keeps only its first act."""
+    import copy
+    camp = [r for r in recs if not r["endgame"]]
+    for r in camp:
+        if not r["gems"]:
+            r["covers"] = r["covers"][:1]
+    out, used = [], set()
+    for act in sorted({a for r in camp for a in r["covers"]}):
+        cands = [r for r in camp if act in r["covers"]]
+        best = max(cands, key=lambda r: (r["has_text"], bool(r["gems"]), bool(r["tree"]), r["order"]))
+        used.add(best["order"])
+        a = copy.deepcopy(best)
+        a["act"] = act
+        for k in ("tree", "equipment"):
+            if not a[k]:
+                donor = next((r for r in sorted(cands, key=lambda r: -r["order"]) if r[k]), None)
+                if donor:
+                    a[k] = copy.deepcopy(donor[k])
+                    a.setdefault("filled_from", {})[k] = donor["title"]
+                    if k == "tree" and not a["ascendancy_order"]:
+                        a["ascendancy_order"] = list(donor["ascendancy_order"])
+        if not a["ascendancy_order"]:  # the ascendancy picks from another selector for the act
+            donor = next((r for r in sorted(cands, key=lambda r: -r["order"]) if r["ascendancy_order"]), None)
+            if donor:
+                a["ascendancy_order"] = list(donor["ascendancy_order"])
+                a.setdefault("filled_from", {})["ascendancy"] = donor["title"]
+        for r in cands:  # art from every selector of the act
+            for nm, art in r["skills_art"].items():
+                a["skills_art"].setdefault(nm, art)
+            for nm, ic in r["supports_art"].items():
+                a["supports_art"].setdefault(nm, ic)
+        lv = best["level_range"]
+        if len(best["covers"]) > 1 and lv:
+            lv = _split_levels(lv, best["covers"], act)
+        elif lv:
+            own = [r["level_range"] for r in cands if len(r["covers"]) == 1 and r["level_range"]]
+            lv = [min(x[0] for x in own), None if any(x[1] is None for x in own) else max(x[1] for x in own)]
+        a["level_range"] = lv
+        if len(cands) > 1:
+            a["stages"] = [{"title": r["title"], "level_range": r["level_range"], "used": r is best,
+                            "skills": [g["skill"] for g in r["gems"]],
+                            # an earlier stage's full setup, so the advice can follow it at those levels
+                            **({"gems": r["gems"]} if r is not best else {})} for r in cands]
+        out.append(a)
+    ends = [r for r in recs if r["endgame"]]
+    endgame = copy.deepcopy(ends[-1]) if ends else None
+    if endgame:
+        used.add(endgame["order"])
+    extra = [{"title": r["title"], "acts": r["covers"], "level_range": r["level_range"],
+              "skills": [g["skill"] for g in r["gems"]]} for r in recs if r["order"] not in used]
+    for r in out + ([endgame] if endgame else []):
+        for k in ("covers", "endgame", "order", "has_text"):
+            r.pop(k, None)
+    return out, endgame, extra
 
 
 # ---------- comparing ----------
@@ -259,8 +580,12 @@ def diff(folder: Path, new: dict) -> dict:
     tree = _load(folder / "tree.json", {"acts": []})
     assets = _load(folder / "assets.json", {"acts": []})
     if steps is None:
+        e = new.get("endgame") or {}
         return {"new_guide": True, "name": new["name"], "acts": [{"act": a["act"], "title": a["title"], "gems": [g["skill"] for g in a["gems"]],
-                "tree_points": len(a["tree"]["nodes"]) if a["tree"] else 0} for a in new["acts"]]}
+                "levels": a.get("level_range"), "tree_points": len(a["tree"]["nodes"]) if a["tree"] else 0} for a in new["acts"]],
+                "endgame": {"title": e["title"], "gems": len(e.get("gems") or []),
+                            "tree_points": len(e["tree"]["nodes"]) if e.get("tree") else 0} if e.get("gems") else None,
+                "class": new.get("class"), "ascendancy": new.get("ascendancy")}
     old_acts = {a["act"]: a for a in steps["acts"]}
     old_tree = {a["act"]: a for a in tree["acts"]}
     old_eq = {a["act"]: a.get("equipment", {}) for a in assets.get("acts", [])}
@@ -292,9 +617,12 @@ def diff(folder: Path, new: dict) -> dict:
                            "removed": [x for x in o["notes"] if x not in a["notes"]]}
         # the author's rotation, priorities and gear focus for the act
         ch["sections"] = bool(a.get("sections")) and o.get("sections") != a.get("sections")
+        # the act's levels and its other setups, when the app reads them differently now
+        ch["levels"] = bool(a.get("level_range")) and o.get("level_range") != a.get("level_range")
+        ch["stages"] = o.get("stages") != a.get("stages")
         ch["changed"] = bool(ch["skills_added"] or ch["skills_removed"] or ch["supports"] or ch["tree"]["added"]
                              or ch["tree"]["removed"] or ch["gear"] or ch["notes"]["added"] or ch["notes"]["removed"] or ch["new_act"]
-                             or ch["sections"])
+                             or ch["sections"] or ch["levels"] or ch["stages"])
         out["acts"].append(ch)
     out["changed"] = (any(a["changed"] for a in out["acts"]) or out["updated"]["old"] != out["updated"]["new"]
                       or bool(new.get("about")) and steps.get("about") != new.get("about"))
@@ -302,6 +630,14 @@ def diff(folder: Path, new: dict) -> dict:
 
 
 # ---------- applying ----------
+def _spirit_gems() -> set:
+    try:
+        return set(json.loads((Path(__file__).parent / "gem_tiers.json").read_text(encoding="utf-8")).get("spirit", {}))
+    except (OSError, ValueError):
+        return set()
+
+
+
 def _auto_step(act: int, skill: str) -> dict:
     sid = f"a{act}-auto-" + re.sub(r"[^a-z0-9]+", "-", skill.lower()).strip("-")
     info = granted_by(skill)
@@ -335,13 +671,21 @@ def apply(folder: Path, new: dict, payload: dict) -> None:
             cur = {"act": a["act"], "title": a["title"], "level_range": a["level_range"] or [1, None],
                    "zones": zones.get(str(a["act"]), []), "steps": [], "gems": [], "tree_priority": []}
             acts[a["act"]] = cur
+        # a spirit gem keeps its hand-written spirit cost, else is marked from the game's gem list
         old_spirit = {x["skill"]: x.get("spirit") for x in cur.get("gems", [])}
+        old_spirit = {x["skill"]: old_spirit.get(x["skill"]) or (True if x["skill"] in _spirit_gems() else None)
+                      for x in a["gems"]}
         cur["title"] = a["title"]
         if a["level_range"]:
             cur["level_range"] = a["level_range"]
         cur["gems"] = [{k: v for k, v in {**x, "spirit": old_spirit.get(x["skill"])}.items() if v not in (None, [])} | {"supports": x["supports"]}
                        for x in a["gems"]]
         cur["notes"] = a["notes"]
+        for k in ("stages", "filled_from"):  # the act's other selectors, and parts taken from them
+            if a.get(k):
+                cur[k] = a[k]
+            else:
+                cur.pop(k, None)
         if a.get("sections"):
             cur["sections"] = a["sections"]
         if a.get("requirements"):
@@ -378,6 +722,32 @@ def apply(folder: Path, new: dict, payload: dict) -> None:
             if name and icon and not assets["supports"].get(name):
                 assets["supports"][name] = icon
 
+    # the endgame selector ("Early Map", "Level 75") and the selectors no act follows
+    e = new.get("endgame")
+    if e and (e.get("gems") or e.get("tree")):
+        steps["endgame"] = {"title": e["title"], "level_range": e["level_range"], "notes": e["notes"],
+                            "gems": e["gems"], "ascendancy_order": e["ascendancy_order"],
+                            "sections": e.get("sections") or {}}
+        tree["endgame"] = ({"nodes": e["tree"]["nodes"], "named": {str(k): v for k, v in e["tree"]["named"].items()},
+                            "attribute_nodes": {str(k): v for k, v in e["tree"]["attribute_nodes"].items()},
+                            "ascendancy": list(e["ascendancy_order"])} if e.get("tree") else None)
+        assets["endgame"] = {"equipment": e["equipment"]}
+        for name, art in e["skills_art"].items():
+            cur_art = assets["skills"].setdefault(name, {})
+            for k, v in art.items():
+                if v and not cur_art.get(k):
+                    cur_art[k] = v
+        for name, icon in e["supports_art"].items():
+            if name and icon and not assets["supports"].get(name):
+                assets["supports"][name] = icon
+    else:
+        steps.pop("endgame", None)
+        tree.pop("endgame", None)
+        assets.pop("endgame", None)
+    if new.get("extra_variants"):
+        steps["extra_variants"] = new["extra_variants"]
+    else:
+        steps.pop("extra_variants", None)
     if new.get("about"):
         steps["about"] = new["about"]
     if new.get("loot_filter"):
@@ -388,12 +758,15 @@ def apply(folder: Path, new: dict, payload: dict) -> None:
         old = {q["quest"]: q for q in steps.get("quest_rewards", [])}
         rows = []
         for q in new["quest_rewards"]:
-            row = old.get(q["quest"], {"act": q["act"], "zone": q["zone"], "quest": q["quest"], "free": True})
+            choice = q["quest"] in CHOICE_QUESTS or q["reward"] not in (None, q["quest"])
+            row = old.get(q["quest"], {"act": q["act"], "zone": q["zone"], "quest": q["quest"], "free": not choice,
+                                       **({"interlude": True} if q.get("interlude") else {})})
             pick = q["effect"] if q["reward"] in (None, q["quest"]) else f'{q["reward"]}: {q["effect"]}'
             rows.append({**row, "pick": row.get("pick") if row.get("pick") and not row.get("free") else pick})
         rows += [q for name, q in old.items() if name not in {r["quest"] for r in rows}]
         steps["quest_rewards"] = sorted(rows, key=lambda q: q["act"])
     # the newest act that has them sets the guide-wide regex and dagger path the gear page shows
+    path = []
     for a in sorted(new["acts"], key=lambda x: x["act"]):
         if (a.get("sections") or {}).get("draft"):  # the author's placeholder act isn't a decision
             continue
@@ -401,7 +774,14 @@ def apply(folder: Path, new: dict, payload: dict) -> None:
         if gear.get("regex"):
             steps["vendor_regex"] = gear["regex"]
         if gear.get("dagger_bases"):
-            steps["dagger_bases"] = gear["dagger_bases"]
+            # acts can each give part of the path ("Glass Shank @ level 1, ..." in act 1, "Skinning Knife @
+            # level 16, ..." from act 2), and a later act can leave out a base it hasn't decided ("new tbd weapon
+            # @ level 46"): every act's bases add up, a later act's base wins at the same level
+            by_level = {b["level"]: b for b in path}
+            by_level.update({b["level"]: b for b in gear["dagger_bases"]})
+            path = [by_level[k] for k in sorted(by_level)]
+    if path:
+        steps["dagger_bases"] = path
     # the ascendancy order: the newest act's ascendancy tree, else what its tree text says ("ASCENDANCY PRIO: ...")
     for a in sorted(new["acts"], key=lambda x: -x["act"]):
         rows = ((a.get("sections") or {}).get("tree") or {}).get("ascendancy") or []
@@ -419,3 +799,46 @@ def apply(folder: Path, new: dict, payload: dict) -> None:
     for p, data in (("steps.json", steps), ("tree.json", tree), ("assets.json", assets)):
         (folder / p).write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
     (folder / "source.json").write_text(json.dumps(payload), encoding="utf-8")
+    if payload.get("source") == "mobalytics-poe2":
+        write_raw(folder, payload["doc"], new)
+
+
+def write_raw(folder: Path, doc: dict, new: dict | None = None) -> list[str]:
+    """A raw copy of the guide per selector, before any reading: raw/full.json, raw/act<N>.json for the
+    selector each act follows, raw/endgame.json, and raw/other-<n>.json for selectors no act follows.
+    Each file has {title, variant_id, acts, level_range, act_text, widgets [{type, text}], build_data}."""
+    raw = folder / "raw"
+    raw.mkdir(parents=True, exist_ok=True)
+    (raw / "full.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    cv = next((c for c in doc.get("content", []) if (c.get("__typename") or "").startswith("NgfDocumentCmWidgetContentVariants")), None)
+    if not cv:
+        return ["full.json"]
+    by = {c.get("id"): c for c in doc["content"] if c.get("id")}
+    vals = {v["id"]: v for v in (doc.get("data") or {}).get("buildVariants", {}).get("values", [])}
+    new = new or {}
+    follows = {}  # selector title -> acts that follow it
+    for a in new.get("acts", []):
+        follows.setdefault(a["title"], []).append(a["act"])
+    end_title = (new.get("endgame") or {}).get("title")
+    for old in raw.glob("*.json"):
+        if old.name != "full.json":
+            old.unlink()
+    written, n_other = ["full.json"], 0
+    for v in cv["data"]["childrenVariants"]:
+        notes = clean_lines(rich_text(((v.get("description") or {}).get("value") or {}).get("root")))
+        acts = follows.get(v["title"], [])
+        if acts:
+            name = f"act{acts[0]}.json"
+        elif v["title"] == end_title:
+            name = "endgame.json"
+        else:
+            n_other += 1
+            name = f"other-{n_other}.json"
+        out = {"title": v["title"], "variant_id": v["id"], "acts": acts, "level_range": variant_levels(v["title"], notes),
+               "act_text": notes,
+               "widgets": [{"type": by[w]["__typename"], "text": _desc(by[w].get("data") or {})}
+                           for w in v.get("childrenIds") or [] if w in by],
+               "build_data": vals.get(v["id"])}
+        (raw / name).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+        written.append(f"{name}  {v['title']}")
+    return written

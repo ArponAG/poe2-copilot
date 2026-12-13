@@ -5,9 +5,26 @@ from pathlib import Path
 
 from .guide import GuideError, load_guide
 from .pob import Build, SkillGroup, Tree
-from .granted import node_taken
+from .granted import granted_by, node_taken
 
 GUIDE_DIR = Path(__file__).parent.parent / "guide"
+
+
+def _base_classes() -> dict[str, str]:
+    """Ascendancy name to base class, from gem_ids.json ("Shadow1": "Assassin")."""
+    try:
+        m = json.loads((Path(__file__).parent / "gem_ids.json").read_text(encoding="utf-8"))["ascendancies"]
+    except (OSError, KeyError, ValueError):
+        return {}
+    return {asc.lower(): key.rstrip("0123456789b") for key, asc in m.items()}
+
+
+_BASE = _base_classes()
+
+
+def base_class(name: str | None) -> str:
+    """The base class for a class or ascendancy name: Assassin gives Shadow, Shadow stays Shadow."""
+    return _BASE.get((name or "").strip().lower(), (name or "").strip())
 
 
 def guide_act_for_level(guide: dict, level: int | None) -> int:
@@ -92,10 +109,17 @@ def compare(mine: Build, target: Build, label: str, tree: Tree) -> dict:
     for g in mine.skills:
         for a in g.actives:
             mine_by_skill.setdefault(a, set()).update(g.supports)
-    skills, guide_skills = [], []
+    # the game can name the ascendancy as the class ("Assassin"), with no separate ascendancy
+    my_ascendancy = mine.ascendancy or (mine.class_name if mine.class_name and
+                                        base_class(mine.class_name).lower() != mine.class_name.lower() else "")
+    skills, guide_skills, other_asc = [], [], []
     for g in target.skills:
         for a in g.actives:
             guide_skills.append(a)
+            g_asc = (granted_by(a) or {}).get("ascendancy")
+            if g_asc and my_ascendancy and g_asc.lower() != my_ascendancy.lower() and a not in mine_by_skill:
+                other_asc.append(a)  # another ascendancy's skill: not yours to get, so not counted
+                continue
             have = mine_by_skill.get(a)
             if have is None and node_taken(a, mine.nodes, tree):
                 have = set()  # granted by an ascendancy node you hold, not socketed yet
@@ -118,14 +142,16 @@ def compare(mine: Build, target: Build, label: str, tree: Tree) -> dict:
 
     return {
         "label": label,
-        "mine": {"class": mine.class_name, "ascendancy": mine.ascendancy, "level": mine.level,
+        "mine": {"class": mine.class_name, "ascendancy": my_ascendancy, "level": mine.level,
                  "points": len(mine.nodes), "tree_version": mine.tree_version},
         "guide": {"class": target.class_name, "ascendancy": target.ascendancy},
-        "class_mismatch": bool(mine.class_name and target.class_name and mine.class_name != target.class_name),
-        "ascendancy_mismatch": bool(target.ascendancy and mine.ascendancy != target.ascendancy),
+        "class_mismatch": bool(mine.class_name and target.class_name
+                               and base_class(mine.class_name).lower() != base_class(target.class_name).lower()),
+        "ascendancy_mismatch": bool(target.ascendancy and my_ascendancy and my_ascendancy != target.ascendancy),
         "ascendancy_missing": [tree.name(n, cls) for n in t_asc if n not in my_asc and tree.is_big(n)],
         "ascendancy_extra": [tree.name(n, cls) for n in my_asc if n not in t_asc and tree.is_big(n)],
         "skills": skills,
+        "skills_other_ascendancy": other_asc,
         "skills_extra": [a for a in mine_by_skill if a not in guide_skills],
         "tree": {
             "guide_points": len(t_main),

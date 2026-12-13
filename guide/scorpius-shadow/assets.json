@@ -40,13 +40,20 @@
    "icon": "Art/2DArt/SkillIcons/ShadowGrimBargain.webp",
    "gem_icon": "Art/2DItems/Gems/New/ShadowGrimBargainGem.webp"
   },
-  "Eclipse": {},
+  "Eclipse": {
+   "icon": "Art/2DArt/SkillIcons/ShadowEclipse.webp",
+   "gem_icon": "Art/2DItems/Gems/New/ShadowEclipseSkillGem.webp"
+  },
   "Bloodstalker": {
    "icon": "Art/2DArt/SkillIcons/AssassinBloodstalkerSkill.webp"
   },
   "Duplicity": {
    "icon": "Art/2DArt/SkillIcons/ShadowDuplicity.webp",
    "gem_icon": "Art/2DItems/Gems/New/ShadowDuplicityGem.webp"
+  },
+  "Nightmare": {
+   "icon": "Art/2DArt/SkillIcons/ShadowNightmare.webp",
+   "gem_icon": "Art/2DItems/Gems/New/ShadowNightmareGem.webp"
   }
  },
  "supports": {
@@ -67,7 +74,16 @@
   "Concentrated Area": "Art/2DItems/Gems/New/NewSupport/ConcentratedEffectSupportGem.webp",
   "Crescendo I": "Art/2DItems/Gems/New/NewSupport/ExtendedComboSupportGem.webp",
   "Heavy Swing": "Art/2DItems/Gems/New/NewSupport/MeleePhysicalDamageSupportGem.webp",
-  "Crescendo II": "Art/2DItems/Gems/New/NewSupport/ExtendedComboSupportGem.webp"
+  "Crescendo II": "Art/2DItems/Gems/New/NewSupport/ExtendedComboSupportGem.webp",
+  "Magnified Area II": "Art/2DItems/Gems/New/NewSupport/IncreasedAreaOfEffectSupportGem.webp",
+  "Ancestral Crescendo": "Art/2DItems/Gems/New/NewSupport/ExtendedComboSupportGem.webp",
+  "Efficiency I": "Art/2DItems/Gems/New/NewSupport/InspirationSupportGem.webp",
+  "Glorious Carnage": "Art/2DItems/Gems/New/NewSupport/GloryonKillSupportGem.webp",
+  "Impale": "Art/2DItems/Gems/New/NewSupport/ImpaleSupportGem.webp",
+  "Prolonged Duration I": "Art/2DItems/Gems/New/NewSupport/MoreDurationSupportGem.webp",
+  "Clarity I": "Art/2DItems/Gems/New/NewSupport/ClaritySupportGem.webp",
+  "Inner Rage": "Art/2DItems/Gems/New/NewSupport/DeathsFurySupportGem.webp",
+  "Efficiency II": "Art/2DItems/Gems/New/NewSupport/InspirationSupportGem.webp"
  },
  "acts": [
   {
@@ -643,8 +659,535 @@
   },
   {
    "act": 5,
-   "equipment": {},
-   "gem_order": []
+   "equipment": {
+    "amulet": {
+     "name": "Lapis Amulet",
+     "unique": false,
+     "cls": "amulet",
+     "icon": "Art/2DItems/Amulets/Basetypes/LapisAmulet.webp",
+     "mods": [
+      "+2 to Level of all Melee Skills",
+      "+50 to maximum Life",
+      "+40 to maximum Mana",
+      "15% increased Critical Damage Bonus",
+      "+6 to all Attributes"
+     ],
+     "stats": [
+      "Item Level: 28"
+     ]
+    },
+    "belt": {
+     "name": "Rawhide Belt",
+     "unique": false,
+     "cls": "belt",
+     "icon": "Art/2DItems/Belts/Basetypes/Belt01.webp",
+     "mods": [
+      "+18 to maximum Life",
+      "+14% to Fire Resistance",
+      "+14% to Cold Resistance",
+      "+14% to Lightning Resistance"
+     ],
+     "stats": [
+      "Item Level: 50"
+     ]
+    },
+    "body": {
+     "name": "Strider Vest",
+     "unique": false,
+     "cls": "body-armour",
+     "icon": "Art/2DItems/Armours/BodyArmours/Basetypes/BodyDex11.webp",
+     "mods": [
+      "+140 to maximum Life",
+      "+21% to Fire Resistance",
+      "+26% to Cold Resistance",
+      "+108 to Evasion Rating",
+      "15% increased Evasion Rating"
+     ],
+     "stats": [
+      "Evasion Rating: 624"
+     ]
+    },
+    "boots": {
+     "name": "Covered Sabatons",
+     "unique": false,
+     "cls": "boots",
+     "icon": "Art/2DItems/Armours/Boots/Basetypes/BootsStrDex04.webp",
+     "mods": [
+      "20% increased Movement Speed",
+      "+36 to maximum Mana",
+      "+6% to Fire Resistance",
+      "+27% to Lightning Resistance",
+      "37% reduced Shock duration on you"
+     ],
+     "stats": [
+      "Armour: 96",
+      "Evasion Rating: 86",
+      "Item Level: 52"
+     ]
+    },
+    "flask1": {
+     "name": "Transcendent Life Flask",
+     "unique": false,
+     "cls": "lifeflask",
+     "icon": "Art/2DItems/Flasks/Basetypes/FlaskLife08.webp",
+     "mods": [
+      "66% increased Amount Recovered",
+      "46% increased maximum Charges"
+     ],
+     "stats": [
+      "Recovers 1394 Life over 4 Seconds: 1394",
+      "Consumes 10 of 109 Charges on use: 10",
+      "Currently has 109 Charges: 109",
+      "Item Level: 56"
+     ]
+    },
+    "flask2": {
+     "name": "Transcendent Mana Flask",
+     "unique": false,
+     "cls": "manaflask",
+     "icon": "Art/2DItems/Flasks/Basetypes/FlaskMana08.webp",
+     "mods": [
+      "41% increased Amount Recovered",
+      "26% reduced Charges per use"
+     ],
+     "stats": [
+      "Recovers 402 Mana over 3.50 Seconds: 402",
+      "Consumes 7 of 75 Charges on use: 7",
+      "Currently has 75 Charges: 75",
+      "Item Level: 52"
+     ]
+    },
+    "charm1": {
+     "name": "Sapphire Charm",
+     "unique": false,
+     "cls": "utilityflask",
+     "icon": "Art/2DItems/Charms/Basetypes/SapphireCharm.webp",
+     "mods": [],
+     "stats": [
+      "Lasts 4 Seconds: 4",
+      "Consumes 20 of 40 Charges on use: 20",
+      "Currently has 40 Charges: 40",
+      "Item Level: 11"
+     ]
+    },
+    "charm2": {
+     "name": "Antidote Charm",
+     "unique": false,
+     "cls": "utilityflask",
+     "icon": "Art/2DItems/Charms/Basetypes/AntidoteCharm.webp",
+     "mods": [
+      "Recover 71 Life when Used"
+     ],
+     "stats": [
+      "Lasts 3 Seconds: 3",
+      "Consumes 20 of 40 Charges on use: 20",
+      "Currently has 40 Charges: 40",
+      "Item Level: 36"
+     ]
+    },
+    "gloves": {
+     "name": "Detailed Mitts",
+     "unique": false,
+     "cls": "gloves",
+     "icon": "Art/2DItems/Armours/Gloves/Basetypes/GlovesStr06.webp",
+     "mods": [
+      "Adds 7 to 10 Physical Damage to Attacks",
+      "+68 to Accuracy Rating",
+      "+60 to maximum Mana",
+      "+13 to Dexterity",
+      "+18% to Cold Resistance"
+     ],
+     "stats": [
+      "Armour: 116",
+      "Item Level: 47"
+     ]
+    },
+    "helmet": {
+     "name": "Jade Tiara",
+     "unique": false,
+     "cls": "helmet",
+     "icon": "Art/2DItems/Armours/Helmets/Basetypes/HelmetInt08.webp",
+     "mods": [
+      "13% increased Rarity of Items found",
+      "+12 to maximum Energy Shield",
+      "77% increased Energy Shield",
+      "+88 to maximum Mana",
+      "+22% to Cold Resistance"
+     ],
+     "stats": [
+      "Energy Shield: 150",
+      "Item Level: 58"
+     ]
+    },
+    "leftRing": {
+     "name": "Iron Ring",
+     "unique": false,
+     "cls": "ring",
+     "icon": "Art/2DItems/Rings/Basetypes/IronRing.webp",
+     "mods": [
+      "Adds 9 to 15 Physical Damage to Attacks",
+      "Adds 2 to 37 Lightning damage to Attacks",
+      "+76 to maximum Mana",
+      "+26 to Intelligence",
+      "+26% to Fire Resistance",
+      "Gain 16 Life per enemy killed"
+     ],
+     "stats": [
+      "Item Level: 56"
+     ]
+    },
+    "rightRing": {
+     "name": "Prismatic Ring",
+     "unique": false,
+     "cls": "ring",
+     "icon": "Art/2DItems/Rings/Basetypes/PrismaticRing.webp",
+     "mods": [
+      "Gain 7 Mana per enemy killed",
+      "Adds 13 to 20 Fire damage to Attacks",
+      "16% increased Rarity of Items found",
+      "+20 to Strength",
+      "+20% to Fire Resistance",
+      "Adds 3 to 5 Physical Damage to Attacks"
+     ],
+     "stats": [
+      "Item Level: 47"
+     ]
+    },
+    "mainHand": {
+     "name": "Mail Breaker",
+     "unique": false,
+     "cls": "dagger",
+     "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger09.webp",
+     "mods": [
+      "Adds 11 to 17 Cold Damage",
+      "101% increased Physical Damage",
+      "10% increased Attack Speed",
+      "+14 to Intelligence",
+      "Grants 3 Life per Enemy Hit",
+      "Adds 12 to 19 Physical Damage"
+     ],
+     "stats": [
+      "Minimum Physical Damage: 63",
+      "Maximum Physical Damage: 117",
+      "Minimum Cold Damage: 11",
+      "Maximum Cold Damage: 17",
+      "Critical Hit Chance: 15.00%",
+      "Attacks per Second: 1.98",
+      "Item Level: 47"
+     ]
+    },
+    "offHand": {
+     "name": "Phantom Kris",
+     "unique": false,
+     "cls": "dagger",
+     "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger10.webp",
+     "mods": [
+      "76% increased Physical Damage",
+      "Adds 11 to 18 Physical Damage",
+      "Adds 1 to 55 Lightning Damage",
+      "+5 to Dexterity",
+      "Causes 46% increased Stun Buildup",
+      "14% increased Critical Hit Chance"
+     ],
+     "stats": [
+      "Quality: +10%",
+      "Minimum Physical Damage: 53",
+      "Maximum Physical Damage: 129",
+      "Minimum Lightning Damage: 1",
+      "Maximum Lightning Damage: 55",
+      "Critical Hit Chance: 17.10%",
+      "Attacks per Second: 1.75",
+      "Item Level: 49"
+     ]
+    }
+   },
+   "gem_order": [
+    "Conceal > Shroud",
+    "Brutality II > Blade of Night",
+    "Vampirism > Blade of Night",
+    "Concentrated Area > Shadow Assault",
+    "Ancestral Crescendo > Shadow Assault",
+    "Conceal > Bloodstalker",
+    "Brutality II > Bloodstalker",
+    "Rapid Attacks II > Blade of Night",
+    "Rapid Attacks II > Shadow Assault",
+    "Heavy Swing > Blade of Night",
+    "Brutality II > Shadow Assault",
+    "Retreat II > Bloodstalker",
+    "Efficiency I > Eclipse",
+    "Glorious Carnage > Eclipse",
+    "Magnified Area II > Shroud",
+    "Rapid Attacks II > Shroud",
+    "Impale > Nightmare",
+    "Glorious Carnage > Nightmare",
+    "Rapid Attacks I > Nightmare"
+   ]
+  },
+  {
+   "act": 6,
+   "gem_order": [
+    "Conceal > Shroud",
+    "Brutality II > Blade of Night",
+    "Vampirism > Blade of Night",
+    "Concentrated Area > Shadow Assault",
+    "Ancestral Crescendo > Shadow Assault",
+    "Conceal > Bloodstalker",
+    "Brutality II > Bloodstalker",
+    "Rapid Attacks II > Blade of Night",
+    "Rapid Attacks II > Shadow Assault",
+    "Heavy Swing > Blade of Night",
+    "Brutality II > Shadow Assault",
+    "Retreat II > Bloodstalker",
+    "Efficiency I > Eclipse",
+    "Glorious Carnage > Eclipse",
+    "Magnified Area II > Shroud",
+    "Rapid Attacks II > Shroud",
+    "Impale > Nightmare",
+    "Glorious Carnage > Nightmare",
+    "Rapid Attacks I > Nightmare"
+   ],
+   "equipment": {
+    "amulet": {
+     "name": "Lapis Amulet",
+     "unique": false,
+     "cls": "amulet",
+     "icon": "Art/2DItems/Amulets/Basetypes/LapisAmulet.webp",
+     "mods": [
+      "+2 to Level of all Melee Skills",
+      "+50 to maximum Life",
+      "+40 to maximum Mana",
+      "15% increased Critical Damage Bonus",
+      "+6 to all Attributes"
+     ],
+     "stats": [
+      "Item Level: 28"
+     ]
+    },
+    "belt": {
+     "name": "Rawhide Belt",
+     "unique": false,
+     "cls": "belt",
+     "icon": "Art/2DItems/Belts/Basetypes/Belt01.webp",
+     "mods": [
+      "+18 to maximum Life",
+      "+14% to Fire Resistance",
+      "+14% to Cold Resistance",
+      "+14% to Lightning Resistance"
+     ],
+     "stats": [
+      "Item Level: 50"
+     ]
+    },
+    "body": {
+     "name": "Strider Vest",
+     "unique": false,
+     "cls": "body-armour",
+     "icon": "Art/2DItems/Armours/BodyArmours/Basetypes/BodyDex11.webp",
+     "mods": [
+      "+140 to maximum Life",
+      "+21% to Fire Resistance",
+      "+26% to Cold Resistance",
+      "+108 to Evasion Rating",
+      "15% increased Evasion Rating"
+     ],
+     "stats": [
+      "Evasion Rating: 624"
+     ]
+    },
+    "boots": {
+     "name": "Covered Sabatons",
+     "unique": false,
+     "cls": "boots",
+     "icon": "Art/2DItems/Armours/Boots/Basetypes/BootsStrDex04.webp",
+     "mods": [
+      "20% increased Movement Speed",
+      "+36 to maximum Mana",
+      "+6% to Fire Resistance",
+      "+27% to Lightning Resistance",
+      "37% reduced Shock duration on you"
+     ],
+     "stats": [
+      "Armour: 96",
+      "Evasion Rating: 86",
+      "Item Level: 52"
+     ]
+    },
+    "flask1": {
+     "name": "Transcendent Life Flask",
+     "unique": false,
+     "cls": "lifeflask",
+     "icon": "Art/2DItems/Flasks/Basetypes/FlaskLife08.webp",
+     "mods": [
+      "66% increased Amount Recovered",
+      "46% increased maximum Charges"
+     ],
+     "stats": [
+      "Recovers 1394 Life over 4 Seconds: 1394",
+      "Consumes 10 of 109 Charges on use: 10",
+      "Currently has 109 Charges: 109",
+      "Item Level: 56"
+     ]
+    },
+    "flask2": {
+     "name": "Transcendent Mana Flask",
+     "unique": false,
+     "cls": "manaflask",
+     "icon": "Art/2DItems/Flasks/Basetypes/FlaskMana08.webp",
+     "mods": [
+      "41% increased Amount Recovered",
+      "26% reduced Charges per use"
+     ],
+     "stats": [
+      "Recovers 402 Mana over 3.50 Seconds: 402",
+      "Consumes 7 of 75 Charges on use: 7",
+      "Currently has 75 Charges: 75",
+      "Item Level: 52"
+     ]
+    },
+    "charm1": {
+     "name": "Sapphire Charm",
+     "unique": false,
+     "cls": "utilityflask",
+     "icon": "Art/2DItems/Charms/Basetypes/SapphireCharm.webp",
+     "mods": [],
+     "stats": [
+      "Lasts 4 Seconds: 4",
+      "Consumes 20 of 40 Charges on use: 20",
+      "Currently has 40 Charges: 40",
+      "Item Level: 11"
+     ]
+    },
+    "charm2": {
+     "name": "Antidote Charm",
+     "unique": false,
+     "cls": "utilityflask",
+     "icon": "Art/2DItems/Charms/Basetypes/AntidoteCharm.webp",
+     "mods": [
+      "Recover 71 Life when Used"
+     ],
+     "stats": [
+      "Lasts 3 Seconds: 3",
+      "Consumes 20 of 40 Charges on use: 20",
+      "Currently has 40 Charges: 40",
+      "Item Level: 36"
+     ]
+    },
+    "gloves": {
+     "name": "Detailed Mitts",
+     "unique": false,
+     "cls": "gloves",
+     "icon": "Art/2DItems/Armours/Gloves/Basetypes/GlovesStr06.webp",
+     "mods": [
+      "Adds 7 to 10 Physical Damage to Attacks",
+      "+68 to Accuracy Rating",
+      "+60 to maximum Mana",
+      "+13 to Dexterity",
+      "+18% to Cold Resistance"
+     ],
+     "stats": [
+      "Armour: 116",
+      "Item Level: 47"
+     ]
+    },
+    "helmet": {
+     "name": "Jade Tiara",
+     "unique": false,
+     "cls": "helmet",
+     "icon": "Art/2DItems/Armours/Helmets/Basetypes/HelmetInt08.webp",
+     "mods": [
+      "13% increased Rarity of Items found",
+      "+12 to maximum Energy Shield",
+      "77% increased Energy Shield",
+      "+88 to maximum Mana",
+      "+22% to Cold Resistance"
+     ],
+     "stats": [
+      "Energy Shield: 150",
+      "Item Level: 58"
+     ]
+    },
+    "leftRing": {
+     "name": "Iron Ring",
+     "unique": false,
+     "cls": "ring",
+     "icon": "Art/2DItems/Rings/Basetypes/IronRing.webp",
+     "mods": [
+      "Adds 9 to 15 Physical Damage to Attacks",
+      "Adds 2 to 37 Lightning damage to Attacks",
+      "+76 to maximum Mana",
+      "+26 to Intelligence",
+      "+26% to Fire Resistance",
+      "Gain 16 Life per enemy killed"
+     ],
+     "stats": [
+      "Item Level: 56"
+     ]
+    },
+    "rightRing": {
+     "name": "Prismatic Ring",
+     "unique": false,
+     "cls": "ring",
+     "icon": "Art/2DItems/Rings/Basetypes/PrismaticRing.webp",
+     "mods": [
+      "Gain 7 Mana per enemy killed",
+      "Adds 13 to 20 Fire damage to Attacks",
+      "16% increased Rarity of Items found",
+      "+20 to Strength",
+      "+20% to Fire Resistance",
+      "Adds 3 to 5 Physical Damage to Attacks"
+     ],
+     "stats": [
+      "Item Level: 47"
+     ]
+    },
+    "mainHand": {
+     "name": "Mail Breaker",
+     "unique": false,
+     "cls": "dagger",
+     "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger09.webp",
+     "mods": [
+      "Adds 11 to 17 Cold Damage",
+      "101% increased Physical Damage",
+      "10% increased Attack Speed",
+      "+14 to Intelligence",
+      "Grants 3 Life per Enemy Hit",
+      "Adds 12 to 19 Physical Damage"
+     ],
+     "stats": [
+      "Minimum Physical Damage: 63",
+      "Maximum Physical Damage: 117",
+      "Minimum Cold Damage: 11",
+      "Maximum Cold Damage: 17",
+      "Critical Hit Chance: 15.00%",
+      "Attacks per Second: 1.98",
+      "Item Level: 47"
+     ]
+    },
+    "offHand": {
+     "name": "Phantom Kris",
+     "unique": false,
+     "cls": "dagger",
+     "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger10.webp",
+     "mods": [
+      "76% increased Physical Damage",
+      "Adds 11 to 18 Physical Damage",
+      "Adds 1 to 55 Lightning Damage",
+      "+5 to Dexterity",
+      "Causes 46% increased Stun Buildup",
+      "14% increased Critical Hit Chance"
+     ],
+     "stats": [
+      "Quality: +10%",
+      "Minimum Physical Damage: 53",
+      "Maximum Physical Damage: 129",
+      "Minimum Lightning Damage: 1",
+      "Maximum Lightning Damage: 55",
+      "Critical Hit Chance: 17.10%",
+      "Attacks per Second: 1.75",
+      "Item Level: 49"
+     ]
+    }
+   }
   }
  ],
  "gear_priorities": [
@@ -700,5 +1243,256 @@
    ]
   }
  ],
- "gear_tip": "Always compare total damage. A dagger with 1-12 lightning beats one with 2-4 physical. Check vendors at levels 10, 16 and 33 when the dagger bases change."
+ "gear_tip": "Always compare total damage. A dagger with 1-12 lightning beats one with 2-4 physical. Check vendors at levels 10, 16 and 33 when the dagger bases change.",
+ "endgame": {
+  "equipment": {
+   "amulet": {
+    "name": "Solar Amulet",
+    "unique": false,
+    "cls": "amulet",
+    "icon": "Art/2DItems/Amulets/Basetypes/SolarAmulet.webp",
+    "mods": [
+     "+68 to maximum Energy Shield",
+     "39% increased maximum Energy Shield",
+     "+154 to maximum Mana",
+     "+30% to Fire Resistance",
+     "+24% to Lightning Resistance",
+     "+8% to Chaos Resistance"
+    ],
+    "stats": [
+     "Item Level: 72"
+    ]
+   },
+   "belt": {
+    "name": "Ornate Belt",
+    "unique": false,
+    "cls": "belt",
+    "icon": "Art/2DItems/Belts/Basetypes/Belt06.webp",
+    "mods": [
+     "+259 to Armour",
+     "+123 to maximum Mana",
+     "23% increased Charm Effect Duration",
+     "+39% to Fire Resistance",
+     "+31% to Cold Resistance",
+     "+238 to Stun Threshold"
+    ],
+    "stats": [
+     "Item Level: 76"
+    ]
+   },
+   "body": {
+    "name": "Reckoner Jacket",
+    "unique": false,
+    "cls": "body-armour",
+    "icon": "Art/2DItems/Armours/BodyArmours/Basetypes/BodyDexInt11.webp",
+    "mods": [
+     "21% increased Energy Shield Recharge Rate",
+     "+29 to Evasion Rating",
+     "+10 to maximum Energy Shield",
+     "28% increased Evasion and Energy Shield",
+     "+18% to Chaos Resistance",
+     "Gain Deflection Rating equal to 21% of Evasion Rating",
+     "+91 to Evasion Rating",
+     "+28 to maximum Energy Shield",
+     "74% increased Evasion and Energy Shield"
+    ],
+    "stats": [
+     "Item Level: 66",
+     "Quality: 20",
+     "Evasion Rating: 935",
+     "Energy Shield: 290"
+    ]
+   },
+   "boots": {
+    "name": "Charmed Shoes",
+    "unique": false,
+    "cls": "boots",
+    "icon": "Art/2DItems/Armours/Boots/Basetypes/BootsDexInt02.webp",
+    "mods": [
+     "20% increased Movement Speed",
+     "91% increased Evasion and Energy Shield",
+     "+86 to maximum Mana",
+     "+34% to Cold Resistance",
+     "+35% to Lightning Resistance",
+     "+265 to Stun Threshold"
+    ],
+    "stats": [
+     "Item Level: 72",
+     "Quality: 20",
+     "Evasion Rating: 293",
+     "Energy Shield: 89"
+    ]
+   },
+   "flask1": {
+    "name": "Ultimate Life Flask",
+    "unique": false,
+    "cls": "lifeflask",
+    "icon": "Art/2DItems/Flasks/Basetypes/FlaskLife09.webp",
+    "mods": [
+     "Gains 0.25 Charges per Second",
+     "52% increased Amount Recovered"
+    ],
+    "stats": [
+     "Item Level: 65",
+     "Quality: 12"
+    ]
+   },
+   "flask2": {
+    "name": "Ultimate Mana Flask",
+    "unique": false,
+    "cls": "manaflask",
+    "icon": "Art/2DItems/Flasks/Basetypes/FlaskMana09.webp",
+    "mods": [
+     "58% increased Amount Recovered",
+     "57% increased maximum charges"
+    ],
+    "stats": [
+     "Item Level: 65"
+    ]
+   },
+   "charm1": {
+    "name": "Golden Charm",
+    "unique": false,
+    "cls": "utilityflask",
+    "icon": "Art/2DItems/Charms/Basetypes/GoldenCharm.webp",
+    "mods": [
+     "Recover 12 Life when Used",
+     "23% Chance to gain a Charge when you kill an enemy"
+    ],
+    "stats": [
+     "Item Level: 67"
+    ]
+   },
+   "charm2": {
+    "name": "Thawing Charm",
+    "unique": false,
+    "cls": "utilityflask",
+    "icon": "Art/2DItems/Charms/Basetypes/ThawingCharm.webp",
+    "mods": [
+     "Recover 177 Life when Used",
+     "17% reduced Charges per use"
+    ],
+    "stats": [
+     "Item Level: 65"
+    ]
+   },
+   "charm3": {
+    "name": "Stone Charm",
+    "unique": false,
+    "cls": "utilityflask",
+    "icon": "Art/2DItems/Charms/Basetypes/StoneCharm.webp",
+    "mods": [
+     "Recover 68 Life when Used",
+     "17% reduced Charges per use"
+    ],
+    "stats": [
+     "Item Level: 46"
+    ]
+   },
+   "gloves": {
+    "name": "Grim Gloves",
+    "unique": false,
+    "cls": "gloves",
+    "icon": "Art/2DItems/Armours/Gloves/Basetypes/GlovesInt02.webp",
+    "mods": [
+     "59% increased Energy Shield",
+     "Adds 15 to 25 Physical Damage to Attacks",
+     "+107 to maximum Life",
+     "+2 to Level of all Melee Skills",
+     "+27 to Intelligence",
+     "Gain 6 Mana per enemy killed"
+    ],
+    "stats": [
+     "Item Level: 76",
+     "Energy Shield: 72"
+    ]
+   },
+   "helmet": {
+    "name": "Covert Hood",
+    "unique": false,
+    "cls": "helmet",
+    "icon": "Art/2DItems/Armours/Helmets/Basetypes/HelmetDex10.webp",
+    "mods": [
+     "+154 to Evasion Rating",
+     "+33% to Fire Resistance",
+     "+27% to Lightning Resistance",
+     "14.1 Life Regeneration per second"
+    ],
+    "stats": [
+     "Item Level: 68",
+     "Evasion Rating: 415"
+    ]
+   },
+   "leftRing": {
+    "name": "Iron Ring",
+    "unique": false,
+    "cls": "ring",
+    "icon": "Art/2DItems/Rings/Basetypes/IronRing.webp",
+    "mods": [
+     "Adds 9 to 15 Physical Damage to Attacks",
+     "Adds 2 to 37 Lightning damage to Attacks",
+     "+76 to maximum Mana",
+     "+26 to Intelligence",
+     "+26% to Fire Resistance",
+     "Gain 16 Life per enemy killed"
+    ],
+    "stats": [
+     "Item Level: 56"
+    ]
+   },
+   "rightRing": {
+    "name": "Prismatic Ring",
+    "unique": false,
+    "cls": "ring",
+    "icon": "Art/2DItems/Rings/Basetypes/PrismaticRing.webp",
+    "mods": [
+     "Gain 7 Mana per enemy killed",
+     "Adds 13 to 20 Fire damage to Attacks",
+     "16% increased Rarity of Items found",
+     "+20 to Strength",
+     "+20% to Fire Resistance",
+     "Adds 3 to 5 Physical Damage to Attacks"
+    ],
+    "stats": [
+     "Item Level: 47"
+    ]
+   },
+   "mainHand": {
+    "name": "Cinquedea",
+    "unique": false,
+    "cls": "dagger",
+    "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger13.webp",
+    "mods": [
+     "Adds 21 to 36 Fire Damage",
+     "60% increased Physical Damage",
+     "+2 to Level of all Melee Skills",
+     "+20 to Dexterity",
+     "14% increased Cost Efficiency of Attacks",
+     "Adds 11 to 21 Physical Damage"
+    ],
+    "stats": [
+     "Item Level: 62",
+     "Quality: 12"
+    ]
+   },
+   "offHand": {
+    "name": "Phantom Kris",
+    "unique": false,
+    "cls": "dagger",
+    "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger10.webp",
+    "mods": [
+     "76% increased Physical Damage",
+     "Adds 11 to 18 Physical Damage",
+     "Adds 1 to 55 Lightning Damage",
+     "+5 to Dexterity",
+     "Causes 46% increased Stun Buildup",
+     "14% increased Critical Hit Chance"
+    ],
+    "stats": [
+     "Item Level: 49",
+     "Quality: 10"
+    ]
+   }
+  }
+ }
 }

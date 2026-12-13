@@ -32,7 +32,7 @@ CATS = {
     "phys": ("physical damage", re.compile(r"physical", re.I), re.compile(r"Physical Damage", re.I)),
     "lightning": ("lightning damage", re.compile(r"lightning", re.I), re.compile(r"Lightning Damage", re.I)),
     "coldfire": ("cold or fire damage", re.compile(r"cold|fire", re.I), re.compile(r"(Cold|Fire) Damage", re.I)),
-    "melee": ("melee skill levels", re.compile(r"melee skills", re.I), re.compile(r"Level of all Melee Skills", re.I)),
+    "melee": ("melee skill levels", re.compile(r"melee skills?", re.I), re.compile(r"Level of all Melee Skills", re.I)),
     "aspd": ("attack speed", re.compile(r"attack speed", re.I), re.compile(r"Attack Speed", re.I)),
     "move": ("movement speed", re.compile(r"movement speed", re.I), re.compile(r"Movement Speed", re.I)),
     "res": ("resistances", re.compile(r"resist", re.I), re.compile(r"Resistance", re.I)),

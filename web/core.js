@@ -52,19 +52,52 @@ const infoBtn = (text, title = "") => text ? `<button class="info" data-info="${
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".info");
   const pop = $("pop");
-  if (!b) { if (!e.target.closest("#pop")) pop.style.display = "none"; return; }
+  if (!b) { if (!e.target.closest("#pop")) pop.classList.remove("on"); return; }
   e.stopPropagation();
-  if (pop.style.display === "block" && pop.dataset.for === b.dataset.info) { pop.style.display = "none"; return; }
+  if (pop.classList.contains("on") && pop.dataset.for === b.dataset.info) { pop.classList.remove("on"); return; }
   pop.dataset.for = b.dataset.info;
   pop.innerHTML = (b.dataset.title ? `<b>${esc(b.dataset.title)}</b>` : "") + `<p>${esc(b.dataset.info)}</p>`;
-  pop.style.display = "block";
   const r = b.getBoundingClientRect();
-  const left = Math.min(r.left, window.innerWidth - pop.offsetWidth - 12);
-  const top = r.bottom + 8 + pop.offsetHeight > window.innerHeight ? r.top - pop.offsetHeight - 8 : r.bottom + 8;
+  const left = Math.max(12, Math.min(r.left - 8, window.innerWidth - pop.offsetWidth - 12));
+  const up = r.bottom + 8 + pop.offsetHeight > window.innerHeight;
   pop.style.left = left + "px";
-  pop.style.top = top + "px";
+  pop.style.top = (up ? r.top - pop.offsetHeight - 8 : r.bottom + 8) + "px";
+  pop.classList.toggle("up", up);
+  pop.classList.add("on");
 }, true);
-window.addEventListener("scroll", () => ($("pop").style.display = "none"), true);
+window.addEventListener("scroll", () => $("pop").classList.remove("on"), true);
+
+// ---------- tooltips: every title attribute and dotted game word gets the same soft tip ----------
+let tipFor = null, tipTimer = 0;
+function tipBox() {
+  let t = $("tip");
+  if (!t) { t = document.createElement("div"); t.id = "tip"; t.setAttribute("role", "tooltip"); document.body.appendChild(t); }
+  return t;
+}
+function hideTip() { clearTimeout(tipTimer); tipFor = null; $("tip")?.classList.remove("on"); }
+document.addEventListener("mouseover", (e) => {
+  const el = e.target.closest?.("[title], [data-tip], .hw-word");
+  if (el === tipFor) return;
+  hideTip();
+  if (!el || el.closest("#tree-svg")) return;
+  // move the browser's title into data-tip, so the plain grey browser box never shows
+  if (el.hasAttribute("title")) { const t = el.getAttribute("title"); el.removeAttribute("title"); if (t) el.dataset.tip = t; else delete el.dataset.tip; }
+  const text = el.dataset.tip || el.dataset.word;
+  if (!text) return;
+  tipFor = el;
+  tipTimer = setTimeout(() => {
+    if (!el.isConnected) return;
+    const t = tipBox(), r = el.getBoundingClientRect();
+    t.textContent = text;
+    const up = r.bottom + 10 + t.offsetHeight > window.innerHeight;
+    t.style.left = Math.max(8, Math.min(r.left + r.width / 2 - t.offsetWidth / 2, window.innerWidth - t.offsetWidth - 8)) + "px";
+    t.style.top = (up ? r.top - t.offsetHeight - 8 : r.bottom + 8) + "px";
+    t.classList.toggle("up", up);
+    t.classList.add("on");
+  }, el.classList.contains("hw-word") ? 60 : 280);
+});
+document.addEventListener("mousedown", hideTip, true);
+window.addEventListener("scroll", hideTip, true);
 
 // ---------- navigation ----------
 function showPage() {
@@ -81,7 +114,7 @@ function drawActTabs() {
   document.querySelectorAll(".acts").forEach((box) => {
     const page = box.dataset.for, cur = curAct(page);
     box.innerHTML = G.steps.acts.map((a) => `<button data-act="${a.act}" class="${a.act === cur ? "on" : ""} ${a.act === S?.act ? "cur" : ""}"
-      title="${a.act === S?.act ? "Your act" : ""}">${a.act === 5 ? "Act 5-6" : "Act " + a.act}</button>`).join("");
+      title="${a.act === S?.act ? "Your act" : ""}">Act ${a.act}</button>`).join("");
   });
 }
 document.addEventListener("click", (e) => {
@@ -130,7 +163,8 @@ function drawSide() {
   $("char-sub").textContent = [S.class, G.steps.guide.ascendancy && `${G.steps.guide.ascendancy} build`].filter(Boolean).join(" · ");
   $("level").textContent = S.level ?? "?";
   $("zone").textContent = S.zone || "?";
-  $("zone-sub").textContent = actTitle(S.act) + (S.area_level ? ` · area level ${S.area_level}` : "");
+  const lv = levelText(actData(S.act));
+  $("zone-sub").textContent = `Act ${S.act ?? "?"}` + (lv ? ` (${lv.replace("Level ", "")})` : "") + (S.area_level ? ` · area level ${S.area_level}` : "");
   const gap = $("gap"), g = S.level_gap;
   if (g == null) gap.style.display = "none";
   else {
@@ -263,6 +297,7 @@ async function refresh() {
       PAGES.forEach((draw) => { try { draw(); } catch (err) { console.error(err); } });
       if (window.treeNeedsReload) treeNeedsReload();
       tween();
+      if (tipFor && !tipFor.isConnected) hideTip();
     }
     $("conn").textContent = "Live"; $("conn").className = "conn ok";
   } catch (e) {
@@ -352,4 +387,10 @@ const ownsSup = (skill, sup) => S.owned.supports.includes(`${skill}/${sup}`);
 
 function chain(skills) {
   return `<div class="chain">${skills.map((s, i) => `${i ? '<span class="arrow">&rsaquo;</span>' : ""}<span class="c">${img(skillArt(s), s, "gemph")}${esc(s)}</span>`).join("")}</div>`;
+}
+
+// an act's character levels as the guide gives them: "Level 15-30", "Level 52+"
+function levelText(a) {
+  const [lo, hi] = Array.isArray(a?.level_range) ? a.level_range : [];
+  return lo == null ? "" : hi == null ? `Level ${lo}+` : `Level ${lo}-${hi}`;
 }

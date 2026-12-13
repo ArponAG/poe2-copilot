@@ -12,3 +12,13 @@ guide/*/source.json
 
 # guide snapshots (tools/guide_snapshot.py): the author's text, not for the repo
 guide/*/raw/
+
+# installer build output (installer/build.ps1)
+build/
+dist/
+
+# AI tool files stay local
+AGENTS.md
+CLAUDE.md
+.claude/
+PLAN.md

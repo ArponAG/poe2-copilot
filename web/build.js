@@ -67,7 +67,7 @@ function drawSync() {
     actOptsFor = G.folder;
     $("act").innerHTML = `<option value="">My act</option>` + G.steps.acts.map((x) => `<option value="${x.act}">Act ${x.act}</option>`).join("");
   }
-  const key = sy.source + sy.saved_at;
+  const key = sy.source + sy.saved_at + "|" + (S.guide_folder || "");  // a new guide means a new comparison
   if (syncSeen !== null && key !== syncSeen && sy.source) loadLastReport();
   syncSeen = key;
 }
@@ -109,9 +109,10 @@ function bar(label, have, total, href) {
 // what to fix, most important first
 function fixList(r, guideGems) {
   const out = [];
-  if (r.class_mismatch) out.push({ tone: "bad", icon: KIND_SVG.tip, title: `This character is a ${r.mine.class}, the guide is for a ${r.guide.class}`, detail: "Most of this check won't fit. Pick a guide for your class on the Guide page.", href: "#guide", cta: "Guides" });
+  if (!r.class_mismatch && r.ascendancy_mismatch && r.mine.ascendancy) out.push({ tone: "warn", icon: KIND_SVG.tip, title: `You are ${/^[aeiou]/i.test(r.mine.ascendancy) ? "an" : "a"} ${r.mine.ascendancy}. The guide takes ${r.guide.ascendancy}`, detail: "Skills, supports and the passive tree still fit your class. The guide's ascendancy picks won't.", href: "#guide", cta: "Guides" });
+  if (r.class_mismatch) out.push({ tone: "bad", icon: KIND_SVG.tip, title: `This character is ${/^[aeiou]/i.test(r.mine.class || "") ? "an" : "a"} ${r.mine.class}. The guide is for ${/^[aeiou]/i.test(r.guide.class || "") ? "an" : "a"} ${r.guide.class}`, detail: "Most of this check won't fit. Pick a guide for your class on the Guide page.", href: "#guide", cta: "Guides" });
   for (const s of r.skills) {
-    if (s.extra_supports.length) out.push({ tone: "bad", pair: [s.skill, s.missing_supports[0] || s.extra_supports[0]], title: `${s.extra_supports.join(", ")} in ${s.skill} isn't in the guide`, detail: s.missing_supports.length ? `Swap it for ${s.missing_supports[0]}.` : "Swap it for one of the guide's supports when you can.", href: "#skills", cta: "Skills" });
+    if (s.extra_supports.length) out.push({ tone: "bad", pair: [s.skill, s.missing_supports[0] || s.extra_supports[0]], title: `${s.extra_supports.join(" and ")} in ${s.skill} ${s.extra_supports.length > 1 ? "aren't" : "isn't"} in the guide`, detail: s.missing_supports.length ? `Swap ${s.extra_supports.length > 1 ? "them" : "it"} for ${s.missing_supports.slice(0, s.extra_supports.length).join(" and ")}.` : "Swap it for one of the guide's supports when you can.", href: "#skills", cta: "Skills" });
   }
   for (const s of r.skills) {
     if (s.have && s.missing_supports.length) out.push({ tone: "", pair: [s.skill, s.missing_supports[0]], title: `Socket ${s.missing_supports.join(" and ")} in ${s.skill}`, detail: `${s.skill} has ${(guideGems[s.skill]?.length || s.missing_supports.length) - s.missing_supports.length} of its ${guideGems[s.skill]?.length || s.missing_supports.length} guide supports.`, href: "#skills", cta: "Skills" });
@@ -151,7 +152,7 @@ function drawReport(r) {
 
   const asc = r.mine.ascendancy
     ? (r.ascendancy_mismatch ? `<span class="tag bad">${esc(r.mine.ascendancy)}, guide: ${esc(r.guide.ascendancy)}</span>` : `<span class="tag good">${esc(r.mine.ascendancy)}</span>`)
-    : `<span class="tag">Ascendancy: ${esc(r.guide.ascendancy || "none")} in act 2</span>`;
+    : `<span class="tag">Ascendancy: ${esc(r.guide.ascendancy || "none")}${firstAscAct() ? ` in act ${firstAscAct()}` : ""}</span>`;
   const fixes = fixList(r, guideGems);
   const verdict = score >= 0.9 ? "On track with the guide" : score >= 0.6 ? "Close. A few things to fix" : "Behind the guide";
 
@@ -194,6 +195,7 @@ function drawReport(r) {
           <div class="bp-sk-main"><b>${esc(s.skill)}</b>${s.have ? "" : `<span class="tag warn">Not yet</span>`}
             <div class="bp-sups">${sup || `<span class="hint">No supports in the guide</span>`}</div></div></div>`;
       }).join("")}
+      ${(r.skills_other_ascendancy || []).length ? `<div class="bp-extra"><span class="hint">From the ${esc(r.guide.ascendancy)} ascendancy, not yours, so not counted</span>${r.skills_other_ascendancy.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}
       ${r.skills_extra.length ? `<div class="bp-extra"><span class="hint">Also socketed, not in the guide</span>${r.skills_extra.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}</div>
     </div>
     <div class="col">
@@ -212,4 +214,9 @@ function drawReport(r) {
       </div>
     </div>
   </div>`;
+}
+
+// the act of the guide's first ascendancy pick, from its tree data
+function firstAscAct() {
+  return ((G?.tree?.acts || []).find((a) => (a.ascendancy || []).length) || {}).act || null;
 }
