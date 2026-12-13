@@ -8,7 +8,7 @@ A local web app for Path of Exile 2 that follows a build guide while you play an
 
 ## Install
 
-1. Download `PoE2-Copilot-Setup-<version>.exe` from [Releases](https://github.com/ArponAG/poe2-copilot/releases/latest).
+1. Download `PoE2-Copilot-Setup-<version>.exe` from [Releases](https://github.com/ArponAG/poe2-copilot/releases).
 2. Run it. Windows may say "Windows protected your PC" because the app isn't signed: click **More info**, then **Run anyway**.
 3. Copilot opens in your browser and puts an icon in the tray (right-click it to open the page again or quit). It finds the game and your character by itself.
 4. Pick a guide on the **Guides** page, or search Mobalytics from there.
