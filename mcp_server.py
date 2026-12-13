@@ -153,7 +153,12 @@ def poe2_guide_act(act: int | None = None) -> dict:
         "act": a["act"], "title": a["title"], "level_range": a["level_range"],
         "steps": a["steps"], "gems": a["gems"], "support_order": aa.get("gem_order", []),
         "zones": [z["name"] + (" (town)" if z.get("town") else f" (area {z.get('area_level')})") for z in a["zones"]],
-        "playstyle": a.get("playstyle"), "tree_priority": a.get("tree_priority", []),
+        # the old hand-written rotation, only when the author's text has none (guide_sections.rotation)
+        "playstyle": None if ((a.get("sections") or {}).get("rotation") or {}).get("pack") else a.get("playstyle"),
+        "tree_priority": a.get("tree_priority", []),
+        # the author's text for this act: what to do on arrival, level-up and currency order,
+        # rotation for packs and bosses, a line per skill, gear focus per slot, tree and ascendancy reasons
+        "guide_sections": a.get("sections"),
         "gear": aa.get("equipment", {}), "gear_priorities": assets.get("gear_priorities", []),
         "gear_tip": assets.get("gear_tip"), "dagger_bases": steps.get("dagger_bases", []),
         "vendor_regex": steps.get("vendor_regex"), "gem_upgrade_priority": steps.get("gem_upgrade_priority", []),

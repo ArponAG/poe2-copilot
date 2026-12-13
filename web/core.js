@@ -68,8 +68,8 @@ window.addEventListener("scroll", () => ($("pop").style.display = "none"), true)
 
 // ---------- navigation ----------
 function showPage() {
-  let page = (location.hash || "#now").slice(1).split("/")[0];
-  if (!$("page-" + page)) { page = "now"; history.replaceState(null, "", "#now"); }  // old links, like #steps
+  let page = (location.hash || "#skills").slice(1).split("/")[0];
+  if (!$("page-" + page)) { page = "skills"; history.replaceState(null, "", "#skills"); }  // old links, like #now or #steps
   document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + page));
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.page === page));
   if (page === "tree" && window.loadTree) loadTree(curAct("tree"));
@@ -151,10 +151,9 @@ document.addEventListener("click", async (e) => {
 });
 
 function drawAlerts() {
-  const items = [...S.alerts].reverse();
+  // new alerts (level ups, zone tips, guide updates) pop up as toasts
   const fresh = lastAlertId === null ? [] : S.alerts.filter((a) => a.id > lastAlertId);
-  $("alerts").innerHTML = items.length ? items.map((a) => `<li class="${fresh.includes(a) ? "fresh" : ""}"><span class="t">${esc(a.time)}</span>
-    <span class="${a.kind === "warn" ? "warn" : ""}">${esc(a.text)}</span></li>`).join("") : `<li class="empty">Nothing yet. Level up or change zones.</li>`;
+  fresh.slice(-3).forEach((a) => toast(a.text));
   if (fresh.length) beep(fresh.some((a) => a.kind === "warn"));
   lastAlertId = S.alerts.length ? S.alerts[S.alerts.length - 1].id : lastAlertId ?? 0;
 }
@@ -210,7 +209,7 @@ function diffToasts() {
   if (!p || p.character !== S.character || !G) return;
   const out = [];
   if (p.level && S.level > p.level) out.push({ kind: "level", art: LEVEL_ART, title: `Level ${S.level}`,
-    sub: S.level_gap != null && S.level_gap < 0 ? `Still ${-S.level_gap} under the area` : "Check the Now page for what it unlocks" });
+    sub: S.level_gap != null && S.level_gap < 0 ? `Still ${-S.level_gap} under the area` : "Check the Skills page for what it unlocks" });
   const pg = p.live?.gem_levels || {};
   for (const [g, l] of Object.entries(S.live?.gem_levels || {}))
     if (pg[g] != null && l > pg[g]) out.push({ kind: "gem", art: img(skillArt(g) || gemArt(g), g, "gemph"), title: `${g} reached level ${l}` });
@@ -219,6 +218,9 @@ function diffToasts() {
     const [sk, sup] = k.split("/");
     out.push({ kind: "gem", art: pairArt(sk, sup), title: `${sup} socketed`, sub: `In ${sk}` });
   }
+  // an old skill the app asked you to remove is gone
+  for (const a of p.actions || []) if (a.kind === "drop_skill" && !S.owned.gems.includes(a.gem))
+    out.push({ kind: "done", art: CHECK_ART, title: `${a.gem} removed`, sub: "Its button is free for a new skill" });
   const dn = S.owned.nodes.length - p.owned.nodes.length;
   if (dn > 0) out.push({ kind: "tree", art: NODE_ART, title: dn === 1 ? "Passive point taken" : `${dn} passive points taken`, sub: S.gap?.tree?.guide_points ? `${S.gap.tree.have} of ${S.gap.tree.guide_points} guide points` : "" });
   const was = Object.fromEntries((p.act_steps || []).map((x) => [x.id, x.status]));
@@ -226,7 +228,7 @@ function diffToasts() {
   // new tips in "Do this next": what to do with a gem you picked up, gear in your bag, unspent points
   const tipKey = (a) => a.kind + ":" + a.title, had = new Set((p.actions || []).map(tipKey));
   for (const a of S.actions || []) {
-    if (!(["cut_gem", "level_gem", "cut_support", "passive"].includes(a.kind) || a.bag) || had.has(tipKey(a))) continue;
+    if (!(["cut_gem", "level_gem", "cut_support", "passive", "drop_skill"].includes(a.kind) || a.bag) || had.has(tipKey(a))) continue;
     const sub = a.kind === "passive" ? a.detail : a.bag ? (a.detail || "").split(". ")[0].replace(/\.?$/, ".") : a.uncut ? `For your ${a.uncut}.` : a.detail;
     out.push({ kind: a.kind === "passive" ? "tree" : "gem", art: typeof actionArt === "function" ? actionArt(a) : "", title: a.title, sub });
   }
@@ -246,15 +248,17 @@ let lastKey = "";
 async function refresh() {
   try {
     S = await (await fetch("/api/state")).json();
-    if (!G || G.folder !== S.guide_folder) { G = await (await fetch("/api/guide-data")).json(); lastKey = ""; drawGuide(); }
+    if (!G || G.folder !== S.guide_folder || (S.guide_version && G.version !== S.guide_version)) {
+      G = await (await fetch("/api/guide-data")).json();
+      G.version = S.guide_version;
+      lastKey = ""; drawGuide();
+    }
     diffToasts(); drawSide(); drawAlerts(); drawSync(); drawNotice();
     // redraw the rest only when something changed, so hover and scroll positions stay put
     const key = JSON.stringify([S.level, S.area_id, S.act, S.next, S.act_steps.map((s) => s.status), S.build?.saved_at, S.owned, pageAct,
       S.live?.uncut, S.live?.gem_levels, S.live?.gear, S.actions]);
     if (key !== lastKey) {
-      const actChanged = lastKey && JSON.parse(lastKey)[2] !== S.act;
       lastKey = key;
-      if (actChanged) drawRoute.scrolled = false;
       drawActTabs();
       PAGES.forEach((draw) => { try { draw(); } catch (err) { console.error(err); } });
       if (window.treeNeedsReload) treeNeedsReload();
@@ -295,15 +299,18 @@ function noticeItems() {
   if (gems) out.push({ page: "skills", kind: "gem", n: gems, text: `${gems} uncut gem${gems > 1 ? "s" : ""} to use`, sub: uses[0].title });
   const moves = acts.filter((a) => a.kind === "swap_support");
   if (moves.length) out.push({ page: "skills", kind: "gem", n: moves.length, text: moves.length > 1 ? `${moves.length} supports to fix` : moves[0].title, sub: "" });
+  const drops = acts.filter((a) => a.kind === "drop_skill");
+  if (drops.length) out.push({ page: "skills", kind: "gem", n: drops.length, text: drops.length > 1 ? `${drops.length} old skills to remove` : drops[0].title,
+    sub: drops.length > 1 ? drops.map((a) => a.gem).join(", ") : `The guide drops it in act ${S.act}` });
   const bag = acts.filter((a) => a.kind === "gear" && (/^(Equip|Identify|Wear)/.test(a.title) || a.stash));
   if (bag.length) out.push({ page: "gear", kind: "gear", n: bag.length, text: bag[0].title, sub: bag.length > 1 ? `and ${bag.length - 1} more you already own` : bag[0].stash ? "In your stash" : "From your bag" });
   const lv = acts.find((a) => a.kind === "level");
-  if (lv) out.push({ page: "now", kind: "warn", n: 0, text: lv.title, sub: "" });
+  if (lv) out.push({ page: "gear", kind: "warn", n: 0, text: lv.title, sub: "" });
   return out;
 }
 function drawNotice() {
   const items = noticeItems(), box = $("notice");
-  const page = (location.hash || "#now").slice(1);
+  const page = (location.hash || "#skills").slice(1);
   box.hidden = !items.length || page === "tree";
   const html = items.map((x) => `<a class="nt ${x.kind}" href="#${x.page}"><span class="nt-ico">${NOTICE_SVG[x.kind]}</span>
     <span class="nt-t"><b>${esc(x.text)}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ""}</span></a>`).join("");
@@ -321,3 +328,28 @@ function drawNotice() {
   });
 }
 window.addEventListener("hashchange", () => S && drawNotice());
+
+// ---------- shared gem helpers (used by Skills and the notice bar) ----------
+const UNCUT_SVG = '<svg viewBox="0 0 20 20"><path d="M10 2l6 4v8l-6 4-6-4V6z"/><path d="M10 2v16M4 6l12 8M16 6L4 14" opacity=".35"/></svg>';
+const NODE_SVG = '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/><circle cx="10" cy="10" r="2.2"/></svg>';
+function actionArt(a) {
+  const i = a.icon || {};
+  if (a.kind === "cut_support" && a.for) return pairArt(a.for, (a.choices?.[0]?.name) || i.name);
+  if (a.kind === "swap_support" && a.move_to) return pairArt(a.move_to, i.name);
+  if (a.kind === "swap_support" && a.for) return pairArt(a.for, a.to || i.name, "swap");
+  if (a.kind === "drop_skill") return `<span class="aa-drop">${img(skillArt(i.name), i.name, "gemph")}<i>&times;</i></span>`;
+  if (i.type === "skill") return img(skillArt(i.name), i.name, "gemph");
+  if (i.type === "support") return img(supportArt(i.name), i.name, "gemph");
+  if (i.type === "uncut") return `<span class="aa-svg gem">${UNCUT_SVG}</span>`;
+  if (i.type === "node") return `<span class="aa-svg tree">${NODE_SVG}</span>`;
+  if (i.type === "item") return `<span class="aa-svg gear">${KIND_SVG.gear}</span>`;
+  if (a.kind === "level") return `<span class="aa-svg warn">${KIND_SVG.level}</span>`;
+  return `<span class="aa-svg quest">${KIND_SVG[i.name] || KIND_SVG.tip}</span>`;
+}
+
+const ownsGem = (skill) => S.owned.gems.includes(skill) || (S.gap?.skills || []).some((x) => x.skill === skill && x.have);
+const ownsSup = (skill, sup) => S.owned.supports.includes(`${skill}/${sup}`);
+
+function chain(skills) {
+  return `<div class="chain">${skills.map((s, i) => `${i ? '<span class="arrow">&rsaquo;</span>' : ""}<span class="c">${img(skillArt(s), s, "gemph")}${esc(s)}</span>`).join("")}</div>`;
+}

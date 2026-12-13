@@ -80,6 +80,8 @@ class Progress:
         """'done', 'now' or 'later'."""
         if step["id"] in self.done or (self.extra_done and self.extra_done(step)):
             return "done"
+        if step.get("act", 0) > (self.act or 1):
+            return "later"  # a step of an act you haven't reached
         level = self.level or 0
         if "min_level" in step:
             return "done" if level >= step["min_level"] else "now"

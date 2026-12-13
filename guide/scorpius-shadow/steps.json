@@ -5,9 +5,10 @@
   "url": "https://mobalytics.gg/poe-2/builds/scorpius-shadow-league-starter",
   "class": "Shadow",
   "ascendancy": "Assassin",
-  "guide_updated_at": "2026-12-12T01:34:48Z",
-  "copied_on": "2026-12-12",
-  "status_note": "The author updates the guide live through launch. Act 5 and 6 are empty, the tree is not final, and quest rewards are not picked yet."
+  "guide_updated_at": "2026-12-12T22:06:32Z",
+  "copied_on": "2026-12-13",
+  "status_note": "The author updates the guide live through launch. Act 5 and 6 are empty, the tree is not final, and quest rewards are not picked yet.",
+  "loot_filter": "https://www.pathofexile.com/account/view-profile/Scorpius-4591/item-filters"
  },
  "acts": [
   {
@@ -205,8 +206,11 @@
    ],
    "gems": [
     {
+     "skill": "Shrapnel Trap",
+     "supports": []
+    },
+    {
      "skill": "Shroud",
-     "set": "set1",
      "level": 1,
      "supports": [
       "Conceal",
@@ -215,7 +219,6 @@
     },
     {
      "skill": "Viper Strike",
-     "set": "set1",
      "supports": [
       "Escalating Poison",
       "Brutality I"
@@ -223,32 +226,24 @@
     },
     {
      "skill": "Ethereal Knives",
-     "set": "set1",
      "supports": [
       "Retreat I"
      ]
     },
     {
      "skill": "Blade of Night",
-     "set": "set1",
      "supports": [
-      "Rapid Attacks I",
-      "Magnified Area I"
+      "Brutality I",
+      "Vampirism"
      ]
+    },
+    {
+     "skill": "Freezing Trap",
+     "supports": []
     },
     {
      "skill": "Jagged Edge",
      "spirit": 30,
-     "supports": []
-    },
-    {
-     "skill": "Freezing Trap",
-     "set": "set2",
-     "supports": []
-    },
-    {
-     "skill": "Shrapnel Trap",
-     "set": "set2",
      "supports": []
     }
    ],
@@ -257,8 +252,7 @@
     "Weak Points",
     "Concussive Attack",
     "From the Shadows",
-    "Eye for Trouble",
-    "Conservative Casting"
+    "Eye for Trouble"
    ],
    "playstyle": {
     "clear": [
@@ -274,6 +268,10 @@
      "Viper Strike"
     ],
     "boss_note": "Poison first, Shroud out, two Ethereal Knives from Stealth to stack Impales, then Viper Strike again to extract. Each extraction explodes on the poisoned target."
+   },
+   "requirements": {
+    "str": 10,
+    "dex": 25
    }
   },
   {
@@ -409,11 +407,19 @@
     {
      "id": "a2-ascendancy-1",
      "kind": "ascendancy",
-     "text": "Do your first Assassin ascendancy as soon as it's available (Prospero's Blade)",
+     "text": "Do your first Assassin ascendancy as soon as it's available",
      "trigger": {
       "area_id": "G2_13"
      },
      "short": "First ascendancy"
+    },
+    {
+     "id": "a2-auto-bloodstalker",
+     "kind": "ascendancy",
+     "gem": "Bloodstalker",
+     "node": "First Blood",
+     "text": "Take First Blood in your ascendancy to get Bloodstalker",
+     "short": "Take First Blood"
     }
    ],
    "gems": [
@@ -422,7 +428,15 @@
      "level": 1,
      "supports": [
       "Conceal",
-      "Second Wind I"
+      "Rapid Attacks I"
+     ]
+    },
+    {
+     "skill": "Blade of Night",
+     "supports": [
+      "Brutality II",
+      "Vampirism",
+      "Rapid Attacks I"
      ]
     },
     {
@@ -441,27 +455,11 @@
      ]
     },
     {
-     "skill": "Blade of Night",
-     "supports": [
-      "Rapid Attacks I",
-      "Magnified Area I",
-      "Vampirism"
-     ]
-    },
-    {
-     "skill": "Shadow Assault",
-     "supports": [
-      "Rapid Attacks I"
-     ]
-    },
-    {
-     "skill": "Whispers of the Damned",
-     "supports": [
-      "Magnified Area I"
-     ]
-    },
-    {
      "skill": "Jagged Edge",
+     "supports": []
+    },
+    {
+     "skill": "Bloodstalker",
      "supports": []
     }
    ],
@@ -471,7 +469,8 @@
     "Concussive Attack",
     "From the Shadows",
     "Eye for Trouble",
-    "Lasting Anguish",
+    "Blinding Strike",
+    "Dizzying Sweep",
     "Killer Instinct"
    ],
    "playstyle": {
@@ -490,6 +489,10 @@
      "Viper Strike"
     ],
     "boss_note": "Engulf with Blade of Night, Shadow Extraction makes a Shade, then Stealth, stack Impales, warcry, and extract. More Shades mean more hits."
+   },
+   "requirements": {
+    "str": 15,
+    "dex": 35
    }
   },
   {
@@ -628,63 +631,84 @@
      "kind": "tip",
      "text": "Check Darkness before you Ambush. Save a full bar for rares",
      "short": "Save Darkness for rares"
+    },
+    {
+     "id": "a3-auto-duplicity",
+     "kind": "gem",
+     "gem": "Duplicity",
+     "text": "Get Duplicity (added from the guide)",
+     "short": "Get Duplicity"
     }
    ],
    "gems": [
     {
      "skill": "Shroud",
+     "level": 10,
      "supports": [
       "Conceal",
-      "Second Wind I"
-     ]
-    },
-    {
-     "skill": "Viper Strike",
-     "supports": [
-      "Escalating Poison",
-      "Brutality I",
-      "Deadly Poison I"
-     ]
-    },
-    {
-     "skill": "Ethereal Knives",
-     "supports": [
-      "Retreat I",
-      "Brutality II"
-     ]
-    },
-    {
-     "skill": "Blade of Night",
-     "supports": [
-      "Rapid Attacks II",
-      "Magnified Area I",
-      "Vampirism"
-     ]
-    },
-    {
-     "skill": "Shadow Extraction",
-     "supports": [
-      "Impaling Blade I"
-     ]
-    },
-    {
-     "skill": "Shadow Assault",
-     "supports": [
-      "Rapid Attacks II"
-     ]
-    },
-    {
-     "skill": "Whispers of the Damned",
-     "supports": [
       "Magnified Area I"
      ]
     },
     {
+     "skill": "Blade of Night",
+     "level": 10,
+     "supports": [
+      "Brutality II",
+      "Vampirism",
+      "Rapid Attacks II"
+     ]
+    },
+    {
+     "skill": "Ethereal Knives",
+     "level": 10,
+     "supports": [
+      "Brutality II",
+      "Retreat II",
+      "Chain I"
+     ]
+    },
+    {
+     "skill": "Shadow Assault",
+     "level": 10,
+     "supports": [
+      "Concentrated Area",
+      "Crescendo I",
+      "Rapid Attacks I"
+     ]
+    },
+    {
+     "skill": "Bloodstalker",
+     "supports": [
+      "Conceal",
+      "Retreat I"
+     ]
+    },
+    {
+     "skill": "Duplicity",
+     "level": 10,
+     "supports": []
+    },
+    {
      "skill": "Grim Bargain",
+     "level": 11,
      "supports": []
     }
    ],
-   "tree_priority": [],
+   "tree_priority": [
+    "Nimble Hands",
+    "Weak Points",
+    "Concussive Attack",
+    "From the Shadows",
+    "Eye for Trouble",
+    "Blinding Strike",
+    "Dizzying Sweep",
+    "Killer Instinct",
+    "Stylebender",
+    "A Debt to Darkness",
+    "Dissimulation",
+    "Tenfold Attacks",
+    "Oath of the Brotherhood"
+   ],
    "playstyle": {
     "clear": [
      "Shroud",
@@ -702,6 +726,11 @@
      "Shadow Assault"
     ],
     "boss_note": "Full rotation. When a boss is heavy-stunned, stop setting up and spam your hardest hitter."
+   },
+   "requirements": {
+    "str": 10,
+    "dex": 40,
+    "int": 15
    }
   },
   {
@@ -807,11 +836,11 @@
     {
      "id": "a4-kris-knife",
      "kind": "gear",
-     "text": "Upgrade to Kris Knives",
+     "text": "Upgrade to Phantom Kris daggers at level 49 (the guide calls them Kris Knives)",
      "trigger": {
       "level": 49
      },
-     "short": "Kris Knives"
+     "short": "Phantom Kris"
     },
     {
      "id": "a4-eclipse",
@@ -839,54 +868,77 @@
    "gems": [
     {
      "skill": "Shroud",
+     "level": 12,
      "supports": [
       "Conceal",
-      "Second Wind II"
-     ]
-    },
-    {
-     "skill": "Ethereal Knives",
-     "supports": [
-      "Retreat II",
-      "Brutality II"
+      "Magnified Area I",
+      "Rapid Attacks I"
      ]
     },
     {
      "skill": "Blade of Night",
+     "level": 12,
      "supports": [
-      "Rapid Attacks II",
-      "Magnified Area I",
-      "Vampirism"
+      "Brutality II",
+      "Vampirism",
+      "Rapid Attacks I",
+      "Heavy Swing"
      ]
     },
     {
-     "skill": "Shadow Extraction",
+     "skill": "Ethereal Knives",
+     "level": 12,
      "supports": [
-      "Impaling Blade II",
-      "Rapid Attacks II"
+      "Brutality II",
+      "Retreat II",
+      "Chain I"
      ]
     },
     {
      "skill": "Shadow Assault",
+     "level": 13,
      "supports": [
-      "Rapid Attacks II",
-      "Brutality II"
+      "Concentrated Area",
+      "Crescendo II",
+      "Rapid Attacks I"
      ]
     },
     {
-     "skill": "Whispers of the Damned",
-     "supports": []
-    },
-    {
      "skill": "Grim Bargain",
+     "level": 13,
      "supports": []
     },
     {
-     "skill": "Eclipse",
+     "skill": "Duplicity",
+     "level": 12,
      "supports": []
+    },
+    {
+     "skill": "Bloodstalker",
+     "supports": [
+      "Conceal",
+      "Brutality II",
+      "Retreat II"
+     ]
     }
    ],
-   "tree_priority": [],
+   "tree_priority": [
+    "Nimble Hands",
+    "Weak Points",
+    "Concussive Attack",
+    "From the Shadows",
+    "Eye for Trouble",
+    "Blinding Strike",
+    "Dizzying Sweep",
+    "Killer Instinct",
+    "Oath of the Brotherhood",
+    "Stylebender",
+    "A Debt to Darkness",
+    "Dissimulation",
+    "Perandus Heirloom",
+    "Tenfold Attacks",
+    "Shatter Palm"
+   ],
    "playstyle": {
     "clear": [
      "Shroud",
@@ -904,6 +956,11 @@
      "Shadow Assault"
     ],
     "boss_note": "Once you have Eclipse: build Shades first, then Eclipse, then spam."
+   },
+   "requirements": {
+    "str": 20,
+    "dex": 45,
+    "int": 15
    }
   },
   {
@@ -941,11 +998,23 @@
    "level": 33
   },
   {
-   "base": "Kris Knife",
+   "base": "Phantom Kris",
    "level": 49
+  },
+  {
+   "base": "Parrying Dagger",
+   "level": 54
+  },
+  {
+   "base": "Charged Dirk",
+   "level": 58
+  },
+  {
+   "base": "Cinquedea",
+   "level": 61
   }
  ],
- "vendor_regex": "\"adds|mov|melee sk|ed phys|o max.*li|all ele\"",
+ "vendor_regex": "adds|mov|melee sk|ed phys|o max.*li|all ele",
  "gem_upgrade_priority": [
   "Blade of Night",
   "Viper Strike",
@@ -954,66 +1023,202 @@
  "ascendancy": {
   "class": "Assassin",
   "order": [
-   "Prospero's Blade"
+   "First Blood",
+   "Reaper's Touch"
   ],
   "candidates": [
-   "Lethal Venom",
-   "Dark Fortune",
-   "Reaper's Touch",
-   "Soul Collector",
-   "Prospero's Blade",
-   "Elusive Shade"
+   "Dark Fortune"
   ],
-  "note": "Only the first pick is set. The rest are the author's options, to be tested live."
+  "note": "The order from the guide's act 4 notes. Dark Fortune is the author's other option."
  },
  "quest_rewards": [
+  {
+   "act": 1,
+   "zone": "Clearfell",
+   "quest": "Beira of the Rotten Pack",
+   "free": true,
+   "pick": "+10% to Cold Resistance"
+  },
+  {
+   "act": 1,
+   "zone": "Hunting Grounds",
+   "quest": "The Crowbell",
+   "free": true,
+   "pick": "Grants Two Weapon Set Passive Skill Points"
+  },
+  {
+   "act": 1,
+   "zone": "Freythorn",
+   "quest": "The King in the Mists",
+   "free": true,
+   "pick": "+30 to Spirit"
+  },
+  {
+   "act": 1,
+   "zone": "Ogham Farmlands",
+   "quest": "Una's Hut",
+   "free": true,
+   "pick": "Grants Two Weapon Set Passive Skill Points"
+  },
+  {
+   "act": 1,
+   "zone": "Ogham Manor",
+   "quest": "Candlemass, the Living Rite",
+   "free": true,
+   "pick": "+20 to maximum Life"
+  },
+  {
+   "act": 2,
+   "zone": "Keth",
+   "quest": "Kabala, Constrictor Queen",
+   "free": true,
+   "pick": "Grants Two Weapon Set Passive Skill Points"
+  },
   {
    "act": 2,
    "zone": "Valley of the Titans",
    "quest": "Medallion",
-   "pick": null
+   "pick": "30% increased Charm Charges gained, +1 Charm Slot"
+  },
+  {
+   "act": 2,
+   "zone": "Deshar",
+   "quest": "Final Letter",
+   "free": true,
+   "pick": "Grants Two Weapon Set Passive Skill Points"
+  },
+  {
+   "act": 2,
+   "zone": "The Spires of Deshar",
+   "quest": "Sisters of Garukhan",
+   "free": true,
+   "pick": "+10% to Lightning Resistance"
+  },
+  {
+   "act": 3,
+   "zone": "Jungle Ruins",
+   "quest": "Mighty Silverfist",
+   "free": true,
+   "pick": "Grants Two Weapon Set Passive Skill Points"
   },
   {
    "act": 3,
    "zone": "The Venom Crypts",
    "quest": "Venom Draught",
-   "pick": null
+   "pick": "30% increased Elemental Ailment Threshold"
+  },
+  {
+   "act": 3,
+   "zone": "Jiquani's Machinarium",
+   "quest": "Blackjaw, the Remnant",
+   "free": true,
+   "pick": "+10% to Fire Resistance"
+  },
+  {
+   "act": 3,
+   "zone": "The Azak Bog",
+   "quest": "Ignagduk, the Bog Witch",
+   "free": true,
+   "pick": "+30 to Spirit"
+  },
+  {
+   "act": 3,
+   "zone": "The Molten Vault",
+   "quest": "The Molten Vault",
+   "free": true,
+   "pick": "Reforging Bench"
+  },
+  {
+   "act": 3,
+   "zone": "Aggorat",
+   "quest": "Blood Sacrifice",
+   "free": true,
+   "pick": "Grants Two Weapon Set Passive Skill Points"
+  },
+  {
+   "act": 4,
+   "zone": "Journey's End",
+   "quest": "Captain Hartlin",
+   "free": true,
+   "pick": "Two Weapon Set Passive Skill Points, Skill Gem(Lv 13), Delirium Drop"
   },
   {
    "act": 4,
    "zone": "Whakapanu Island",
    "quest": "Great White One",
-   "pick": null
+   "pick": "+30% increased Global Armour, Evasion and Energy Shield"
+  },
+  {
+   "act": 4,
+   "zone": "Eye of Hinekora",
+   "quest": "Navali's Rest",
+   "free": true,
+   "pick": "5% increased Maximum Mana"
+  },
+  {
+   "act": 4,
+   "zone": "Halls of the Dead",
+   "quest": "Yama The White",
+   "free": true,
+   "pick": "Grants Two Weapon Set Passive Skill Points"
   },
   {
    "act": 4,
    "zone": "Halls of the Dead",
    "quest": "Tawhoa's Test",
-   "pick": null
+   "pick": "Lightning Tattoo of Tawhoa: +5% to Lightning Resistance"
   },
   {
    "act": 4,
    "zone": "Abandoned Prison",
    "quest": "Goddess of Justice",
-   "pick": null
+   "pick": "30% increased Life Recovery from Flasks"
   },
   {
    "act": 4,
    "zone": "Halls of the Dead",
    "quest": "Tasalio's Test",
-   "pick": null
+   "pick": "Cold Tattoo of Tasalio: +5% to Cold Resistance"
   },
   {
    "act": 4,
    "zone": "Halls of the Dead",
    "quest": "Ngamahu's Test",
-   "pick": null
+   "pick": "Fire Tattoo of Ngamahu: +5% to Fire Resistance"
   },
   {
    "act": 4,
    "zone": "Halls of the Dead",
    "quest": "Tribal Medicine",
-   "pick": null
+   "pick": "Kaom's Lesson: +30% increased Global Armour, Evasion and Energy Shield"
+  },
+  {
+   "act": 5,
+   "zone": "Den of Pleasure",
+   "quest": "Theater of Flesh",
+   "free": true,
+   "pick": "Grants Two Weapon Set Passive Skill Points"
+  },
+  {
+   "act": 5,
+   "zone": "The Grand Arena",
+   "quest": "Thrax, Cyclops of Trarthus",
+   "free": true,
+   "pick": "Grants Two Weapon Set Passive Skill Points"
+  },
+  {
+   "act": 5,
+   "zone": "Blighted Crypt",
+   "quest": "Source of the Blight",
+   "free": true,
+   "pick": "+40 to Spirit"
+  },
+  {
+   "act": 6,
+   "zone": "Oriana's Dream",
+   "quest": "Church of the Fractured",
+   "free": true,
+   "pick": "Grants Two Weapon Set Passive Skill Points"
   }
  ],
  "golden_rule": "Stealth is your damage. Every rotation starts with Shroud. Keep Shroud at level 1 early, or it drains your mana.",

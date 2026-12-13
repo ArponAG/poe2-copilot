@@ -71,6 +71,48 @@ def base_of(item: dict) -> dict:
     return _load()[1].get(item.get("path") or "", {})
 
 
+def _vals(item: dict, prefix: str) -> list[list[float]]:
+    return [m.get("values") or [] for kind in ("implicit", "explicit") for m in item.get(kind) or []
+            if re.match(prefix + r"\d*_*$", m.get("id") or "")]
+
+
+def weapon_dps(item: dict | None) -> float | None:
+    """Damage per second from the base's damage and attack speed and the item's local mods,
+    the "compare TOTAL damage" the guide asks for. None when the base isn't known."""
+    if not item:
+        return None
+    b = base_of(item)
+    if not b.get("dmg") or not b.get("aps"):
+        return None
+    lo, hi = b["dmg"]
+    for v in _vals(item, "LocalAddedPhysicalDamage(TwoHand)?"):
+        if len(v) >= 2:
+            lo, hi = lo + v[0], hi + v[1]
+    inc = sum(v[0] for v in _vals(item, "LocalIncreasedPhysicalDamagePercent") if v)
+    phys = (lo + hi) / 2 * (1 + inc / 100)
+    ele = 0.0
+    for el in ("Fire", "Cold", "Lightning"):
+        for v in _vals(item, f"LocalAdded{el}Damage(TwoHand)?"):
+            ele += (v[0] + v[1]) / 2 if len(v) >= 2 else (1 + v[0]) / 2 if v else 0  # "Adds 1 to X" has one value
+    aps = b["aps"] * (1 + sum(v[0] for v in _vals(item, "LocalIncreasedAttackSpeed") if v) / 100)
+    return round((phys + ele) * aps, 1)
+
+
+def _base_ok(item: dict, dagger_bases: list, level: int) -> bool:
+    """A dagger at least as new as the guide's base for your level. A base the guide doesn't name
+    (Moon Dagger, level 20) counts by its own level."""
+    b = base_of(item)
+    names = [d["base"] for d in dagger_bases]
+    now = max([i for i, d in enumerate(dagger_bases) if d["level"] <= level], default=-1)
+    if not (b.get("c") == "Dagger" or item.get("base") in names):
+        return False
+    if now < 0:
+        return True
+    if item.get("base") in names:
+        return names.index(item["base"]) >= now
+    return (b.get("l") or 0) >= dagger_bases[now]["level"]
+
+
 def _wants(prio: str, slot: str, priorities: list) -> list[tuple[list[str], int]]:
     """[(stat families, weight)] the guide asks for in this slot, first line weighs most."""
     pr = next((p for p in priorities if p.get("slot") == prio), None)
@@ -98,13 +140,9 @@ def score(item: dict | None, slot: str, prio: str, priorities: list, dagger_base
     tot = sum(w for _, w in wants)
     got = sum(w for cats, w in wants if any(has(c) for c in cats))
     if slot.startswith("Weapon") and dagger_bases:
-        names = [d["base"] for d in dagger_bases]
-        now = max([i for i, d in enumerate(dagger_bases) if d["level"] <= level], default=-1)
-        is_dagger = b.get("c") == "Dagger" or item.get("base") in names
-        idx = names.index(item["base"]) if item.get("base") in names else -1
         w = len(wants) + 1
         tot += w
-        got += w if is_dagger and idx >= now else 0
+        got += w if _base_ok(item, dagger_bases, level) else 0
     s = got / tot if tot else 1.0
     if item.get("rarity") == "Normal" and not item.get("explicit"):
         s = min(s, 0.25)
@@ -116,11 +154,20 @@ def check(bag_gear: list, worn: dict, priorities: list, dagger_bases: list, leve
     verdict is equip, identify, wait, keep or sell."""
     out = []
     taken = set()
+    # the strongest weapon first, so it claims your weaker dagger's slot before a worse one does
+    bag_gear = sorted(bag_gear, key=lambda it: -(weapon_dps(it) or 0) if base_of(it).get("c") == "Dagger" else 0)
     for it in bag_gear:
         b = base_of(it)
         cls = b.get("c")
         row = {"base": it.get("base"), "rarity": it.get("rarity", "Normal"), "path": it.get("path"), "slot": None,
                "gains": [], "req_level": b.get("l"), "pos": it.get("pos"), "grid": it.get("grid")}
+        swap = (worn.get("Weapon 1 Swap") or {})
+        if cls == "TrapTool" and base_of(swap).get("c") == "TrapTool":
+            # the guide keeps a trap on weapon set 2 for Shrapnel Trap; one is enough
+            row.update(verdict="sell", title=f"Sell the {it.get('base')}",
+                       detail=f"You already have the {swap.get('base')} on weapon set 2, and the guide needs only one trap.")
+            out.append(row)
+            continue
         if cls not in SLOTS:
             row.update(verdict="sell", title=f"Sell the {it.get('base')}",
                        detail="Your build doesn't use this item type. It wants daggers, armour and jewellery.")
@@ -140,22 +187,33 @@ def check(bag_gear: list, worn: dict, priorities: list, dagger_bases: list, leve
             w = worn.get(s)
             ws, wc = score(w, s, prio, priorities, dagger_bases, level)
             cands.append((ws, s, w, wc))
-        ws, slot, w, wc = min(cands, key=lambda x: (x[0], x[1] in taken))
+        if cls == "Dagger" and all(weapon_dps(c[2]) for c in cands):
+            # the weaker dagger by damage, and a slot an earlier bag item didn't already claim
+            ws, slot, w, wc = min(cands, key=lambda x: (x[1] in taken, weapon_dps(x[2])))
+        else:
+            ws, slot, w, wc = min(cands, key=lambda x: (x[0], x[1] in taken))
         row["slot"] = slot
         gains = sorted(mine_cats - wc, key=list(CATS).index)
         loses = sorted(wc - mine_cats, key=list(CATS).index)
         row["gains"] = [CATS[c][0] for c in gains]
         too_high = (b.get("l") or 0) > level
         better = w is None or mine > ws + 0.1
+        # weapons: the guide says to compare total damage, so damage decides when both are known
+        dps, wdps = (weapon_dps(it), weapon_dps(w)) if slot.startswith("Weapon") else (None, None)
+        if dps and wdps:
+            better = dps > wdps * 1.05
+            row["dps"], row["worn_dps"] = dps, wdps
         if better and too_high:
             row.update(verdict="wait", title=f"Keep the {it.get('base')} for level {b['l']}",
                        detail=f"It's better than {('your ' + w['base']) if w else 'your empty ' + slot.lower() + ' slot'}, but the base needs level {b['l']}.")
         elif better:
             vs = f"the {w.get('base')} you wear" if w else f"your empty {slot.lower()} slot"
             why = []
-            if gains:
+            if row.get("dps"):
+                why.append(f"does about {round((row['dps'] / row['worn_dps'] - 1) * 100)}% more damage")
+            elif gains:
                 why.append("adds " + ", ".join(CATS[c][0] for c in gains))
-            if loses:
+            if loses and not row.get("dps"):
                 why.append("loses " + ", ".join(CATS[c][0] for c in loses))
             if not why and w is not None and slot.startswith("Weapon") and w.get("base") != it.get("base"):
                 why.append("is a newer dagger base")
@@ -166,7 +224,8 @@ def check(bag_gear: list, worn: dict, priorities: list, dagger_bases: list, leve
             taken.add(slot)
         else:
             row.update(verdict="sell", title=f"Sell the {it.get('base')}",
-                       detail=f"It's no better than the {w.get('base')} you wear." if w else "It has nothing the guide wants in this slot.")
+                       detail=(f"It does less damage than the {w.get('base')} you wear." if row.get("dps") and row["dps"] < row["worn_dps"]
+                               else f"It's no better than the {w.get('base')} you wear.") if w else "It has nothing the guide wants in this slot.")
         row["score"], row["worn_score"] = round(mine, 2), round(ws, 2)
         out.append(row)
     order = {"equip": 0, "identify": 1, "wait": 2, "keep": 3, "sell": 4}

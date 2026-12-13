@@ -237,9 +237,10 @@
   function drawTop(have, total) {
     const pas = (S?.actions || []).find((a) => a.kind === "passive");
     const free = pas ? +(pas.title.match(/\d+/) || [1])[0] : 0;
+    const spent = S?.gap?.tree?.spent || 0;
     const f = have / Math.max(1, total);
     return `<div class="tp-top">
-      <div class="tp-pts ${free ? "has" : ""}">${free ? `<b>${free}</b><span>${free === 1 ? "point" : "points"} to spend</span>` : `<span class="ok">${KIND_SVG.ascendancy}</span><span>All your points are spent</span>`}</div>
+      <div class="tp-pts ${free ? "has" : ""}">${free ? `<b>${free}</b><span>${free === 1 ? "point" : "points"} to spend</span>` : (spent ? `<b>${spent}</b><span title="The helper can't see quest points, so check the game for any left.">points spent</span>` : `<span>No points spent yet</span>`)}</div>
       <div class="tp-prog"><div><span>Guide tree</span><b>${have}<small> / ${total}</small></b></div><span class="tp-bar"><i style="width:${(f * 100).toFixed(1)}%"></i></span></div>
     </div>`;
   }

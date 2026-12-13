@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import socket
 import sys
 import threading
@@ -34,7 +35,8 @@ from poe2helper.pob import TREE_PATH, PobError, Tree, decode_code, parse_build
 from poe2helper.pobsync import PobSync
 from poe2helper.memsync import MemSync
 from poe2helper.advisor import next_actions, wishlist as gem_wishlist, tier_of
-from poe2helper.bagcheck import check as bag_check
+from poe2helper.bagcheck import check as bag_check, weapon_dps
+from poe2helper import trade
 from poe2helper.progress import Progress
 from poe2helper.treeview import tree_view
 from poe2helper.roadmap import roadmap
@@ -47,6 +49,7 @@ WEB = ROOT / "web"
 DATA = Path(os.getenv("POE2_DATA_DIR") or ROOT / "data")  # POE2_DATA_DIR is for testing
 UI_SETTINGS = DATA / "ui_settings.json"
 LAST_BUILD = DATA / "last_build.json"
+GUIDE_CHECKS = DATA / "guide_checks.json"
 ICON_CACHE = DATA / "icon_cache"
 ICON_BASE = "https://cdn.mobalytics.gg/assets/poe-2/images/game/"
 ICON_PATH = re.compile(r"^(Art/[\w/ .'-]+\.(webp|png|avif)|classes/header/[a-z-]+\.jpg)$")
@@ -63,6 +66,11 @@ class App:
         self.alert_id = 0
         self.tree = Tree()
         self.guide_status_cache = {}
+        self.update_lock = threading.Lock()
+        try:
+            self.guide_checks = json.loads(GUIDE_CHECKS.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.guide_checks = {}
         self.last_build = json.loads(LAST_BUILD.read_text(encoding="utf-8")) if LAST_BUILD.exists() else None
         self.owned = Owned(DATA / "owned.json", character)
         self.watcher = LogWatcher(log_path, DATA / "state.json", character, on_event=self.on_event)
@@ -82,19 +90,50 @@ class App:
             self.memsync.start()
         else:
             self.memsync.status.update(error="off (POE2_MEMORY_SYNC=0)")
+        if os.getenv("POE2_GUIDE_UPDATES", "1").strip() != "0":
+            threading.Thread(target=self._update_loop, daemon=True).start()
 
     # ---- guide and progress ------------------------------------------
     def use_guide(self, name: str):
         guide = load_guide(name)
         with self.lock:
             self.guide_name, self.guide = name, guide
+            self.guide_loaded = time.time()  # the page reloads the guide when this changes
             self.progress = Progress(guide, name, self.character, DATA / "progress.json")
             # a "cut this gem" step is done once you own the gem
-            self.progress.extra_done = lambda step: bool(step.get("gem")) and step["gem"] in self.owned.gems
+            self.progress.extra_done = self.step_done_by_itself
             self.progress.sync(self.watcher.state)
             self.progress.save()
         DATA.mkdir(exist_ok=True)
         UI_SETTINGS.write_text(json.dumps({"guide": name}), encoding="utf-8")
+
+    def step_done_by_itself(self, step: dict) -> bool:
+        """A step the game shows done: you own its gem, both daggers are at least the base it names,
+        or you hold an ascendancy node for the first ascendancy."""
+        if step.get("gem"):
+            from poe2helper.granted import node_taken
+            return step["gem"] in self.owned.gems or node_taken(step["gem"], self.owned.nodes, self.tree)
+        if step.get("kind") == "ascendancy" and "first" in step.get("text", "").lower():
+            return any(self.tree.is_ascendancy(n) for n in self.owned.nodes)
+        if step.get("kind") == "gear":
+            bases = self.guide.get("dagger_bases") or []
+            named = [b for b in bases if b["base"].lower() in step.get("text", "").lower()]
+            live = self.memsync.live if self.memsync.status.get("running") else {}
+            worn = [(live.get("gear") or {}).get(s) for s in ("Weapon 1", "Weapon 2")]
+            if named and all(worn):
+                from poe2helper.bagcheck import _base_ok
+                return all(_base_ok(w, bases, named[0]["level"]) for w in worn)
+        return False
+
+    def gear_priorities(self, act: int) -> list:
+        """What to look for on each slot: the author's list for this act (or the newest earlier act
+        that has one), else the guide-wide list in assets.json."""
+        for a in sorted((a for a in self.guide.get("acts", []) if a["act"] <= (act or 1)), key=lambda a: -a["act"]):
+            sec = a.get("sections") or {}
+            slots = None if sec.get("draft") else (sec.get("gear") or {}).get("slots")
+            if slots:
+                return [{"slot": x["slot"], "note": x.get("note", ""), "stats": x["stats"]} for x in slots]
+        return (self.guide_data().get("assets") or {}).get("gear_priorities") or []
 
     def guide_data(self) -> dict:
         folder = GUIDE_DIR / self.guide_name
@@ -106,7 +145,10 @@ class App:
         except (OSError, ValueError):
             icons = {}
         skills, sups = assets.setdefault("skills", {}), assets.setdefault("supports", {})
+        # every skill the guide has, had, or that you own (a gem the author dropped still needs its picture)
         names = {g["skill"] for a in self.guide.get("acts", []) for g in a.get("gems", [])}
+        names |= set(skills) | set(self.owned.gems) | {s.get("gem") for a in self.guide.get("acts", []) for s in a.get("steps", []) if s.get("gem")}
+        names.discard(None)
         for name in names:
             art = skills.setdefault(name, {})
             if not art.get("icon") and icons.get(name):
@@ -155,6 +197,9 @@ class App:
             st, p = dict(self.watcher.state), self.progress
             act = p.act_data()
             level, area_level = st.get("level"), st.get("area_level")
+            # towns and hideouts have no monsters, so being under their level means nothing
+            aid = st.get("area_id") or ""
+            safe = aid.endswith("_town") or aid.startswith("Hideout") or p.zones.get(aid, {}).get("town", False)
             out = {
                 "character": self.character,
                 "class": st.get("class"),
@@ -163,13 +208,15 @@ class App:
                 "area_id": st.get("area_id"),
                 "area_level": area_level,
                 "area_act": st.get("act"),
-                "level_gap": (level - area_level) if level and area_level else None,
+                "level_gap": (level - area_level) if level and area_level and not safe else None,
                 "act": act["act"],
                 "next": [self.step_json(s, stt) for s, stt in p.next_steps(6)],
                 "act_steps": [self.step_json(s, stt) for s, stt in p.act_steps()],
                 "visited": sorted(p.visited),
                 "alerts": list(self.alerts),
                 "guide_folder": self.guide_name,
+                # changes when the author updates the guide and when the helper rewrites its files
+                "guide_version": f'{self.guide["guide"].get("guide_updated_at")}|{self.guide_loaded:.0f}',
                 "guides": available_guides(),
                 "build": self.build_summary(),
                 "gap": self.gap(),
@@ -187,14 +234,14 @@ class App:
             try:
                 live = out["live"] or {}
                 out["bag_check"] = bag_check(live.get("bag_gear") or [], live.get("gear") or {},
-                                             (self.guide_data().get("assets") or {}).get("gear_priorities") or [],
+                                             self.gear_priorities(out["act"]),
                                              self.guide.get("dagger_bases") or [], level or 1)
             except Exception as e:
                 out["bag_check"], out["bag_check_error"] = [], str(e)
             # gear in stash tabs you've opened: only the pieces worth wearing
             try:
                 rows = bag_check(live.get("stash_gear") or [], live.get("gear") or {},
-                                 (self.guide_data().get("assets") or {}).get("gear_priorities") or [],
+                                 self.gear_priorities(out["act"]),
                                  self.guide.get("dagger_bases") or [], level or 1)
                 src = {(x.get("path"), x.get("base")): x for x in live.get("stash_gear") or []}
                 for r in rows:
@@ -283,7 +330,8 @@ class App:
         with self.lock:
             news = [f"gem {g}" for g in sorted(self.owned.gems - before_gems)]
             news += [f"support {s.replace('/', ' on ')}" for s in sorted(self.owned.supports - before_sup)]
-            news += [f"passive {self.tree.name(n)}" for n in sorted(self.owned.nodes - before_nodes)]
+            cls = build.class_name or self.watcher.state.get("class") or ""
+            news += [f"passive {self.tree.name(n, cls)}" for n in sorted(self.owned.nodes - before_nodes)]
         if news:
             self.add_alert("sync", "Got " + ", ".join(news))
 
@@ -299,12 +347,17 @@ class App:
         asc = g.get("ascendancy", "")
         info = self.guide.get("ascendancy", {})
         nodes = []
+        # the author's reason for each pick, from the newest act's tree text that mentions it
+        why = {}
+        for a in sorted(self.guide.get("acts", []), key=lambda a: a["act"]):
+            for r in ((a.get("sections") or {}).get("tree") or {}).get("ascendancy") or []:
+                why[r["name"]] = r["why"]
         for nid, n in self.tree.nodes.items():
             if n.get("ascendancy") == asc and (n.get("notable") or n.get("keystone")):
                 nodes.append({"id": nid, "name": n["name"], "icon": n.get("icon"), "stats": n.get("stats", []),
                               "taken": nid in self.owned.nodes,
                               "pick": info.get("order", []).index(n["name"]) + 1 if n["name"] in info.get("order", []) else None,
-                              "candidate": n["name"] in info.get("candidates", [])})
+                              "candidate": n["name"] in info.get("candidates", []), "why": why.get(n["name"])})
         nodes.sort(key=lambda x: (x["pick"] is None, x["pick"] or 0, not x["candidate"], x["name"]))
         banner = f"classes/header/{g.get('class', '').lower()}-{asc.lower()}.jpg" if asc else None
         return {"class": g.get("class"), "ascendancy": asc, "banner": banner, "nodes": nodes,
@@ -312,14 +365,15 @@ class App:
 
     # ---- guide re-pull (data copied with the bookmark) -----------------
     def guide_import(self, raw) -> dict:
-        # a Maxroll link (or planner id) is fetched; anything else is the Mobalytics bookmark's JSON
+        # a Mobalytics or Maxroll link is fetched; anything else is the Mobalytics bookmark's JSON
         text = raw.strip() if isinstance(raw, str) else ""
         if text and not text.startswith("{"):
             if "mobalytics" in text:
-                raise ValueError("Mobalytics doesn't let the app open its pages. Open the guide in your browser, click the "
-                                 "PoE2 Copilot bookmark, then paste here.")
-            payload = maxroll.fetch(text)
-            new = maxroll.parse(payload)
+                payload = mobalytics.fetch(text)
+                new = mobalytics.parse(payload)
+            else:
+                payload = maxroll.fetch(text)
+                new = maxroll.parse(payload)
         else:
             payload = json.loads(raw) if isinstance(raw, str) else raw
             new = mobalytics.parse(payload)
@@ -337,13 +391,14 @@ class App:
         d["folder"] = target
         return d
 
-    def guide_import_apply(self) -> dict:
+    def guide_import_apply(self, use: bool = True) -> dict:
         p = getattr(self, "pending_import", None)
         if not p:
             raise ValueError("Paste the guide data first.")
         mobalytics.apply(GUIDE_DIR / p["folder"], p["new"], p["payload"])
         self.pending_import = None
-        self.use_guide(p["folder"])
+        if use or p["folder"] == self.guide_name:
+            self.use_guide(p["folder"])
         return {"ok": True, "folder": p["folder"]}
 
     def history_json(self) -> dict:
@@ -369,6 +424,134 @@ class App:
         return tree_view(self.tree, TREE_PATH, GUIDE_DIR / self.guide_name / "tree.json", act, cls, mine)
 
     # ---- guide update -------------------------------------------------
+    def _fetch_guide(self, url: str) -> tuple[dict, dict]:
+        if "mobalytics" in url:
+            payload = mobalytics.fetch(url)
+            return mobalytics.parse(payload), payload
+        payload = maxroll.fetch(url)
+        return maxroll.parse(payload), payload
+
+    def update_guide(self, name: str | None = None) -> dict:
+        """Download the guide again and apply it when the author changed it. Old files go to data/guide_backups."""
+        name = name or self.guide_name
+        with self.update_lock:
+            try:
+                g = load_guide(name)["guide"]
+            except GuideError as e:
+                return {"folder": name, "error": str(e)}
+            url = g.get("url") or ""
+            if not re.search(r"mobalytics|maxroll", url):
+                res = {"folder": name, "error": "This guide has no Mobalytics or Maxroll link, so it can't update."}
+            else:
+                try:
+                    new, payload = self._fetch_guide(url)
+                    d = mobalytics.diff(GUIDE_DIR / name, new)
+                    changed = [a["act"] for a in d.get("acts", []) if a.get("changed")]
+                    if changed or d.get("changed"):
+                        stamp = time.strftime("%Y%m%d-%H%M%S")
+                        back = DATA / "guide_backups" / name / stamp
+                        back.mkdir(parents=True, exist_ok=True)
+                        for f in ("steps.json", "tree.json", "assets.json"):
+                            if (GUIDE_DIR / name / f).exists():
+                                shutil.copy2(GUIDE_DIR / name / f, back / f)
+                        mobalytics.apply(GUIDE_DIR / name, new, payload)
+                        res = {"folder": name, "updated": True, "acts": changed, "updated_at": new.get("updated_at"),
+                               # the author saved a new version, or the app read the same one differently
+                               "by_author": (d.get("updated") or {}).get("old") != new.get("updated_at")}
+                        if name == self.guide_name:
+                            self.use_guide(name)
+                    else:
+                        res = {"folder": name, "updated": False, "updated_at": new.get("updated_at")}
+                except Exception as e:
+                    res = {"folder": name, "error": f"Couldn't download the guide: {e}"}
+            res["checked_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            self.guide_checks[name] = res
+            self.guide_status_cache.clear()
+            DATA.mkdir(exist_ok=True)
+            GUIDE_CHECKS.write_text(json.dumps(self.guide_checks, indent=1), encoding="utf-8")
+            return res
+
+    def _update_loop(self):
+        """Every hour, update each saved guide that has a link."""
+        time.sleep(60)
+        while True:
+            for name in available_guides():
+                res = self.update_guide(name)
+                if res.get("updated"):
+                    acts = ", ".join(str(a) for a in res.get("acts", []))
+                    with self.lock:
+                        what = f"Guide {name} updated by its author" if res.get("by_author") else f"Guide {name} read again with changes"
+                        self.add_alert("guide", what + (f" (act {acts})" if acts else ""))
+            time.sleep(3600)
+
+    def trade_search(self, body: dict) -> dict:
+        """Cheapest items on the trade site with the guide's stats for one slot (poe2helper/trade.py)."""
+        slot = str(body.get("slot") or "")
+        cats = [c for c in body.get("cats") or [] if c in trade.STATS][:6]
+        league = str(body.get("league") or "") or trade.leagues()[0]
+        level = int(self.watcher.state.get("level") or 1)
+        live = self.memsync.live if self.memsync.status.get("running") else {}
+        mine = ((live or {}).get("gear") or {}).get(slot)
+        dps = weapon_dps(mine) if mine and slot.startswith("Weapon") else None
+        last = getattr(self, "last_weapon_dps", {})
+        if dps:
+            last[slot] = dps
+            self.last_weapon_dps = last
+        elif slot.startswith("Weapon") and last.get(slot):
+            dps = last[slot]  # the game is closed: the damage of the dagger you wore last
+        if slot.startswith("Weapon") and not dps:
+            # game closed: beat a plain copy of the dagger base the guide wants for your level
+            from poe2helper.bagcheck import _load
+            bases = _load()[1]
+            want = [d for d in self.guide.get("dagger_bases", []) if d.get("level", 99) <= level]
+            if want:
+                path = next((p for p, b in bases.items() if b.get("n") == want[-1]["base"] and b.get("dmg")), None)
+                plain = weapon_dps({"path": path}) if path else None
+                dps = plain / 1.1 if plain else None  # trade.build_query adds 10%; a plain base is the floor
+        cls = self.guide["guide"].get("class") or self.watcher.state.get("class") or ""  # the base class, not "Assassin"
+        # the weapon type: what you hold, else the guide's item for the slot, else its dagger path
+        from poe2helper.bagcheck import _load, base_of
+        bases = _load()[1]
+        by_name = {b.get("n"): b for b in bases.values()}
+        weapon_class, defence = "", ""
+        if mine:
+            b = base_of(mine) or by_name.get(mine.get("base"), {})
+            if slot.startswith("Weapon"):
+                weapon_class = b.get("c", "")
+            else:  # the armour type you already wear
+                defence = next((k for k, f in (("ev", "evasion"), ("ar", "armour"), ("es", "energy_shield")) if b.get(f)), "")
+        if slot.startswith("Weapon") and not weapon_class:
+            eq_key = "mainHand" if slot == "Weapon 1" else "offHand"
+            assets = self.guide_data().get("assets") or {}
+            for a in sorted(assets.get("acts", []), key=lambda a: -a.get("act", 0)):
+                it = (a.get("equipment") or {}).get(eq_key) or {}
+                if by_name.get(it.get("name"), {}).get("c"):
+                    weapon_class = by_name[it["name"]]["c"]
+                    break
+            if not weapon_class and self.guide.get("dagger_bases"):
+                weapon_class = "Dagger"
+        if slot.startswith("Weapon") and weapon_class and not dps:
+            # no dagger path and no worn weapon: beat the best plain base of this weapon type at your level
+            plain = [weapon_dps({"path": p}) for p, b in bases.items()
+                     if b.get("c") == weapon_class and b.get("dmg") and (b.get("l") or 1) <= level]
+            plain = [x for x in plain if x]
+            if plain:
+                dps = max(plain) / 1.1
+        return trade.search(league, slot, cats, level, dps, cls, weapon_class, defence)
+
+    def guides_json(self) -> dict:
+        out = []
+        for name in available_guides():
+            try:
+                g = load_guide(name)["guide"]
+            except GuideError:
+                continue
+            out.append({"folder": name, "name": g.get("name") or name, "author": g.get("author"), "class": g.get("class"),
+                        "ascendancy": g.get("ascendancy"), "url": g.get("url"), "updated_at": g.get("guide_updated_at"),
+                        "copied_on": g.get("copied_on"), "current": name == self.guide_name,
+                        "check": self.guide_checks.get(name)})
+        return {"guides": out}
+
     def guide_status(self) -> dict:
         """Ask Mobalytics when the guide was last updated (cached 30 minutes)."""
         url = self.guide["guide"].get("url", "")
@@ -462,6 +645,13 @@ def make_handler(app: App):
                     return self.send_json(app.ascendancy())
                 if path == "/api/guide-status":
                     return self.send_json(app.guide_status())
+                if path == "/api/trade/leagues":
+                    try:
+                        return self.send_json({"leagues": trade.leagues()})
+                    except trade.TradeError as e:
+                        return self.send_json({"error": str(e), "leagues": []})
+                if path == "/api/guides":
+                    return self.send_json(app.guides_json())
                 if path.startswith("/icon/"):
                     got = get_icon(unquote(path[len("/icon/"):]))
                     return self.send(200, *got, cache=True) if got else self.send(404, b"", "text/plain")
@@ -498,7 +688,17 @@ def make_handler(app: App):
                 if self.path == "/api/guide-import":
                     return self.send_json(app.guide_import(body.get("data")))
                 if self.path == "/api/guide-import/apply":
-                    return self.send_json(app.guide_import_apply())
+                    return self.send_json(app.guide_import_apply(use=body.get("use", True) is not False))
+                if self.path == "/api/trade":
+                    try:
+                        return self.send_json(app.trade_search(body))
+                    except trade.TradeError as e:
+                        return self.send_json({"error": str(e)})
+                if self.path == "/api/guide-update":
+                    name = body.get("name") or None
+                    if name and name not in available_guides():
+                        raise ValueError("No such guide.")
+                    return self.send_json(app.update_guide(name))
                 if self.path == "/api/stash/check":
                     return self.send_json(app.memsync.check_stash())
                 if self.path == "/api/stash/forget":

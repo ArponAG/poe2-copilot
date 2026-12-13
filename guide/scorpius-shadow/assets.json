@@ -30,11 +30,24 @@
    "icon": "Art/2DArt/SkillIcons/ShadowShrapnelTrap.webp",
    "gem_icon": "Art/2DItems/Gems/New/ShadowShrapnelTrapSkillGem.webp"
   },
-  "Shadow Assault": {},
+  "Shadow Assault": {
+   "icon": "Art/2DArt/SkillIcons/ShadowAssault.webp",
+   "gem_icon": "Art/2DItems/Gems/New/ShadowAssaultSkillGem.webp"
+  },
   "Whispers of the Damned": {},
   "Shadow Extraction": {},
-  "Grim Bargain": {},
-  "Eclipse": {}
+  "Grim Bargain": {
+   "icon": "Art/2DArt/SkillIcons/ShadowGrimBargain.webp",
+   "gem_icon": "Art/2DItems/Gems/New/ShadowGrimBargainGem.webp"
+  },
+  "Eclipse": {},
+  "Bloodstalker": {
+   "icon": "Art/2DArt/SkillIcons/AssassinBloodstalkerSkill.webp"
+  },
+  "Duplicity": {
+   "icon": "Art/2DArt/SkillIcons/ShadowDuplicity.webp",
+   "gem_icon": "Art/2DItems/Gems/New/ShadowDuplicityGem.webp"
+  }
  },
  "supports": {
   "Conceal": "Art/2DItems/Gems/New/NewSupport/GainDarknessStealthSupportGem.webp",
@@ -49,7 +62,12 @@
   "Second Wind I": "Art/2DItems/Gems/New/NewSupport/SecondWindSupportGem.webp",
   "Second Wind II": "Art/2DItems/Gems/New/NewSupport/SecondWindSupportGem.webp",
   "Deadly Poison I": "Art/2DItems/Gems/New/NewSupport/DeadlyPoisonSupportGem.webp",
-  "Vampirism": "Art/2DItems/Gems/New/NewSupport/VampiricStrikeSupportGem.webp"
+  "Vampirism": "Art/2DItems/Gems/New/NewSupport/VampiricStrikeSupportGem.webp",
+  "Chain I": "Art/2DItems/Gems/New/NewSupport/ChainSupportGem.webp",
+  "Concentrated Area": "Art/2DItems/Gems/New/NewSupport/ConcentratedEffectSupportGem.webp",
+  "Crescendo I": "Art/2DItems/Gems/New/NewSupport/ExtendedComboSupportGem.webp",
+  "Heavy Swing": "Art/2DItems/Gems/New/NewSupport/MeleePhysicalDamageSupportGem.webp",
+  "Crescendo II": "Art/2DItems/Gems/New/NewSupport/ExtendedComboSupportGem.webp"
  },
  "acts": [
   {
@@ -118,9 +136,9 @@
     "Conceal > Shroud",
     "Escalating Poison > Viper Strike",
     "Brutality I > Viper Strike",
+    "Brutality I > Blade of Night",
+    "Vampirism > Blade of Night",
     "Retreat I > Ethereal Knives",
-    "Rapid Attacks I > Blade of Night",
-    "Magnified Area I > Blade of Night",
     "Rapid Attacks I > Shroud"
    ]
   },
@@ -129,53 +147,498 @@
    "equipment": {},
    "gem_order": [
     "Conceal > Shroud",
-    "Second Wind I > Shroud",
     "Escalating Poison > Viper Strike",
     "Brutality I > Viper Strike",
-    "Deadly Poison I > Viper Strike",
+    "Brutality II > Blade of Night",
+    "Vampirism > Blade of Night",
     "Retreat I > Ethereal Knives",
+    "Deadly Poison I > Viper Strike",
     "Brutality I > Ethereal Knives",
     "Rapid Attacks I > Blade of Night",
-    "Magnified Area I > Blade of Night",
-    "Vampirism > Blade of Night",
-    "Rapid Attacks I > Shadow Assault",
-    "Magnified Area I > Whispers of the Damned"
+    "Rapid Attacks I > Shroud"
    ]
   },
   {
    "act": 3,
-   "equipment": {},
+   "equipment": {
+    "amulet": {
+     "name": "Lapis Amulet",
+     "unique": false,
+     "cls": "amulet",
+     "icon": "Art/2DItems/Amulets/Basetypes/LapisAmulet.webp",
+     "mods": [
+      "+2 to Level of all Melee Skills",
+      "+50 to maximum Life",
+      "+40 to maximum Mana",
+      "15% increased Critical Damage Bonus",
+      "+6 to all Attributes"
+     ],
+     "stats": [
+      "Item Level: 28"
+     ]
+    },
+    "belt": {
+     "name": "Plate Belt",
+     "unique": false,
+     "cls": "belt",
+     "icon": "Art/2DItems/Belts/Basetypes/Belt05.webp",
+     "mods": [
+      "+102 to Armour",
+      "19% increased Flask Life Recovery rate",
+      "5.9 Life Regeneration per second",
+      "16% reduced Flask Charges used",
+      "10% increased Flask Charges gained"
+     ],
+     "stats": [
+      "Item Level: 38"
+     ]
+    },
+    "body": {
+     "name": "Wayfarer Jacket",
+     "unique": false,
+     "cls": "body-armour",
+     "icon": "Art/2DItems/Armours/BodyArmours/Basetypes/BodyDexInt04.webp",
+     "mods": [
+      "16% increased Evasion and Energy Shield",
+      "+60 to maximum Life",
+      "+19% to Fire Resistance",
+      "3.5 Life Regeneration per second",
+      "44% reduced Poison Duration on you"
+     ],
+     "stats": [
+      "Item Level: 43",
+      "Evasion Rating: 132",
+      "Energy Shield: 48"
+     ]
+    },
+    "boots": {
+     "name": "Feathered Sandals",
+     "unique": false,
+     "cls": "boots",
+     "icon": "Art/2DItems/Armours/Boots/Basetypes/BootsInt05.webp",
+     "mods": [
+      "15% increased Movement Speed",
+      "+40 to maximum Energy Shield",
+      "+11 to maximum Mana",
+      "11% increased Rarity of Items found",
+      "+6% to Lightning Resistance"
+     ],
+     "stats": [
+      "Item Level: 40",
+      "Energy Shield: 81",
+      "Rune ID: None"
+     ]
+    },
+    "flask2": {
+     "name": "Giant Mana Flask",
+     "unique": false,
+     "cls": "manaflask",
+     "icon": "Art/2DItems/Flasks/Basetypes/FlaskMana05.webp",
+     "mods": [
+      "54% increased Amount Recovered",
+      "37% increased maximum charges"
+     ],
+     "stats": [
+      "Item Level: 24"
+     ]
+    },
+    "charm1": {
+     "name": "Sapphire Charm",
+     "unique": false,
+     "cls": "utilityflask",
+     "icon": "Art/2DItems/Charms/Basetypes/SapphireCharm.webp",
+     "mods": [],
+     "stats": [
+      "Item Level: 11"
+     ]
+    },
+    "charm2": {
+     "name": "Antidote Charm",
+     "unique": false,
+     "cls": "utilityflask",
+     "icon": "Art/2DItems/Charms/Basetypes/AntidoteCharm.webp",
+     "mods": [
+      "Recover 71 Life when Used"
+     ],
+     "stats": [
+      "Item Level: 36"
+     ]
+    },
+    "gloves": {
+     "name": "Bound Bracers",
+     "unique": false,
+     "cls": "gloves",
+     "icon": "Art/2DItems/Armours/Gloves/Basetypes/GlovesDex03.webp",
+     "mods": [
+      "+2 to Level of all Melee Skills",
+      "+16 to Evasion Rating",
+      "8% increased Evasion Rating",
+      "+37 to Accuracy Rating",
+      "+9 to maximum Life",
+      "+9 to Dexterity"
+     ],
+     "stats": [
+      "Item Level: 22",
+      "Quality: 11",
+      "Evasion Rating: 70"
+     ]
+    },
+    "helmet": {
+     "name": "Viper Cap",
+     "unique": false,
+     "cls": "helmet",
+     "icon": "Art/2DItems/Armours/Helmets/Basetypes/HelmetDex06.webp",
+     "mods": [
+      "13% increased Evasion Rating",
+      "+9 to maximum Life",
+      "+20% to Cold Resistance"
+     ],
+     "stats": [
+      "Item Level: 44",
+      "Evasion Rating: 202"
+     ]
+    },
+    "leftRing": {
+     "name": "Ruby Ring",
+     "unique": false,
+     "cls": "ring",
+     "icon": "Art/2DItems/Rings/Basetypes/RubyRing.webp",
+     "mods": [
+      "Adds 6 to 10 Physical Damage to Attacks",
+      "Adds 12 to 17 Fire damage to Attacks",
+      "+8% to all Elemental Resistances",
+      "+6% to Fire Resistance"
+     ],
+     "stats": [
+      "Item Level: 47",
+      "Catalyst: Xoph's",
+      "CatalystQuality: 10"
+     ]
+    },
+    "rightRing": {
+     "name": "Ruby Ring",
+     "unique": false,
+     "cls": "ring",
+     "icon": "Art/2DItems/Rings/Basetypes/RubyRing.webp",
+     "mods": [
+      "Adds 3 to 5 Physical Damage to Attacks",
+      "Adds 11 to 17 Fire damage to Attacks",
+      "+11 to maximum Mana",
+      "+12 to all Attributes",
+      "Gain 17 Life per enemy killed"
+     ],
+     "stats": [
+      "Item Level: 41"
+     ]
+    },
+    "mainHand": {
+     "name": "Bloodletting Dagger",
+     "unique": false,
+     "cls": "dagger",
+     "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger08.webp",
+     "mods": [
+      "Adds 6 to 16 Physical Damage",
+      "Adds 15 to 29 Fire Damage",
+      "Adds 1 to 4 Lightning Damage",
+      "+19 to Accuracy Rating",
+      "5% increased Light Radius"
+     ],
+     "stats": [
+      "Item Level: 41",
+      "Minimum Physical Damage: 22",
+      "Maximum Physical Damage: 50",
+      "Minimum Fire Damage: 19",
+      "Maximum Fire Damage: 29",
+      "Minimum Lightning Damage: 1",
+      "Maximum Lightning Damage: 6",
+      "Critical Hit Chance: 15",
+      "Weapon Speed: 1.7",
+      "Minimum Range: 14"
+     ]
+    },
+    "offHand": {
+     "name": "Moon Dagger",
+     "unique": false,
+     "cls": "dagger",
+     "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger05.webp",
+     "mods": [
+      "Adds 11 to 19 Physical Damage",
+      "27% increased Physical Damage",
+      "Adds 1 to 4 Fire Damage",
+      "+47 to Accuracy Rating",
+      "+1 to Level of all Melee Skills",
+      "+15 to Intelligence"
+     ],
+     "stats": [
+      "Item Level: 23",
+      "Minimum Physical Damage: 27",
+      "Maximum Physical Damage: 55",
+      "Minimum Fire Damage: 2",
+      "Maximum Fire Damage: 5",
+      "Critical Hit Chance: 15",
+      "Weapon Speed: 1.8",
+      "Minimum Range: 14"
+     ]
+    }
+   },
    "gem_order": [
     "Conceal > Shroud",
-    "Second Wind I > Shroud",
-    "Escalating Poison > Viper Strike",
-    "Brutality I > Viper Strike",
-    "Deadly Poison I > Viper Strike",
-    "Retreat I > Ethereal Knives",
-    "Brutality II > Ethereal Knives",
-    "Rapid Attacks II > Blade of Night",
-    "Magnified Area I > Blade of Night",
+    "Brutality II > Blade of Night",
     "Vampirism > Blade of Night",
-    "Impaling Blade I > Shadow Extraction",
-    "Rapid Attacks II > Shadow Assault",
-    "Magnified Area I > Whispers of the Damned"
+    "Brutality II > Ethereal Knives",
+    "Retreat II > Ethereal Knives",
+    "Concentrated Area > Shadow Assault",
+    "Crescendo I > Shadow Assault",
+    "Conceal > Bloodstalker",
+    "Rapid Attacks II > Blade of Night",
+    "Retreat I > Bloodstalker",
+    "Rapid Attacks I > Shadow Assault",
+    "Chain I > Ethereal Knives",
+    "Magnified Area I > Shroud"
    ]
   },
   {
    "act": 4,
-   "equipment": {},
+   "equipment": {
+    "amulet": {
+     "name": "Lapis Amulet",
+     "unique": false,
+     "cls": "amulet",
+     "icon": "Art/2DItems/Amulets/Basetypes/LapisAmulet.webp",
+     "mods": [
+      "+2 to Level of all Melee Skills",
+      "+50 to maximum Life",
+      "+40 to maximum Mana",
+      "15% increased Critical Damage Bonus",
+      "+6 to all Attributes"
+     ],
+     "stats": [
+      "Item Level: 28"
+     ]
+    },
+    "belt": {
+     "name": "Rawhide Belt",
+     "unique": false,
+     "cls": "belt",
+     "icon": "Art/2DItems/Belts/Basetypes/Belt01.webp",
+     "mods": [
+      "+18 to maximum Life",
+      "+14% to Fire Resistance",
+      "+14% to Cold Resistance",
+      "+14% to Lightning Resistance"
+     ],
+     "stats": [
+      "Item Level: 50"
+     ]
+    },
+    "body": {
+     "name": "Knight Armour",
+     "unique": false,
+     "cls": "body-armour",
+     "icon": "Art/2DItems/Armours/BodyArmours/Basetypes/BodyStrDex07.webp",
+     "mods": [
+      "+14 to Armour",
+      "+10 to Evasion Rating",
+      "30% increased Armour and Evasion",
+      "+25% to Cold Resistance",
+      "+14% to Fire Resistance"
+     ],
+     "stats": [
+      "Item Level: 45",
+      "Armour: 272",
+      "Evasion Rating: 242"
+     ]
+    },
+    "boots": {
+     "name": "Covered Sabatons",
+     "unique": false,
+     "cls": "boots",
+     "icon": "Art/2DItems/Armours/Boots/Basetypes/BootsStrDex04.webp",
+     "mods": [
+      "20% increased Movement Speed",
+      "+36 to maximum Mana",
+      "+6% to Fire Resistance",
+      "+27% to Lightning Resistance",
+      "37% reduced Shock duration on you"
+     ],
+     "stats": [
+      "Item Level: 52",
+      "Armour: 96",
+      "Evasion Rating: 86"
+     ]
+    },
+    "flask1": {
+     "name": "Transcendent Life Flask",
+     "unique": false,
+     "cls": "lifeflask",
+     "icon": "Art/2DItems/Flasks/Basetypes/FlaskLife08.webp",
+     "mods": [
+      "53% increased Amount Recovered",
+      "37% increased Charges gained"
+     ],
+     "stats": [
+      "Item Level: 50"
+     ]
+    },
+    "flask2": {
+     "name": "Transcendent Mana Flask",
+     "unique": false,
+     "cls": "manaflask",
+     "icon": "Art/2DItems/Flasks/Basetypes/FlaskMana08.webp",
+     "mods": [
+      "41% increased Amount Recovered",
+      "26% reduced Charges per use"
+     ],
+     "stats": [
+      "Item Level: 52"
+     ]
+    },
+    "charm1": {
+     "name": "Sapphire Charm",
+     "unique": false,
+     "cls": "utilityflask",
+     "icon": "Art/2DItems/Charms/Basetypes/SapphireCharm.webp",
+     "mods": [],
+     "stats": [
+      "Item Level: 11"
+     ]
+    },
+    "charm2": {
+     "name": "Antidote Charm",
+     "unique": false,
+     "cls": "utilityflask",
+     "icon": "Art/2DItems/Charms/Basetypes/AntidoteCharm.webp",
+     "mods": [
+      "Recover 71 Life when Used"
+     ],
+     "stats": [
+      "Item Level: 36"
+     ]
+    },
+    "gloves": {
+     "name": "Detailed Mitts",
+     "unique": false,
+     "cls": "gloves",
+     "icon": "Art/2DItems/Armours/Gloves/Basetypes/GlovesStr06.webp",
+     "mods": [
+      "Adds 7 to 10 Physical Damage to Attacks",
+      "+60 to maximum Mana",
+      "+18% to Cold Resistance"
+     ],
+     "stats": [
+      "Item Level: 47",
+      "Armour: 116"
+     ]
+    },
+    "helmet": {
+     "name": "Viper Cap",
+     "unique": false,
+     "cls": "helmet",
+     "icon": "Art/2DItems/Armours/Helmets/Basetypes/HelmetDex06.webp",
+     "mods": [
+      "13% increased Evasion Rating",
+      "+89 to maximum Life",
+      "+20% to Cold Resistance"
+     ],
+     "stats": [
+      "Item Level: 44",
+      "Evasion Rating: 202"
+     ]
+    },
+    "leftRing": {
+     "name": "Ruby Ring",
+     "unique": false,
+     "cls": "ring",
+     "icon": "Art/2DItems/Rings/Basetypes/RubyRing.webp",
+     "mods": [
+      "Gain 8 Life per enemy killed",
+      "Adds 6 to 10 Physical Damage to Attacks",
+      "Adds 12 to 17 Fire damage to Attacks",
+      "+8% to all Elemental Resistances",
+      "+17% to Cold Resistance"
+     ],
+     "stats": [
+      "Item Level: 47",
+      "Catalyst: Xoph's",
+      "CatalystQuality: 10"
+     ]
+    },
+    "rightRing": {
+     "name": "Prismatic Ring",
+     "unique": false,
+     "cls": "ring",
+     "icon": "Art/2DItems/Rings/Basetypes/PrismaticRing.webp",
+     "mods": [
+      "Gain 7 Mana per enemy killed",
+      "Adds 13 to 20 Fire damage to Attacks",
+      "16% increased Rarity of Items found",
+      "+20 to Strength",
+      "+20% to Fire Resistance",
+      "Adds 3 to 5 Physical Damage to Attacks"
+     ],
+     "stats": [
+      "Item Level: 47"
+     ]
+    },
+    "mainHand": {
+     "name": "Mail Breaker",
+     "unique": false,
+     "cls": "dagger",
+     "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger09.webp",
+     "mods": [
+      "Adds 11 to 17 Cold Damage",
+      "101% increased Physical Damage",
+      "+14 to Intelligence",
+      "Grants 3 Life per Enemy Hit",
+      "Adds 12 to 19 Physical Damage"
+     ],
+     "stats": [
+      "Item Level: 47",
+      "Rune ID: None"
+     ]
+    },
+    "offHand": {
+     "name": "Phantom Kris",
+     "unique": false,
+     "cls": "dagger",
+     "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger10.webp",
+     "mods": [
+      "76% increased Physical Damage",
+      "Adds 11 to 18 Physical Damage",
+      "Adds 1 to 55 Lightning Damage",
+      "+5 to Dexterity",
+      "Causes 46% increased Stun Buildup",
+      "14% increased Critical Hit Chance"
+     ],
+     "stats": [
+      "Item Level: 49",
+      "Minimum Physical Damage: 46",
+      "Maximum Physical Damage: 118",
+      "Minimum Lightning Damage: 3",
+      "Maximum Lightning Damage: 60",
+      "Critical Hit Chance: 17.4",
+      "Weapon Speed: 1.75",
+      "Minimum Range: 14"
+     ]
+    }
+   },
    "gem_order": [
     "Conceal > Shroud",
-    "Second Wind II > Shroud",
-    "Retreat II > Ethereal Knives",
-    "Brutality II > Ethereal Knives",
-    "Rapid Attacks II > Blade of Night",
-    "Magnified Area I > Blade of Night",
+    "Brutality II > Blade of Night",
     "Vampirism > Blade of Night",
-    "Impaling Blade II > Shadow Extraction",
-    "Rapid Attacks II > Shadow Extraction",
-    "Rapid Attacks II > Shadow Assault",
-    "Brutality II > Shadow Assault"
+    "Brutality II > Ethereal Knives",
+    "Retreat II > Ethereal Knives",
+    "Concentrated Area > Shadow Assault",
+    "Crescendo II > Shadow Assault",
+    "Magnified Area I > Shroud",
+    "Conceal > Bloodstalker",
+    "Brutality II > Bloodstalker",
+    "Rapid Attacks I > Blade of Night",
+    "Rapid Attacks I > Shadow Assault",
+    "Heavy Swing > Blade of Night",
+    "Retreat II > Bloodstalker",
+    "Rapid Attacks I > Shroud",
+    "Chain I > Ethereal Knives"
    ]
   },
   {

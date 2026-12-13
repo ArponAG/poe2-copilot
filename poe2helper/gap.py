@@ -6,11 +6,14 @@ from pathlib import Path
 from .buildcheck import next_nodes
 from .owned import Owned
 from .pob import Tree
+from .granted import granted_by, node_taken
+from .guide import setup_act
 
 
 def act_gap(guide: dict, guide_dir: Path, act: int, owned: Owned, tree: Tree, step_status=None) -> dict:
     acts = {a["act"]: a for a in guide["acts"]}
     a = acts.get(act) or guide["acts"][0]
+    sa = setup_act(guide, a["act"])  # act 5's placeholder uses act 4's gems
     cls = guide["guide"].get("class", "")
     asc = guide["guide"].get("ascendancy", "")
 
@@ -23,8 +26,8 @@ def act_gap(guide: dict, guide_dir: Path, act: int, owned: Owned, tree: Tree, st
         return None
 
     skills = []
-    for g in a["gems"]:
-        have = g["skill"] in owned.gems
+    for g in sa["gems"]:
+        have = g["skill"] in owned.gems or node_taken(g["skill"], owned.nodes, tree)
         sups = [{"name": s, "have": f"{g['skill']}/{s}" in owned.supports} for s in g["supports"]]
         skills.append({"skill": g["skill"], "have": have, "set": g.get("set"), "spirit": g.get("spirit"),
                        "level": g.get("level"), "supports": sups, "how": how_to_get(g["skill"])})
@@ -50,7 +53,7 @@ def act_gap(guide: dict, guide_dir: Path, act: int, owned: Owned, tree: Tree, st
         if ids and not any(i in owned.nodes for i in ids):
             asc_missing.append(name)
 
-    gem_plan = make_gem_plan(guide, guide_dir, a, owned, how_to_get)
+    gem_plan = make_gem_plan(guide, guide_dir, sa, owned, how_to_get, tree)
 
     return {
         "gem_plan": gem_plan,
@@ -61,6 +64,8 @@ def act_gap(guide: dict, guide_dir: Path, act: int, owned: Owned, tree: Tree, st
         "missing_supports": [{"skill": s["skill"], "supports": [x["name"] for x in s["supports"] if not x["have"]]}
                              for s in skills if s["have"] and any(not x["have"] for x in s["supports"])],
         "tree": {"guide_points": len(guide_nodes), "have": len(have_nodes), "next": nxt,
+                 # points you spent (the class start isn't one); quest points aren't known, so free points can't be
+                 "spent": len(mine - ({start} if start else set())),
                  "tree_act": t["act"] if t else None},
         "ascendancy_missing": asc_missing,
         "owned_source": owned.source,
@@ -73,7 +78,7 @@ def _norm(name: str) -> str:
     return name.lower().replace(" of ", " ").replace("the ", "").strip()
 
 
-def make_gem_plan(guide: dict, guide_dir: Path, a: dict, owned: Owned, how_to_get) -> dict:
+def make_gem_plan(guide: dict, guide_dir: Path, a: dict, owned: Owned, how_to_get, tree=None) -> dict:
     """What to get next, in the guide's order, what you have, and what changes next act."""
     assets_file = guide_dir / "assets.json"
     assets = json.loads(assets_file.read_text(encoding="utf-8")) if assets_file.exists() else {}
@@ -90,6 +95,12 @@ def make_gem_plan(guide: dict, guide_dir: Path, a: dict, owned: Owned, how_to_ge
     for name in act_skills:
         if name not in owned.gems and not any(x["name"] == name for x in get_next):
             get_next.append({"kind": "gem", "name": name, "for": None, "why": "In the guide's setup for this act"})
+    # a skill from an ascendancy node comes from the node, not a gem; once you hold the node it's yours
+    get_next = [x for x in get_next if not node_taken(x["name"], owned.nodes, tree)]
+    for x in get_next:
+        info = granted_by(x["name"])
+        if info:
+            x.update(kind="ascendancy", node=info["node"], why=f"Take {info['node']} in your ascendancy. No gem gives it.")
     # 2. supports, in the guide's support order; ones for skills you have come first
     seen = set()
     sup_items = []

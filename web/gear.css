@@ -233,3 +233,33 @@ li.ok .g-ck-t { color: var(--muted); }
 .g-stash-empty span { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
 .g-seen { font-style: normal; color: var(--dim); font-size: 11.5px; }
 .g-own { margin-top: 16px; }
+
+/* what to look for on each slot (play.js gearFocusHtml) */
+.g-focus { margin-top: 16px; }
+.g-focus .card-head { margin-bottom: 10px; }
+.g-headline { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 12px; padding: 9px 12px; border-radius: 8px; background: var(--gold-soft); border: 1px solid rgba(201,162,74,.14); font-size: 13px; }
+.g-headline svg { width: 16px; height: 16px; flex: none; margin-top: 2px; fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; }
+.g-cmp-tips { margin: 10px 0 12px; }
+
+/* ---------- buy a cheap one (trade site) ---------- */
+.g-trade { margin-top: 14px; }
+.g-trade .card-head { flex-wrap: wrap; gap: 8px; }
+.g-tr-tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.g-tr-tools select { font: inherit; font-size: 12.5px; padding: 5px 8px; border-radius: 8px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line-2); }
+.g-tr-want { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 12px; }
+.g-tr-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.g-tr-item { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  animation: gu-in .3s ease both; animation-delay: calc(var(--i) * 40ms); transition: transform .2s ease, box-shadow .2s ease; }
+.g-tr-item:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0,0,0,.3); }
+.g-tr-top { display: flex; gap: 10px; align-items: flex-start; }
+.g-tr-top img { width: 40px; height: 40px; object-fit: contain; flex: none; }
+.g-tr-name { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.g-tr-name b { font-size: 13.5px; }
+.g-tr-name small { color: var(--muted); font-size: 11.5px; }
+.g-tr-price { flex: none; background: var(--gold-soft); color: var(--gold-2); font-weight: 700; font-size: 12px; padding: 4px 9px; border-radius: 99px; white-space: nowrap; }
+.g-tr-price.none { background: var(--panel-3); color: var(--muted); }
+.g-tr-mods { font-size: 12px; display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.g-tr-copy.copied { color: var(--good); }
+.g-tr-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.g-up-trade { display: inline-block; margin-top: 4px; font-size: 11.5px; color: var(--gold-2); cursor: pointer; }
+.g-up-trade:hover { text-decoration: underline; }

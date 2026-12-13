@@ -2,12 +2,16 @@
 
 Each action is a card in the web UI and an answer for Claude over MCP:
   {id, kind, title, detail, icon, choices, step, unsure, ask}
-kind is one of: cut_gem, level_gem, cut_support, passive, step, swap_support, gear, level.
+kind is one of: cut_gem, level_gem, cut_support, passive, step, swap_support, drop_skill, gear, level.
 unsure means the guide doesn't settle it; ask is a question to hand to Claude.
 """
 
 import json
+import re
 from pathlib import Path
+
+from .granted import granted_by
+from .guide import setup_act
 
 TIERS_FILE = Path(__file__).parent / "gem_tiers.json"
 _tiers = None
@@ -29,15 +33,39 @@ def tier_of(name: str, kind: str) -> int | None:
 
 def _guide_gem_order(guide: dict, act: int) -> list[tuple[str, int]]:
     """Skill gems in the order the guide has you get them: this act first, then later acts."""
+    act = setup_act(guide, act)["act"]
     out = []
     for a in sorted(guide["acts"], key=lambda a: (a["act"] < act, a["act"])):
+        # the act's own "cut X" steps set the order within it; a step for a gem of another act
+        # (an old hand-written one) waits for that act, and auto steps were only appended
+        mine = {g["skill"] for g in a["gems"]}
         for s in a["steps"]:
-            if s.get("kind") == "gem" and s.get("gem") and s["gem"] not in [x[0] for x in out]:
+            if (s.get("kind") == "gem" and s.get("gem") in mine and "-auto-" not in str(s.get("id"))
+                    and not granted_by(s["gem"]) and s["gem"] not in [x[0] for x in out]):
                 out.append((s["gem"], a["act"]))
         for g in a["gems"]:
-            if g["skill"] not in [x[0] for x in out]:
+            if not granted_by(g["skill"]) and g["skill"] not in [x[0] for x in out]:
                 out.append((g["skill"], a["act"]))
-    # acts before yours that you skipped still count, but after this act's gems
+    # acts before yours that you skipped still count, but after this act's gems.
+    # A skill the guide no longer uses from your act on (traps after act 1, or one the author dropped) isn't wanted.
+    still = {g["skill"] for a in guide["acts"] if a["act"] >= act for g in a["gems"]}
+    if still:
+        out = [x for x in out if x[0] in still]
+    return out
+
+
+def _item_skills(live: dict) -> set[str]:
+    """Skills a worn item grants, like Shrapnel Trap from a Clay Trap on weapon set 2.
+
+    The implicit's id names the skill ("TrapImplicitDisplayShrapnelTrap1"). You don't cut or remove these:
+    they come and go with the item."""
+    out = set()
+    for it in ((live or {}).get("gear") or {}).values():
+        for m in (it.get("implicit") or []) + (it.get("explicit") or []):
+            hit = re.search(r"ImplicitDisplay([A-Z][A-Za-z]+?)\d*$", m.get("id") or "")
+            if hit:
+                out.add(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", hit.group(1)))
+    out.discard("Raise Shield")
     return out
 
 
@@ -50,15 +78,32 @@ def _role(guide: dict, skill: str) -> str:
 def _what(guide: dict, skill: str) -> str:
     """The first sentence of the guide's description of the skill."""
     w = (guide.get("skill_info", {}).get(skill) or {}).get("what") or ""
+    if not w:  # the author's own line about the skill, from the newest act that has one
+        for a in sorted(guide.get("acts", []), key=lambda a: -a["act"]):
+            w = ((a.get("sections") or {}).get("skill_notes") or {}).get(skill) or ""
+            if w:
+                break
     return (w.split(". ")[0].rstrip(".") + ".") if w else ""
 
 
-def _why_level(guide: dict, skill: str, from_level) -> str:
+def level_order(guide: dict, act: int) -> list[str]:
+    """The guide's level-up order for this act ("Blade of Night > Viper Strike > ..."), from the act's own
+    text when the author wrote one, else the newest earlier act that has one, else the guide-wide list."""
+    acts = sorted((a for a in guide.get("acts", []) if a["act"] <= act), key=lambda a: a["act"], reverse=True)
+    for a in acts:
+        sec = a.get("sections") or {}
+        order = None if sec.get("draft") else (sec.get("upgrades") or {}).get("level_order")
+        if order:
+            return order
+    return guide.get("gem_upgrade_priority", [])
+
+
+def _why_level(guide: dict, skill: str, from_level, act: int = 1) -> str:
     role = _role(guide, skill)
     head = f"{skill} is your {role} skill" if role else skill
-    prio = guide.get("gem_upgrade_priority", [])
+    prio = level_order(guide, act)
     if skill in prio:
-        return f"{head}, number {prio.index(skill) + 1} in the guide's level-up order."
+        return f"{head}, number {prio.index(skill) + 1} in the guide's level-up order for act {act}."
     return f"{head}. At level {from_level} it's the lowest skill this gem can raise."
 
 
@@ -74,8 +119,7 @@ def _why_support(guide: dict, sup: dict) -> str:
 
 
 def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dict, tree=None) -> list[dict]:
-    acts = {a["act"]: a for a in guide["acts"]}
-    cur = acts.get(act) or guide["acts"][0]
+    cur = setup_act(guide, act)  # act 5's placeholder uses act 4's gems
     level = state.get("level") or 1
     out = []
 
@@ -87,20 +131,47 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
         where[lab] = u
         return lab
 
+    # ---- skills an ascendancy node grants (Bloodstalker from First Blood): no gem gives them
+    seen_asc = set()
+    for a in sorted((x for x in guide["acts"] if x["act"] <= act), key=lambda x: -x["act"]):
+        for g in a["gems"]:
+            info = granted_by(g["skill"])
+            if not info or g["skill"] in owned.gems or g["skill"] in seen_asc:
+                continue
+            seen_asc.add(g["skill"])
+            node_taken = info["node"] in {(tree.nodes.get(n) or {}).get("name") for n in owned.nodes} if tree else False
+            out.append({"id": f"asc-skill-{g['skill'].lower().replace(' ', '-')}", "kind": "ascendancy",
+                        "title": f"Take {info['node']} to get {g['skill']}" if not node_taken else f"Socket {g['skill']}",
+                        "detail": (f"{g['skill']} isn't a gem you can find or cut. It comes from the {info['node']} node "
+                                   f"in your {info['ascendancy']} ascendancy. Take it at your next ascendancy trial.")
+                                  if not node_taken else
+                                  f"You took {info['node']}, so {g['skill']} is in your skills list. Put it in a free skill slot.",
+                        "icon": {"type": "skill", "name": g["skill"]}, "node": info["node"],
+                        "why": _why_cut(guide, g["skill"]), "unsure": False})
+
     # ---- uncut skill gems in your bag: a new guide gem if one fits, else level up a gem you have
     order = _guide_gem_order(guide, act)
     levels = dict(live.get("gem_levels") or {})
-    priority = [g for g in guide.get("gem_upgrade_priority", []) if g in owned.gems]
-    priority += [g for g, _ in order if g in owned.gems and g not in priority]
+    lv_order = level_order(guide, act)
+    # level 1 in the act's setup means "keep it at level 1" (Shroud in act 1), unless the act's order levels it
+    keep1 = {g["skill"] for g in cur["gems"] if g.get("level") == 1 and g["skill"] not in lv_order}
+    priority = [g for g in lv_order if g in owned.gems and not granted_by(g)]
+    # past the guide's own order, only a skill the guide keeps after this act is worth an uncut gem
+    kept = {g["skill"] for a in guide["acts"] if a["act"] > cur["act"] for g in a["gems"]}
+    priority += [g for g, _ in order if g in owned.gems and g not in priority and g not in keep1 and (not kept or g in kept)]
+    # a skill a worn item grants (Shrapnel Trap from the Clay Trap) takes its level from the item
+    priority = [g for g in priority if g not in _item_skills(live)]
     taken_new = set()
     for u in sorted([x for x in pool if x["kind"] in ("skill", "spirit")], key=lambda x: (-(x["level"] or 0), x.get("where") == "stash")):
         lv = u["level"] or 1
-        wanted = [(g, a) for g, a in order if g not in owned.gems and g not in taken_new]
+        spirit = u["kind"] == "spirit"
+        same = lambda g: (g in tiers().get("spirit", {})) == spirit
+        wanted = [(g, a) for g, a in order if g not in owned.gems and g not in taken_new and same(g)]
         fits = [(g, a) for g, a in wanted if (tier_of(g, "skill") or 99) <= lv]
         blocked = [(g, a) for g, a in wanted if (tier_of(g, "skill") or 0) > lv]
         count = f"{u['count']} x " if u["count"] > 1 else ""
         label = _label(u, f"{count}Uncut {'Spirit' if u['kind'] == 'spirit' else 'Skill'} Gem (Level {lv})")
-        level_up = next((g for g in priority if levels.get(g) and levels[g] < lv), None)
+        level_up = next((g for g in priority if same(g) and levels.get(g) and levels[g] < lv), None)
         if fits:
             g, a = fits[0]
             taken_new.add(g)
@@ -115,13 +186,14 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
         elif level_up:
             need = ", ".join(f"{g} (Level {tier_of(g, 'skill')})" for g, _ in blocked[:2])
             out.append({"id": f"cut-gem-{lv}", "kind": "level_gem", "title": f"Level up {level_up} to {lv}",
-                        "detail": f"Use your {label} on {level_up} (level {levels[level_up]} now)."
+                        "detail": (f"Use one of your {u['count']} Level {lv} uncut {u['kind']} gems" + (" in your stash" if u.get("where") == "stash" else "")
+                                   if u["count"] > 1 else f"Use your {label}") + f" on {level_up} (level {levels[level_up]} now)."
                                   + (f" No new guide gem fits it. Next: {need}." if need else ""),
                         "icon": {"type": "skill", "name": level_up}, "uncut": label, "gem": level_up,
                         "from_level": levels[level_up], "to_level": lv,
                         "next_new": [{"name": g, "tier": tier_of(g, "skill")} for g, _ in blocked[:3]],
-                        "choices": [{"name": g, "level": levels[g]} for g in priority if levels.get(g) and levels[g] < lv][:4],
-                        "why": _why_level(guide, level_up, levels[level_up]), "unsure": False})
+                        "choices": [{"name": g, "level": levels[g]} for g in priority if same(g) and levels.get(g) and levels[g] < lv][:4],
+                        "why": _why_level(guide, level_up, levels[level_up], act), "unsure": False})
             levels[level_up] = lv
         else:
             need = ", ".join(f"{g} (Level {tier_of(g, 'skill')})" for g, _ in blocked[:3])
@@ -135,14 +207,36 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
     # ---- supports sitting in a skill the guide doesn't use them in, but another skill of yours wants:
     # moving them is free, so they don't count as supports still to cut
     act_gems = {g["skill"]: g for g in cur["gems"]}
+    # skills you still use that the guide has dropped by this act: the last act it had them in.
+    # A skill the guide brings back in a later act stays; one it never uses is left alone.
+    dropped = {}
+    if cur["gems"]:
+        from_items = _item_skills(live)
+        for skill in sorted(owned.gems):
+            if skill in act_gems or skill in from_items:
+                continue
+            past = [a["act"] for a in guide["acts"] if a["act"] < cur["act"] and any(g["skill"] == skill for g in a["gems"])]
+            later = any(a["act"] > cur["act"] and any(g["skill"] == skill for g in a["gems"]) for a in guide["acts"])
+            if past and not later:
+                dropped[skill] = max(past)
+    # open sockets per skill: the gem's socket count from memory (2 on a fresh gem) minus the supports in it.
+    # A support only goes where there's a free socket; more sockets need a Jeweller's Orb.
+    sockets = dict(live.get("gem_sockets") or {})
+    in_use = {}
+    for k in owned.supports:
+        in_use[k.split("/", 1)[0]] = in_use.get(k.split("/", 1)[0], 0) + 1
+    open_slots = lambda skill: (sockets.get(skill) or 2) - in_use.get(skill, 0)
     moves = {}
     for key in sorted(owned.supports):
         skill, sup = key.split("/", 1)
         g = act_gems.get(skill)
-        if not g or sup in g["supports"]:
+        # supports in a dropped skill are free to move too
+        if not (g or skill in dropped) or (g and sup in g["supports"]):
             continue
         homes = [s for s, gg in act_gems.items() if s != skill and sup in gg["supports"] and f"{s}/{sup}" not in owned.supports]
         homes.sort(key=lambda s: s not in owned.gems)  # a skill you already have first
+        # it needs a free socket there, after the other moves into that skill
+        homes = [h for h in homes if h not in owned.gems or open_slots(h) - list(moves.values()).count(h) > 0]
         if homes:
             moves[key] = homes[0]
 
@@ -152,15 +246,28 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
     # lowest level first, so higher uncut gems stay free for supports that need them;
     # each uncut gem takes its own support, so two gems never point at the same one
     taken = set()
+    full = sorted({x["for"] for x in sup_next if open_slots(x["for"]) <= 0})
+    sup_next = [x for x in sup_next if open_slots(x["for"]) > 0]
     for u in sorted([x for x in pool if x["kind"] == "support"], key=lambda x: (x["level"] or 1, x.get("where") == "stash")):
         lv = u["level"] or 1
         label = _label(u, f"{u['count']} x Uncut Support Gem (Level {lv})" if u["count"] > 1 else f"Uncut Support Gem (Level {lv})")
         free = [x for x in sup_next if (x["name"], x["for"]) not in taken and (tier_of(x["name"], "support") or 99) <= lv]
         ready = [x for x in free if x["for"] in owned.gems]
         later = [x for x in free if x["for"] not in owned.gems]
-        pick = ready + later
+        # no more supports for a skill than it has free sockets, counting what other uncut gems already took
+        room = {}
+        def fits_room(y):
+            left = room.get(y["for"], open_slots(y["for"]) - sum(1 for t in taken if t[1] == y["for"]))
+            return left > 0
+        pick = [y for y in ready + later if fits_room(y)]
         if pick:
-            use = pick[:max(1, u["count"])]
+            use = []
+            for y in pick:
+                if len(use) >= max(1, u["count"]):
+                    break
+                if fits_room(y):
+                    use.append(y)
+                    room[y["for"]] = room.get(y["for"], open_slots(y["for"]) - sum(1 for t in taken if t[1] == y["for"])) - 1
             taken.update((x["name"], x["for"]) for x in use)
             x = use[0]
             more = use[1:]
@@ -179,7 +286,8 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
         else:
             out.append({"id": f"cut-support-{lv}", "kind": "cut_support", "title": f"Keep your Level {lv} support gem",
                         "detail": (f"Your other uncut gems already cover every support the guide wants now. Keep this one for later."
-                                   if taken else f"No support the guide still wants fits an {label}."), "icon": {"type": "uncut", "name": "support"},
+                                   if taken else (f"Every socket on {', '.join(full)} is full. A Lesser Jeweller's Orb adds a 3rd socket, then cut a support for it."
+                                                  if full else f"No support the guide still wants fits an {label}.")), "icon": {"type": "uncut", "name": "support"},
                         "uncut": label, "choices": [], "unsure": not taken,
                         "ask": None if taken else f"I have an {label} in Path of Exile 2 and my guide's supports for this act are done or need a higher level. "
                                                   f"Which support should I cut for my skills?"})
@@ -216,9 +324,23 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
                         "unsure": not missing,
                         "ask": None if missing else f"Should I keep {sup} on {skill}? My guide doesn't use it there."})
 
+    # ---- skills the guide stopped using: take them out, and move their supports first
+    for skill, last in dropped.items():
+        sups = [k.split("/", 1)[1] for k in sorted(owned.supports) if k.split("/", 1)[0] == skill]
+        moving = [(x, moves[f"{skill}/{x}"]) for x in sups if f"{skill}/{x}" in moves]
+        detail = f"The guide uses it until act {last} and drops it in act {cur['act']}."
+        if moving:
+            detail += " Move " + ", ".join(f"{x} to {h}" for x, h in moving) + " first."
+        out.append({"id": f"drop-{skill}", "kind": "drop_skill", "title": f"Remove {skill}",
+                    "detail": detail, "icon": {"type": "skill", "name": skill}, "gem": skill,
+                    "last_act": last, "moves": [{"name": x, "to": h} for x, h in moving],
+                    "why": "It frees a button on your skill bar. The guide's skills for this act do its job now.",
+                    "unsure": False})
+
     # ---- the guide's current step
     steps = state.get("next") or []
-    top = next((s for s in steps if s["status"] == "now"), steps[0] if steps else None)
+    # only a step you can do now; a later act's step waits for that act
+    top = next((s for s in steps if s["status"] == "now"), None)
     if top:
         out.append({"id": f"step-{top['id']}", "kind": "step", "title": top.get("short") or top["text"], "detail": top["text"],
                     "icon": {"type": "skill", "name": top["gem"]} if top.get("gem") else {"type": "step", "name": top["kind"]},
@@ -234,16 +356,18 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
     # ---- weapons: a better dagger base for your level
     bases = guide.get("dagger_bases") or []
     gear = live.get("gear") or {}
-    mine = [gear.get(s, {}).get("base") for s in ("Weapon 1", "Weapon 2")]
-    names = [b["base"] for b in bases]
-    if bases and any(mine):
+    worn = [gear.get(s) for s in ("Weapon 1", "Weapon 2") if gear.get(s)]
+    if bases and worn:
+        from .bagcheck import _base_ok
         best = max([b for b in bases if b["level"] <= level], key=lambda b: b["level"], default=None)
-        worst = min(mine, key=lambda m: names.index(m) if m in names else -1)
-        rank = names.index(worst) if worst in names else -1
-        if best and names.index(best["base"]) > rank:
+        # a dagger counts by its base's level, so a Moon Dagger (20) isn't behind a Skinning Knife (16)
+        behind = [w for w in worn if not _base_ok(w, bases, level)]
+        if best and behind:
+            slot = next(s for s in ("Weapon 1", "Weapon 2") if gear.get(s) is behind[0])
             out.append({"id": "dagger", "kind": "gear", "title": f"Look for a {best['base']}",
-                        "detail": f"Your weaker dagger is a {worst or 'non-guide weapon'}. Check vendors with the regex on the Gear page.",
-                        "icon": {"type": "item", "slot": "Weapon 1"}, "slot": "Weapon 1", "unsure": False})
+                        "detail": f"Your {behind[0].get('base') or 'weapon'} is an older base than the guide's {best['base']} for level {level}. "
+                                  "Check vendors with the regex on the Gear page.",
+                        "icon": {"type": "item", "slot": slot}, "slot": slot, "unsure": False})
 
     # ---- gear: slots still on white (normal) items
     plain = [s for s, it in gear.items() if it.get("rarity") == "Normal" and not s.startswith("Weapon")]
@@ -252,7 +376,7 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
                     "detail": f"{', '.join(plain)} {'are' if len(plain) > 1 else 'is'} still a white item. Any magic item with life or resistances beats it.",
                     "icon": {"type": "item", "slot": plain[0]}, "slot": plain[0], "unsure": False})
 
-    rank = {"cut_gem": 0, "level_gem": 0, "cut_support": 1, "passive": 2, "level": 3, "step": 4, "swap_support": 5, "gear": 6}
+    rank = {"cut_gem": 0, "level_gem": 0, "cut_support": 1, "passive": 2, "level": 3, "step": 4, "swap_support": 5, "drop_skill": 5, "gear": 6}
     # where each action's uncut gem is: bag or stash, and its spot; ids stay unique when both hold the same level
     for a in out:
         u = where.get(a.get("uncut"))
@@ -275,21 +399,40 @@ def wishlist(guide: dict, act: int, owned, gap: dict, live: dict) -> list[dict]:
     out = []
     order = _guide_gem_order(guide, act)
     levels = dict(live.get("gem_levels") or {})
-    wanted = [g for g, _ in order if g not in owned.gems]
-    # skill: the next new guide gem, or else level up the gem the guide raises first
+    spirit_names = tiers().get("spirit", {})
+    wanted = [g for g, _ in order if g not in owned.gems and g not in spirit_names]
+    wanted_sp = [g for g, _ in order if g not in owned.gems and g in spirit_names]
+    # skill: the next new guide gem; spirit gems come from uncut spirit gems, so they get their own row
     if wanted:
         g = wanted[0]
         t = tier_of(g, "skill") or 1
         later = [{"name": x, "need_level": tier_of(x, "skill") or 1} for x in wanted[1:3]]
         out.append({"kind": "skill", "need_level": t, "make": g, "why": _why_cut(guide, g), "then": later})
-    prio = [g for g in guide.get("gem_upgrade_priority", []) if g in owned.gems and levels.get(g)]
+    if wanted_sp:
+        g = wanted_sp[0]
+        out.append({"kind": "spirit", "need_level": tier_of(g, "spirit") or 1, "make": g, "why": _why_cut(guide, g),
+                    "then": [{"name": x, "need_level": tier_of(x, "spirit") or 1} for x in wanted_sp[1:3]]})
+    prio = [g for g in level_order(guide, act) if g in owned.gems and levels.get(g) and g not in spirit_names and not granted_by(g)]
     if prio:
         g = min(prio, key=lambda x: (levels[x], prio.index(x)))
         out.append({"kind": "level", "need_level": levels[g] + 1, "make": g, "from_level": levels[g],
-                    "why": _why_level(guide, g, levels[g])})
+                    "why": _why_level(guide, g, levels[g], act)})
     # support: the guide's next support for a skill you have
-    sups = [x for x in gap["gem_plan"]["get_next"] if x["kind"] == "support"]
+    sockets = dict(live.get("gem_sockets") or {})
+    in_use = {}
+    for k in owned.supports:
+        in_use[k.split("/", 1)[0]] = in_use.get(k.split("/", 1)[0], 0) + 1
+    sups = [x for x in gap["gem_plan"]["get_next"] if x["kind"] == "support"
+            and (sockets.get(x["for"]) or 2) - in_use.get(x["for"], 0) > 0]
     sups.sort(key=lambda x: (x["for"] not in owned.gems, x.get("rank") or 99))
+    # no more supports for a skill than it has free sockets
+    claimed, fit = {}, []
+    for x in sups:
+        if x["for"] in owned.gems and (sockets.get(x["for"]) or 2) - in_use.get(x["for"], 0) - claimed.get(x["for"], 0) <= 0:
+            continue
+        claimed[x["for"]] = claimed.get(x["for"], 0) + 1
+        fit.append(x)
+    sups = fit
     if sups:
         x = sups[0]
         out.append({"kind": "support", "need_level": tier_of(x["name"], "support") or 1, "make": x["name"], "for": x["for"],

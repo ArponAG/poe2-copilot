@@ -58,10 +58,30 @@ def check_guide(guide: dict, path) -> None:
         raise GuideError(f"{path} has problems:\n  " + "\n  ".join(problems))
 
 
+def setup_act(guide: dict, act: int) -> dict:
+    """The act whose gem setup applies at this act: the act itself, or for an act with no gems yet
+    (the author's placeholder, "ACT 5 & 6" today) the newest earlier act that has them."""
+    acts = sorted(guide["acts"], key=lambda a: a["act"])
+    here = next((a for a in acts if a["act"] == act), None)
+    if here and here.get("gems"):
+        return here
+    earlier = [a for a in acts if a["act"] <= act and a.get("gems")]
+    return earlier[-1] if earlier else (here or acts[0])
+
+
 def all_steps(guide: dict):
-    """Every step in order, with its act number added."""
+    """Every step in order, with its act number added.
+
+    A gem step for a skill the guide no longer uses in that act or any later one is left out:
+    a hand-written step can outlive the guide's skill list after an update."""
+    used = {}  # skill -> the last act whose setup has it
+    for act in guide["acts"]:
+        for g in act.get("gems", []):
+            used[g["skill"]] = max(used.get(g["skill"], 0), act["act"])
     for act in guide["acts"]:
         for step in act.get("steps", []):
+            if used and step.get("kind") == "gem" and step.get("gem") and used.get(step["gem"], 0) < act["act"]:
+                continue
             yield {**step, "act": act["act"]}
 
 

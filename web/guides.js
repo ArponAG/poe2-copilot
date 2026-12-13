@@ -1,0 +1,154 @@
+// ---------- GUIDES ----------
+// Your saved guides: pick the one to follow, add new ones from a link, and keep them up to date.
+// The app checks every saved guide for updates once an hour and applies them by itself.
+$("page-guides").innerHTML = `
+  <div class="gu-head">
+    <div><h1>Your guides</h1><p class="hint">Pick the guide Copilot follows. Each guide keeps its own progress. Copilot checks them for updates every hour and applies them by itself.</p></div>
+    <button class="btn" id="gu-update-all">Check all for updates</button>
+  </div>
+  <div class="gu-grid" id="gu-list"></div>
+  <div class="card gu-add">
+    <div class="card-head"><h2>Add a guide</h2><span id="upd-info"></span></div>
+    <div class="imp-src">
+      <div class="imp-src-h"><span class="imp-logo mb">m</span><span class="imp-logo mx">M</span><b>Paste a guide link</b><span class="hint">Mobalytics or Maxroll</span></div>
+      <div class="imp-row"><input id="mx-link" type="url" spellcheck="false" placeholder="mobalytics.gg/poe-2/builds/... or maxroll.gg/poe2/..."><button class="btn primary small" id="mx-btn">Add guide</button></div>
+    </div>
+    <div id="import-result"></div>
+    <details class="more gu-bm"><summary>The link doesn't work? Use the Mobalytics bookmark</summary>
+      <div class="upd-steps">
+        <div class="upd-step"><span class="upd-n">1</span><span>Press <b>Ctrl+Shift+B</b> in Chrome or Edge so the bookmarks bar shows</span></div>
+        <div class="upd-step"><span class="upd-n">2</span><a id="bm-link" href="#" title="Drag me to your bookmarks bar">⠿ PoE2 Copilot: copy guide</a></div>
+        <div class="upd-step"><span class="upd-n" style="visibility:hidden"></span><span class="hint">Hold the mouse on the gold button and drag it up into the bookmarks bar. You do this once.</span></div>
+        <div class="upd-step"><span class="upd-n">3</span><span>Open a Mobalytics guide and click that bookmark</span></div>
+        <p class="imp-note">Dragging only works when Copilot is open in Chrome or Edge, at <b>localhost:8765</b>.</p>
+      </div>
+      <details class="more"><summary>Or paste the copied data</summary><textarea id="import-box" rows="2" spellcheck="false" placeholder="Paste here"></textarea>
+        <button class="btn small" id="import-btn">Read it</button></details>
+    </details>
+    <p class="imp-note">Copilot reads each act's skills, supports, passive tree and gear. A guide's written tips aren't in the build data, so steps come out simple, like "Get Boneshatter".</p>
+  </div>`;
+
+let guList = [], guKey = "", guBusy = new Set();
+const ago = (iso) => {
+  if (!iso) return "";
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+};
+function checkText(c, busy) {
+  if (busy) return '<span class="hint">Checking...</span>';
+  if (!c) return "";
+  if (c.error) return `<span class="tag bad" title="${esc(c.error)}">Couldn't check</span>`;
+  return c.updated ? `<span class="tag good">Updated ${esc(ago(c.checked_at))}</span>` : `<span class="hint">Up to date · checked ${esc(ago(c.checked_at))}</span>`;
+}
+
+async function loadGuides() {
+  try { guList = (await (await fetch("/api/guides")).json()).guides || []; } catch { return; }
+  guKey = ""; drawGuides();
+}
+function drawGuides() {
+  if (!$("gu-list")) return;
+  const key = JSON.stringify([guList, [...guBusy], S?.guide_folder]);
+  if (key === guKey) return;
+  guKey = key;
+  $("gu-list").innerHTML = guList.map((g) => {
+    const banner = g.class && g.ascendancy ? `classes/header/${g.class.toLowerCase()}-${g.ascendancy.toLowerCase()}.jpg` : "";
+    const site = /maxroll/.test(g.url || "") ? "Maxroll" : /mobalytics/.test(g.url || "") ? "Mobalytics" : "";
+    return `<div class="gu-card ${g.current ? "on" : ""}">
+      <div class="gu-ban" style="${banner ? `background-image:linear-gradient(180deg, rgba(12,13,16,0) 20%, rgba(12,13,16,.95)), url('${icon(banner)}')` : ""}">
+        ${g.current ? '<span class="gu-on">Following now</span>' : ""}
+        <span class="gu-tags">${g.class ? `<span class="role">${esc(g.class)}</span>` : ""}${g.ascendancy ? `<span class="role">${esc(g.ascendancy)}</span>` : ""}</span>
+      </div>
+      <div class="gu-body">
+        <div class="gu-name">${esc(g.name)}</div>
+        <div class="hint">${g.author ? `by ${esc(g.author)} · ` : ""}${site}${g.updated_at ? ` · author updated ${esc(fmt(g.updated_at))}` : ""}</div>
+        <div class="gu-status" data-status-for="${esc(g.folder)}">${checkText(g.check, guBusy.has(g.folder))}</div>
+        <div class="gu-btns">
+          ${g.current ? `<a class="btn small" href="#guide">Open</a>` : `<button class="btn primary small" data-guide="${esc(g.folder)}">Follow this guide</button>`}
+          ${g.url ? `<button class="btn small" data-update-guide="${esc(g.folder)}" ${guBusy.has(g.folder) ? "disabled" : ""}>Check for update</button>` : ""}
+          ${g.url ? `<a class="btn ghost small" href="${esc(g.url)}" target="_blank" rel="noopener">Website</a>` : ""}
+        </div>
+      </div>
+    </div>`;
+  }).join("") || '<p class="empty">No guides yet. Add one below.</p>';
+}
+PAGES.push(drawGuides);
+
+// update one guide now; the server applies it straight away when the author changed it
+async function updateGuide(name) {
+  guBusy.add(name); drawGuides();
+  document.querySelectorAll(`[data-status-for="${CSS.escape(name)}"]`).forEach((el) => { el.innerHTML = checkText(null, true); });
+  const r = await post("/api/guide-update", { name });
+  guBusy.delete(name);
+  if (r.updated) {
+    toast(`Guide updated${r.acts?.length ? `: act ${r.acts.join(", ")} changed` : ""}`);
+    if (name === G?.folder) { G = null; if (typeof planCache !== "undefined") planCache = {}; refresh(); }
+  }
+  document.querySelectorAll(`[data-status-for="${CSS.escape(name)}"]`).forEach((el) => { el.innerHTML = checkText(r); });
+  await loadGuides();
+}
+
+// ---------- adding a guide ----------
+fetch("/api/bookmarklet").then((r) => r.json()).then((d) => { $("bm-link").href = d.href; });
+$("bm-link").addEventListener("click", (e) => { e.preventDefault(); toast("Don't click it here. Drag it up into your bookmarks bar."); });
+$("upd-info").innerHTML = infoBtn("Paste a Mobalytics or Maxroll guide link and press Add guide. Copilot downloads the build data and shows what it found. If you already have that guide, it updates it instead.", "Adding a guide");
+
+function showPageName(name) { if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name); showPage(); }
+async function importGuide(data) {
+  showPageName("guides");
+  $("import-result").innerHTML = '<p class="hint">Reading the guide...</p>';
+  const r = await post("/api/guide-import", { data });
+  if (r.error) { $("import-result").innerHTML = `<p class="error">${esc(r.error)}</p>`; return; }
+  if (!r.new_guide) {  // a guide you already have: just bring it up to date
+    const a = await post("/api/guide-import/apply", { use: false });
+    $("import-result").innerHTML = a.error ? `<p class="error">${esc(a.error)}</p>`
+      : `<p class="tag good">You already had ${esc(r.name)}. ${r.changed ? "It's updated now." : "It was up to date."}</p>`;
+    if (r.folder === G?.folder && r.changed) { G = null; refresh(); }
+    loadGuides();
+    return;
+  }
+  $("import-result").innerHTML = `<div class="imp-head new"><b>Found it</b><span>${esc(r.name)}</span></div>
+    <div class="imp-acts">${r.acts.map((a) => `<div class="imp-act"><span class="qr-act">A${a.act}</span><span>${a.gems.length} skills · ${a.tree_points} tree points</span></div>`).join("")}</div>
+    <div class="gu-btns"><button class="btn primary" data-import-apply="1">Save and follow it</button><button class="btn" data-import-apply="0">Just save it</button></div>`;
+}
+
+document.addEventListener("click", async (e) => {
+  const t = e.target;
+  if (t.id === "import-btn") { const v = $("import-box").value.trim(); if (v) importGuide(v); return; }
+  if (t.id === "mx-btn") { const v = $("mx-link").value.trim(); if (v) importGuide(v); return; }
+  if (t.id === "gu-update-all") {
+    t.disabled = true;
+    for (const g of guList.filter((x) => x.url)) await updateGuide(g.folder);
+    t.disabled = false;
+    return;
+  }
+  const ap = t.closest("[data-import-apply]");
+  if (ap) {
+    const use = ap.dataset.importApply === "1";
+    document.querySelectorAll("[data-import-apply]").forEach((b) => { b.disabled = true; });
+    const r = await post("/api/guide-import/apply", { use });
+    $("import-result").innerHTML = r.error ? `<p class="error">${esc(r.error)}</p>` : `<p class="tag good">${use ? "Saved. Copilot follows it now." : "Saved."}</p>`;
+    $("mx-link").value = "";
+    if (use) { G = null; if (typeof planCache !== "undefined") planCache = {}; refresh(); }
+    loadGuides();
+    return;
+  }
+  const up = t.closest("[data-update-guide]");
+  if (up) { updateGuide(up.dataset.updateGuide); return; }
+  const b = t.closest("[data-guide]");
+  if (b && b.dataset.guide !== G?.folder) {
+    await post("/api/guide", { name: b.dataset.guide });
+    toast("Copilot follows the new guide now");
+    G = null; if (typeof planCache !== "undefined") planCache = {};
+    await refresh(); loadGuides();
+  }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "mx-link") $("mx-btn").click(); });
+
+// the bookmark opens the helper as /#import=<data>
+if (location.hash.startsWith("#import=")) {
+  const data = decodeURIComponent(location.hash.slice(8));
+  history.replaceState(null, "", "#guides");
+  window.__pendingImport = data;
+}
+loadGuides();
+setInterval(loadGuides, 5 * 60 * 1000);  // pick up the hourly check's results

@@ -9,3 +9,6 @@ samples/*
 !samples/.gitkeep
 # guide copies from Mobalytics stay local
 guide/*/source.json
+
+# guide snapshots (tools/guide_snapshot.py): the author's text, not for the repo
+guide/*/raw/

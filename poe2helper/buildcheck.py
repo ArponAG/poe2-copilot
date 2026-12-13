@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .guide import GuideError, load_guide
 from .pob import Build, SkillGroup, Tree
+from .granted import node_taken
 
 GUIDE_DIR = Path(__file__).parent.parent / "guide"
 
@@ -96,6 +97,8 @@ def compare(mine: Build, target: Build, label: str, tree: Tree) -> dict:
         for a in g.actives:
             guide_skills.append(a)
             have = mine_by_skill.get(a)
+            if have is None and node_taken(a, mine.nodes, tree):
+                have = set()  # granted by an ascendancy node you hold, not socketed yet
             skills.append({
                 "skill": a,
                 "have": have is not None,

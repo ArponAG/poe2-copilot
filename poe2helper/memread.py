@@ -67,6 +67,9 @@ OFF = {
     "inv_granted_skills": 75,
     "sockets_first": 0x20,
     "sockets_last": 0x58,
+    # +0x60/+0x68: begin and end of a byte vector with one entry per socket the gem has (2 on a fresh gem,
+    # 3 after a Lesser Jeweller's Orb...). Found 2026-12-13.
+    "sockets_vec": 0x60,
     "skillgem_level": 0x24,        # SkillGem component: gem level (1, 2, 3...)
 }
 
@@ -371,8 +374,13 @@ class Game:
                     if "Unusable" in path or "PlayerDefault" in path:
                         continue
                     sockets = self.components(ent).get("Sockets")
-                    supports = []
+                    supports, n_sockets = [], None
                     if sockets:
+                        try:
+                            b, e = self.ptr(sockets + OFF["sockets_vec"]), self.ptr(sockets + OFF["sockets_vec"] + 8)
+                            n_sockets = (e - b) if b and 0 < e - b <= 6 else None
+                        except MemError:
+                            pass
                         for off in range(OFF["sockets_first"], OFF["sockets_last"] + 1, 8):
                             sp = self.ptr(sockets + off)
                             if sp:
@@ -386,7 +394,8 @@ class Game:
                     if sg:
                         lv = self.i32(sg + OFF["skillgem_level"])
                         level = lv if 0 < lv <= 40 else None
-                    out.append({"name": self._gem_name(ent), "supports": supports, "granted": granted, "level": level})
+                    out.append({"name": self._gem_name(ent), "supports": supports, "granted": granted, "level": level,
+                                "sockets": n_sockets})
                 except MemError:
                     continue
         return out
@@ -486,11 +495,13 @@ class Game:
             slot = GEAR_SLOTS.get(inv_id)
             if not slot or not inv:
                 continue
-            items = []
+            items, seen = [], set()
             for raw in self.vector(inv + OFF["inv_items"], 8, 64):
                 iptr = struct.unpack("<Q", raw)[0]
-                if not iptr:
+                # an item taller than one cell (a flask) is listed once per cell
+                if not iptr or iptr in seen:
                     continue
+                seen.add(iptr)
                 try:
                     items.append(self.item(self.ptr(iptr)))
                 except MemError:

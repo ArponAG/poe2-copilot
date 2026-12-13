@@ -94,6 +94,16 @@ function howTo(a) {
       if (a.move_to) return [skills, drag(`Drag ${sup} out of ${a.for}`), drag(`Drop it into a free socket on ${a.move_to}`)];
       return [skills, drag(`Take ${sup} out of ${a.for}`)].concat(a.to ? [drag(`Put ${a.to} in that socket`)] : []);
     }
+    case "drop_skill": {
+      const mv = (a.moves || []).flatMap((m) => [drag(`Drag ${m.name} out of ${a.gem}`), drag(`Drop it into a free socket on ${m.to}`)]);
+      return [skills, ...mv, drag(`Drag ${a.gem} out of its slot and into your bag`), done("Its button on your skill bar is free for a new skill")];
+    }
+    case "ascendancy": {
+      const sk = a.icon?.name;
+      if (/^Socket /.test(a.title)) return [skills, drag(`Drag ${sk} from your skills list into a free slot`), done("Put it on your skill bar")];
+      return [{ ico: `<span class="hw-ico">${KIND_SVG.ascendancy}</span>`, text: "Finish an ascendancy trial (the first one is in act 2)" },
+        left(`Click ${a.node} on the ascendancy tree`), done(`${sk} shows up in your skills list. No gem needed`)];
+    }
     case "passive": {
       const n = a.nodes?.[0]?.name;
       return [{ ico: key("P"), text: "Open the passive tree" }, left(`Click the glowing point${n ? `: ${n}` : ""}`), done("The app sees it in 2 seconds")];
@@ -158,7 +168,7 @@ document.addEventListener("mouseover", (e) => {
 // ---------- welcome tour, shown once ----------
 const TOUR = [
   { art: '<img src="/icons/copilot.svg" alt="">', title: "Hi! I'm your PoE2 Copilot", text: "I watch your game while you play and tell you what to do next. You don't need to know the game." },
-  { art: `<span class="tour-card">Do this next</span>`, title: "Follow the gold card", text: "The gold card on the Now page is the one thing to do right now. When it's done, the next one shows up by itself." },
+  { art: `<span class="tour-card">Skills · Gear · Tree</span>`, title: "Three pages do the work", text: "Skills says what to do with your gems. Gear shows your weakest slots and where to buy better ones. Passive tree shows the next points to take." },
   { art: `<span class="tour-steps">${key("I")}${MOUSE("right")}${MOUSE("left")}</span>`, title: "Every task shows you how", text: "The pictures show which key to press and which mouse button to click. Hover a dotted word to see what it means." },
   { art: `<span class="tour-badge">2</span>`, title: "Numbers mean something's waiting", text: "A number next to a page, or a card at the top, means there's something there for you. Click it to go there." },
 ];

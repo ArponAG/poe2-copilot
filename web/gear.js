@@ -9,6 +9,12 @@ $("page-gear").innerHTML = `
         </div>
         <div class="card g-cmp" id="g-cmp"></div>
       </div>
+      <section class="card g-trade" id="g-trade"></section>
+      <section class="card g-focus">
+        <div class="card-head"><h2 id="g-focus-title">What to look for</h2><span class="hint">From the guide, most important stat first</span></div>
+        <div class="g-headline" id="g-headline"></div>
+        <div id="g-focus"></div>
+      </section>
       <div class="g-own">
         <div class="card g-bag-card" id="g-bag"></div>
         <div class="card g-bag-card g-stash-card" id="g-stash"></div>
@@ -155,18 +161,23 @@ function daggerPlan() {
 
 // ---------- compare one slot against the guide ----------
 function wantLines(sl) {
-  const pr = (G.assets?.gear_priorities || []).find((p) => p.slot === sl.prio);
-  if (!pr) return { lines: [], note: "" };
+  // the act's own list from the guide's text (play.js), else the guide-wide one
+  // the guide's own slot name first ("Rings and gloves"), else any entry that names this slot, so other guides work too
+  const word = { mainHand: /weapon|dagger|sword|mace|axe|bow|staff|spear|claw|flail|wand|sceptre/i, offHand: /off.?hand|shield|focus|quiver|weapon|dagger/i,
+    helmet: /helm/i, body: /body|chest/i, gloves: /glove/i, boots: /boot/i, leftRing: /ring/i, rightRing: /ring/i, amulet: /amulet/i, belt: /belt/i }[sl.key];
+  const focus = gearFocusFor(curAct("gear"));
+  const pr = focus.find((p) => p.slot === sl.prio) || (word && focus.find((p) => word.test(p.slot)));
+  if (!pr) return { lines: [], note: "", tips: [] };
   const lines = pr.stats.map((text) => {
     const only = text.match(/\((gloves|boots|rings?|amulet)\)/i);
     if (only && !sl.name.toLowerCase().includes(only[1].toLowerCase().replace(/s$/, ""))) return null;
     const cats = Object.keys(CATS).filter((k) => CATS[k].want.test(text));
     return cats.length ? { text, cats } : null;
   }).filter(Boolean);
-  return { lines, note: pr.note || "" };
+  return { lines, note: pr.note || "", tips: pr.tips || [] };
 }
 function checkSlot(sl, my, guideItem) {
-  const { lines, note } = wantLines(sl);
+  const { lines, note, tips } = wantLines(sl);
   const all = my ? [...my.implicit, ...my.explicit] : [];
   const hasCat = (c) => all.some((l) => CATS[c].has.test(l.text) && !/Thorns/i.test(l.text)) || (c === "evasion" && my?.b?.evasion > 0);
   const checks = lines.map((l, i) => ({ ...l, ok: !!my && l.cats.some(hasCat), w: lines.length - i }));
@@ -175,7 +186,8 @@ function checkSlot(sl, my, guideItem) {
     const dp = daggerPlan(), idx = (b) => dp.bases.findIndex((d) => d.base === b);
     if (my && dp.want) {
       const isDagger = my.b?.c === "Dagger" || idx(my.base) >= 0;
-      const behind = isDagger && idx(my.base) >= 0 && idx(my.base) < dp.now;
+      // a base the guide doesn't name (Moon Dagger) counts by its own level
+      const behind = isDagger && (idx(my.base) >= 0 ? idx(my.base) < dp.now : (my.b?.l ?? 99) < dp.want.level);
       extra.push({ text: `${dp.want.base} or a newer dagger base`, label: dp.want.base, ok: isDagger && !behind, w: lines.length + 1, behind, isDagger });
     }
   }
@@ -186,7 +198,7 @@ function checkSlot(sl, my, guideItem) {
   if (my && my.rarity === "Normal" && !my.explicit.length && sl.key !== "weaponSet2") score = Math.min(score, 0.25);
   const level = !my ? 0 : score >= 0.67 ? 3 : score >= 0.34 ? 2 : 1;
   const hit = (t) => lines.some((l) => l.cats.some((c) => CATS[c].has.test(t) && !/Thorns/i.test(t)));
-  return { rows, score, level, note, hit };
+  return { rows, score, level, note, tips, hit };
 }
 
 // ---------- pick the 2 or 3 most useful upgrades ----------
@@ -243,6 +255,7 @@ function drawGear() {
       <span class="g-up-body">
         <span class="g-up-title">${esc(u.title)}</span>
         <span class="g-up-why">${u.my ? `<b class="item-name ${rar(u.my)}">${esc(u.my.base)}</b>` : ""}${u.reasons.slice(0, 2).map((r) => `<span>${esc(r)}</span>`).join("")}</span>
+        ${TRADE_CAT[u.sl.pob] ? `<span class="g-up-trade" data-trade-slot="${u.sl.key}">Find a cheap one</span>` : ""}
         ${u.look.length ? `<span class="g-up-look"><span class="g-k">Look for</span>${u.look.slice(0, 3).map((c) => `<span class="g-chip ${CAT_CLS[c]}">${esc(CATS[c].label)}</span>`).join("")}</span>` : ""}
       </span></button>`).join("")}</div>`
     : `<div class="g-next-ok">${TICK}<span>Every slot matches what the guide asks for. Keep an eye on vendors for better dagger bases.</span></div>`;
@@ -260,10 +273,22 @@ function drawGear() {
   }).join("");
 
   drawCompare(mine, guide);
+  drawTrade();
   drawBagGear(); drawStashGear();
   drawDaggers(mine);
-  $("g-rx").textContent = G.steps.vendor_regex || "(none in this guide)";
-  $("g-rx-info").innerHTML = infoBtn("Paste it into a vendor's search box. It highlights flat damage, movement speed, melee skill levels, physical damage, life and resistances.");
+  const gs = secUpTo(n, (s) => s.gear?.regex && s.gear) || {};
+  $("g-rx").textContent = gs.regex || G.steps.vendor_regex || "(none in this guide)";
+  $("g-rx-info").innerHTML = infoBtn(["Paste it into a vendor's search box, with the quotes.", ...(gs.regex_notes || []).filter((x) => !/quotation/i.test(x))].join(" "), "Vendor search");
+  drawFocus(n);
+}
+
+// what the guide wants on every slot for this act
+function drawFocus(n) {
+  const g = actSec(n)?.gear || {};
+  $("g-focus-title").textContent = n === S.act ? "What to look for" : `What to look for in act ${n === 5 ? "5-6" : n}`;
+  $("g-headline").innerHTML = g.headline ? `${KIND_SVG.tip}<span>${esc(calm(g.headline))}</span>` : "";
+  $("g-headline").style.display = g.headline ? "" : "none";
+  $("g-focus").innerHTML = gearFocusHtml(n);
 }
 
 // ---------- gear in your bag: equip, identify, wait or sell (poe2helper/bagcheck.py) ----------
@@ -347,6 +372,7 @@ function drawCompare(mine, guide) {
           <span class="g-ck-t">${r.cats ? `<span class="g-dots">${r.cats.map((k) => `<i class="${CAT_CLS[k]}"></i>`).join("")}</span>` : ""}<span>${esc(r.text)}</span></span>
           <span class="g-ck-n">${i + 1}</span></li>`).join("")}</ul>`
           : `<p class="hint">The guide has no stat list for this slot.</p>`}
+        ${c.tips?.length ? tipList(c.tips, "g-cmp-tips") : ""}
         ${guideCard(got?.item, got?.from, n)}
       </div>
     </div>`;
@@ -367,6 +393,76 @@ function drawDaggers(mine) {
       ${h ? `<span class="g-dp-tag held">${h} hand</span>` : i === dp.now + 1 ? `<span class="g-dp-tag next">Next</span>` : ""}</div>`;
   }).join("") + (dp.now === dp.bases.length - 1 ? `<div class="g-you"><span>Lv ${dp.lvl}</span></div>` : "");
 }
+
+// ---------- buy a cheap upgrade on the trade site (poe2helper/trade.py) ----------
+const TRADE_CAT = { "Weapon 1": 1, "Weapon 2": 1, Helmet: 1, "Body Armour": 1, Gloves: 1, Boots: 1, "Ring 1": 1, "Ring 2": 1, Amulet: 1, Belt: 1 };
+let tradeRes = {}, tradeBusy = "", tradeLeagues = [], tradeLeague = localStorage.getItem("tradeLeague") || "";
+fetch("/api/trade/leagues").then((r) => r.json()).then((d) => { tradeLeagues = d.leagues || []; if (!tradeLeague) tradeLeague = tradeLeagues[0] || ""; drawTrade(); }).catch(() => {});
+function tradeCats(sl) {
+  const cats = [...new Set(wantLines(sl).lines.flatMap((l) => l.cats))];
+  return cats.length ? cats : ["life", "res"];
+}
+function drawTrade() {
+  const box = $("g-trade");
+  if (!box || !S) return;
+  const sl = SLOTS.find((x) => x.key === gearSel) || SLOTS[0];
+  if (!TRADE_CAT[sl.pob]) { box.style.display = "none"; return; }
+  box.style.display = "";
+  const key = `${sl.pob}|${tradeLeague}`, res = tradeRes[key], busy = tradeBusy === key;
+  const name = sl.weapon ? ((G.steps.dagger_bases || []).length ? "dagger" : "weapon") : sl.ring ? "ring" : sl.name.toLowerCase();
+  const chips = (res?.filters || tradeCats(sl).map((c) => ({ cat: c, label: CATS[c]?.label || c }))).map((f) =>
+    `<span class="g-chip ${CAT_CLS[f.cat] || ""}">${esc(f.label)}${f.min ? ` ${f.min}+` : ""}</span>`).join("");
+  const cats = tradeCats(sl);
+  const hit = (t) => cats.some((c) => CATS[c]?.has.test(t)) && !/Thorns/i.test(t);
+  box.innerHTML = `
+    <div class="card-head"><h2>${/s$/.test(name) ? `Buy cheap ${esc(name)}` : `Buy a cheap ${esc(name)}`}</h2>
+      <span class="hint">From the trade site, cheapest first, usable at level ${S.level || 1}</span>
+      ${infoBtn("Copilot searches the official trade site for items with the stats your guide wants for this slot. Copy a seller's message, paste it into the game chat (press Enter, then Ctrl+V, then Enter), and the seller invites you to their hideout to trade. Prices are in currency orbs: 1 Alchemy means one Orb of Alchemy.", "Buying on the trade site")}
+      <span class="g-tr-tools">${tradeLeagues.length ? `<select id="g-tr-league" title="League">${tradeLeagues.map((l) => `<option ${l === tradeLeague ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>` : ""}
+      <button class="btn primary small" id="g-tr-go" ${busy ? "disabled" : ""}>${busy ? "Searching..." : res ? "Search again" : "Find cheap ones"}</button></span></div>
+    <div class="g-tr-want"><span class="g-k">Looking for</span>${chips}</div>
+    ${res?.error ? `<p class="error">${esc(res.error)}</p>` : ""}
+    ${res && !res.error ? (res.items.length ? `<div class="g-tr-list">${res.items.map((it, i) => `
+      <div class="g-tr-item" style="--i:${i}">
+        <div class="g-tr-top">${it.icon ? `<img src="${esc(it.icon)}" alt="">` : ""}
+          <div class="g-tr-name"><b class="item-name ${esc((it.rarity || "").toLowerCase())}">${esc(it.name || it.base)}</b>${it.name ? `<small>${esc(it.base)}</small>` : ""}
+            <small>${it.level ? `Needs level ${it.level}` : "No level needed"}</small></div>
+          ${it.price ? `<span class="g-tr-price">${esc(String(it.price.amount))} ${esc(it.price.name)}</span>` : `<span class="g-tr-price none">No price</span>`}</div>
+        <div class="g-tr-mods">${it.mods.map((m) => `<div class="g-ml ${hit(m) ? "hit" : ""}">${esc(m)}</div>`).join("")}</div>
+        ${it.whisper ? `<button class="btn small g-tr-copy" data-whisper="${esc(it.whisper)}">Copy message to seller</button>` : `<a class="btn small" href="${esc(res.url)}" target="_blank" rel="noopener">Buy on the trade site</a>`}
+      </div>`).join("")}</div>
+      <div class="g-tr-foot"><span class="hint">${res.total.toLocaleString()} items match. Searched ${esc(res.at)} in ${esc(res.league)}.</span>
+        <a class="btn small" href="${esc(res.url)}" target="_blank" rel="noopener">See all on the trade site</a></div>`
+      : `<p class="hint">Nothing for sale matches yet. Try again later, or <a href="${esc(res.url)}" target="_blank" rel="noopener">open the search</a> and loosen it.</p>`) : ""}
+    ${!res && !busy ? `<p class="hint g-tr-empty">Press Find cheap ones to see the 6 cheapest ${esc(/s$/.test(name) ? name : name + "s")} with these stats.</p>` : ""}`;
+}
+async function runTrade() {
+  const sl = SLOTS.find((x) => x.key === gearSel) || SLOTS[0];
+  const key = `${sl.pob}|${tradeLeague}`;
+  tradeBusy = key; drawTrade();
+  tradeRes[key] = await post("/api/trade", { slot: sl.pob, cats: tradeCats(sl), league: tradeLeague }).catch((e) => ({ error: String(e) }));
+  tradeBusy = ""; drawTrade();
+}
+document.addEventListener("click", async (e) => {
+  if (e.target.id === "g-tr-go") { runTrade(); return; }
+  const w = e.target.closest("[data-whisper]");
+  if (w) {
+    await navigator.clipboard.writeText(w.dataset.whisper);
+    w.textContent = "Copied. Paste it in game chat"; w.classList.add("copied");
+    setTimeout(() => { w.textContent = "Copy message to seller"; w.classList.remove("copied"); }, 2500);
+    return;
+  }
+  const t = e.target.closest("[data-trade-slot]");
+  if (t) {
+    e.stopPropagation();
+    gearSel = t.dataset.tradeSlot; drawGear();
+    $("g-trade").scrollIntoView({ behavior: "smooth", block: "start" });
+    runTrade();
+  }
+}, true);
+document.addEventListener("change", (e) => {
+  if (e.target.id === "g-tr-league") { tradeLeague = e.target.value; localStorage.setItem("tradeLeague", tradeLeague); drawTrade(); }
+});
 
 // redraw when live gear changes (the shared poll only redraws pages on level, zone and step changes)
 setInterval(() => {

@@ -8,6 +8,9 @@ used here were checked against a real copy of the Scorpius Shadow guide:
   doc.tags.data[] with groupSlug "class" / "ascendancy" and a name
   doc.content[] widgets; NgfDocumentCmWidgetContentVariantsV1 has childrenVariants
       [{id, title, description.value.root}] with rich text nodes
+      childrenIds: ids of that act's Equipment / Skill Gems / Passive Tree widgets in doc.content,
+      whose data.description (data.descriptionPoeEquipment and so on in the page's own data) is the
+      author's text for the act: gear focus per slot, gem priority and rotation, tree reasons
   doc.data.buildVariants.values[] (same ids):
       skillGems.gems[] {activeSkill {name, gemSlug, level, iconURL, gemIconURL}, subSkills[] {gemSlug, iconURL}, weaponSet}
       skillGems.priorityGems[] {name, gemType, parentActiveSkillGemSlug, iconURL}
@@ -18,7 +21,10 @@ used here were checked against a real copy of the Scorpius Shadow guide:
 import json
 import re
 import time
+from .granted import granted_by
 from pathlib import Path
+
+from . import guide_sections
 
 ICON_BASE = "https://cdn.mobalytics.gg/assets/poe-2/images/game/"
 ZONES = Path(__file__).parent / "zones.json"
@@ -52,6 +58,57 @@ def icon_path(url):
     return url.replace(ICON_BASE, "") if url.startswith(ICON_BASE) else None
 
 
+# ---------- fetching ----------
+# The guide page sits behind Cloudflare, but the site's public GraphQL API answers a plain POST.
+# The query asks for the same fields the bookmark copies; "content" is aliased to the
+# "simplifiedContent" name the page's own data uses, so parse() reads both the same way.
+API = "https://mobalytics.gg/api/poe-2/v1/graphql/query"
+URL_RE = re.compile(r"mobalytics\.gg/poe-2/(?P<type>[\w-]+)/(?P<slug>[\w-]+)")
+_ITEM = "commonItem { name isUnique iconURL itemClassSlug explicitDescriptions { description } stats { name value } }"
+_SLOTS = ["amulet", "belt", "body", "boots", "flask1", "flask2", "charm1", "charm2", "charm3",
+          "gloves", "helmet", "leftRing", "rightRing", "extraRing"]
+_EQUIP = " ".join(f"{s} {{ {_ITEM} }}" for s in _SLOTS) + "".join(
+    f" {s} {{ set1 {{ {_ITEM} }} set2 {{ {_ITEM} }} }}" for s in ("mainHand", "offHand"))
+_VARIANT = (f"id equipment {{ {_EQUIP} }} "
+            "skillGems { gemRequirements { str dex int } gems { weaponSet grantedByWeaponSet activeSkill { name gemSlug iconURL gemIconURL level } subSkills { gemSlug iconURL } } "
+            "priorityGems { gemType name gemSlug parentActiveSkillGemSlug iconURL } } "
+            "passiveTree { mainTree { selectedSlugs priorityList { slug name } } set1Tree { selectedSlugs } set2Tree { selectedSlugs } "
+            "ascendancyTree { selectedSlugs priorityList { slug name } } attributeNodes { nodeSlug attribute } }")
+QUERY = ("query Q($input: Poe2UserGeneratedDocumentInputBySlug!) { game: poe2 { documents { "
+         "userGeneratedDocumentBySlug(input: $input) { error data { slugifiedName updatedAt author { name } "
+         "tags { data { groupSlug name } } data { name lootFilter "
+         "questRewards { quests { quest { name act area } reward { name bakedDescription } } } buildVariants { values { " + _VARIANT + " } } } "
+         "content { __typename "
+         "... on NgfDocumentCmWidgetContentVariantsV1 { data { title childrenVariants { id title childrenIds description { value } } } } "
+         "... on NgfDocumentCmWidgetRichTextSimplifiedV2 { data { title simplifiedContent: content { value } } } "
+         # each act's Equipment, Skill Gems and Passive Tree widgets hold the author's text for that act
+         "... on Poe2DocumentUgWidgetEquipmentV1 { id data { description { value } } } "
+         "... on Poe2DocumentUgWidgetSkillGemsV1 { id data { description { value } } } "
+         "... on Poe2DocumentUgWidgetPassiveTreeV1 { id data { description { value } } } "
+         "... on NgfDocumentCmWidgetStrengthsAndWeaknessesV1 { data { strengths { value } weaknesses { value } } } } } } } } }")
+
+
+def fetch(url: str) -> dict:
+    """Download a Mobalytics PoE 2 guide as the same payload the bookmark makes."""
+    import requests
+    m = URL_RE.search(url or "")
+    if not m:
+        raise ImportError_("That isn't a Mobalytics PoE 2 guide link. It should look like mobalytics.gg/poe-2/builds/...")
+    try:
+        r = requests.post(API, timeout=30, json={"query": QUERY, "variables": {"input": {"slug": m["slug"], "type": m["type"]}}})
+        body = r.json()
+    except (requests.RequestException, ValueError) as e:
+        raise ImportError_(f"Couldn't reach Mobalytics: {e}")
+    if body.get("errors"):
+        raise ImportError_("Mobalytics changed how it sends guides: " + body["errors"][0].get("message", "unknown error"))
+    doc = body["data"]["game"]["documents"]["userGeneratedDocumentBySlug"]
+    if doc.get("error") or not doc.get("data"):
+        raise ImportError_("Mobalytics couldn't find that guide. Check the link." if doc.get("error") == "NOT_FOUND"
+                           else f"Mobalytics says {doc.get('error') or 'no data'}")
+    return {"source": "mobalytics-poe2", "url": f"https://mobalytics.gg/poe-2/{m['type']}/{m['slug']}",
+            "copied_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "doc": doc["data"]}
+
+
 def slug_name(slug: str) -> str:
     return " ".join(w.upper() if re.fullmatch(r"i{1,3}|iv", w) else w.capitalize() for w in slug.split("-"))
 
@@ -68,18 +125,39 @@ def _item(x):
             "stats": [f"{s['name']}: {s['value']}" for s in c.get("stats") or []]}
 
 
-def parse(payload: dict) -> dict:
+def _desc(d: dict) -> list[str]:
+    """A widget's description lines. The API calls it description; the page's own data, which the
+    bookmark copies, calls it descriptionPoeEquipment, descriptionPoeSkillGems and so on."""
+    for k, v in d.items():
+        if k.startswith("description") and isinstance(v, dict) and isinstance(v.get("value"), dict):
+            return clean_lines(rich_text(v["value"].get("root")))
+    return []
+
+
+def parse(payload: dict, known_extra=None) -> dict:
     if not isinstance(payload, dict) or payload.get("source") != "mobalytics-poe2" or "doc" not in payload:
         raise ImportError_("That isn't guide data from the helper's bookmark. Click the bookmark on the guide page, then paste again.")
     doc = payload["doc"]
     tags = {t.get("groupSlug"): t.get("name") for t in (doc.get("tags") or {}).get("data", [])}
     variants_widget = next((c for c in doc.get("content", []) if (c.get("__typename") or "").startswith("NgfDocumentCmWidgetContentVariants")), None)
     titles = {v["id"]: v for v in (variants_widget or {}).get("data", {}).get("childrenVariants", [])}
-    texts = {}
+    texts, widgets, strengths, weaknesses = {}, {}, [], []
     for c in doc.get("content", []):
         d = c.get("data") or {}
         if d.get("title") and d.get("simplifiedContent"):
-            texts[d["title"]] = clean_lines(rich_text(d["simplifiedContent"].get("value", {}).get("root")))
+            texts[d["title"]] = clean_lines(rich_text((d["simplifiedContent"].get("value") or {}).get("root")))
+        if c.get("id"):
+            widgets[c["id"]] = (c.get("__typename") or "", _desc(d))
+        if d.get("strengths") or d.get("weaknesses"):
+            strengths = clean_lines(rich_text(((d.get("strengths") or {}).get("value") or {}).get("root")))
+            weaknesses = clean_lines(rich_text(((d.get("weaknesses") or {}).get("value") or {}).get("root")))
+    # every skill name the guide uses, so rotations and level orders can be read from its text
+    known = set()
+    for v in (doc.get("data") or {}).get("buildVariants", {}).get("values", []):
+        for g in (v.get("skillGems") or {}).get("gems") or []:
+            if (g.get("activeSkill") or {}).get("name"):
+                known.add(g["activeSkill"]["name"])
+    known |= set(known_extra or [])
 
     acts = []
     for i, v in enumerate((doc.get("data") or {}).get("buildVariants", {}).get("values", [])):
@@ -88,7 +166,20 @@ def parse(payload: dict) -> dict:
         m = re.search(r"ACT\s*(\d+)", title, re.I)
         act = int(m[1]) if m else i + 1
         lv = re.search(r"\((\d+)\+?\s*-\s*(\d+)?", title)
-        notes = clean_lines(rich_text((cv.get("description") or {}).get("value", {}).get("root")))
+        notes = clean_lines(rich_text(((cv.get("description") or {}).get("value") or {}).get("root")))
+        # the act's own widget texts, found by the ids the act lists
+        wt = {"Equipment": [], "SkillGems": [], "PassiveTree": []}
+        for wid in cv.get("childrenIds") or []:
+            typ, lines = widgets.get(wid, ("", []))
+            for k in wt:
+                if f"Widget{k}" in typ:
+                    wt[k] += lines
+        sections = guide_sections.build(act, notes, wt["SkillGems"], wt["Equipment"], wt["PassiveTree"],
+                                        list(known), texts.get("How it Plays"))
+        if not (v.get("skillGems") or {}).get("gems"):
+            # an act with no gems is the author's placeholder (pre-launch text copied from act 1), so the
+            # app keeps using the act before it
+            sections["draft"] = True
 
         sg = v.get("skillGems") or {}
         slug_to_skill, gems, skills_art, supports_art = {}, [], {}, {}
@@ -129,11 +220,14 @@ def parse(payload: dict) -> dict:
         attrs = {int(a["nodeSlug"].split("-")[1]): a.get("attribute") for a in (v.get("passiveTree") or {}).get("attributeNodes") or []
                  if a.get("nodeSlug", "").startswith("node-")}
 
-        acts.append({"act": act, "title": title,
+        # the gem attributes this act's setup needs, and the ascendancy nodes in the author's order
+        req = {k: v_ for k, v_ in (sg.get("gemRequirements") or {}).items() if v_}
+        asc_order = [x.get("name") for x in ((v.get("passiveTree") or {}).get("ascendancyTree") or {}).get("priorityList") or [] if x.get("name")]
+        acts.append({"act": act, "title": title, "requirements": req, "ascendancy_order": asc_order,
                      "level_range": [int(lv[1]), int(lv[2]) if lv and lv[2] else None] if lv else None,
                      "notes": notes, "gems": gems, "gem_order": order, "equipment": eq,
                      "tree": {"nodes": nodes, "named": named, "attribute_nodes": attrs} if nodes else None,
-                     "skills_art": skills_art, "supports_art": supports_art})
+                     "skills_art": skills_art, "supports_art": supports_art, "sections": sections})
 
     if not acts:
         raise ImportError_("The guide data has no build variants.")
@@ -145,6 +239,13 @@ def parse(payload: dict) -> dict:
         "updated_at": doc.get("updatedAt"),
         "class": tags.get("class"), "ascendancy": tags.get("ascendancy"),
         "acts": acts, "texts": texts,
+        "about": guide_sections.about(texts, strengths, weaknesses, list(known)),
+        "loot_filter": (doc.get("data") or {}).get("lootFilter"),
+        # every campaign quest reward on the page: the author's choice where there is one, and the fixed ones
+        "quest_rewards": [{"act": int(re.sub(r"\D", "", (q.get("quest") or {}).get("act") or "0") or 0),
+                           "quest": (q.get("quest") or {}).get("name"), "zone": (q.get("quest") or {}).get("area"),
+                           "reward": (q.get("reward") or {}).get("name"), "effect": (q.get("reward") or {}).get("bakedDescription")}
+                          for q in ((doc.get("data") or {}).get("questRewards") or {}).get("quests") or []],
     }
 
 
@@ -189,16 +290,24 @@ def diff(folder: Path, new: dict) -> dict:
         else:
             ch["notes"] = {"baseline": False, "added": [x for x in a["notes"] if x not in o["notes"]],
                            "removed": [x for x in o["notes"] if x not in a["notes"]]}
+        # the author's rotation, priorities and gear focus for the act
+        ch["sections"] = bool(a.get("sections")) and o.get("sections") != a.get("sections")
         ch["changed"] = bool(ch["skills_added"] or ch["skills_removed"] or ch["supports"] or ch["tree"]["added"]
-                             or ch["tree"]["removed"] or ch["gear"] or ch["notes"]["added"] or ch["notes"]["removed"] or ch["new_act"])
+                             or ch["tree"]["removed"] or ch["gear"] or ch["notes"]["added"] or ch["notes"]["removed"] or ch["new_act"]
+                             or ch["sections"])
         out["acts"].append(ch)
-    out["changed"] = any(a["changed"] for a in out["acts"]) or out["updated"]["old"] != out["updated"]["new"]
+    out["changed"] = (any(a["changed"] for a in out["acts"]) or out["updated"]["old"] != out["updated"]["new"]
+                      or bool(new.get("about")) and steps.get("about") != new.get("about"))
     return out
 
 
 # ---------- applying ----------
 def _auto_step(act: int, skill: str) -> dict:
     sid = f"a{act}-auto-" + re.sub(r"[^a-z0-9]+", "-", skill.lower()).strip("-")
+    info = granted_by(skill)
+    if info:  # an ascendancy skill: you take the node, there's no gem to cut
+        return {"id": sid, "kind": "ascendancy", "gem": skill, "node": info["node"],
+                "text": f"Take {info['node']} in your ascendancy to get {skill}", "short": f"Take {info['node']}"}
     return {"id": sid, "kind": "gem", "gem": skill, "text": f"Get {skill} (added from the guide)", "short": f"Get {skill}"}
 
 
@@ -233,9 +342,15 @@ def apply(folder: Path, new: dict, payload: dict) -> None:
         cur["gems"] = [{k: v for k, v in {**x, "spirit": old_spirit.get(x["skill"])}.items() if v not in (None, [])} | {"supports": x["supports"]}
                        for x in a["gems"]]
         cur["notes"] = a["notes"]
+        if a.get("sections"):
+            cur["sections"] = a["sections"]
+        if a.get("requirements"):
+            cur["requirements"] = a["requirements"]
         if a["tree"]:
             cur["tree_priority"] = list(a["tree"]["named"].values())
         # a skill with no "cut" step anywhere in the guide gets one
+        cur["steps"] = [_auto_step(cur["act"], st["gem"]) if "-auto-" in str(st.get("id")) and st.get("gem") else st
+                        for st in cur.get("steps", [])]
         known = {s.get("gem") for ac in acts.values() for s in ac.get("steps", [])}
         for x in a["gems"]:
             if x["skill"] not in known:
@@ -243,6 +358,9 @@ def apply(folder: Path, new: dict, payload: dict) -> None:
                 known.add(x["skill"])
         if a["tree"]:
             t = tacts.get(a["act"], {"act": a["act"], "ascendancy": []})
+            # the act's ascendancy picks come from its ascendancy tree, not the old hand-written list
+            if a.get("ascendancy_order"):
+                t["ascendancy"] = list(a["ascendancy_order"])
             t.update({"nodes": a["tree"]["nodes"], "named": {str(k): v for k, v in a["tree"]["named"].items()},
                       "attribute_nodes": {str(k): v for k, v in a["tree"]["attribute_nodes"].items()}})
             tacts[a["act"]] = t
@@ -260,6 +378,41 @@ def apply(folder: Path, new: dict, payload: dict) -> None:
             if name and icon and not assets["supports"].get(name):
                 assets["supports"][name] = icon
 
+    if new.get("about"):
+        steps["about"] = new["about"]
+    if new.get("loot_filter"):
+        g["loot_filter"] = new["loot_filter"]
+    # quest rewards: the hand-written list's quests are the choices; the page names the author's pick for each.
+    # The other quests give a fixed reward (passive points, spirit, resistances), kept as "free" rows.
+    if new.get("quest_rewards"):
+        old = {q["quest"]: q for q in steps.get("quest_rewards", [])}
+        rows = []
+        for q in new["quest_rewards"]:
+            row = old.get(q["quest"], {"act": q["act"], "zone": q["zone"], "quest": q["quest"], "free": True})
+            pick = q["effect"] if q["reward"] in (None, q["quest"]) else f'{q["reward"]}: {q["effect"]}'
+            rows.append({**row, "pick": row.get("pick") if row.get("pick") and not row.get("free") else pick})
+        rows += [q for name, q in old.items() if name not in {r["quest"] for r in rows}]
+        steps["quest_rewards"] = sorted(rows, key=lambda q: q["act"])
+    # the newest act that has them sets the guide-wide regex and dagger path the gear page shows
+    for a in sorted(new["acts"], key=lambda x: x["act"]):
+        if (a.get("sections") or {}).get("draft"):  # the author's placeholder act isn't a decision
+            continue
+        gear = (a.get("sections") or {}).get("gear") or {}
+        if gear.get("regex"):
+            steps["vendor_regex"] = gear["regex"]
+        if gear.get("dagger_bases"):
+            steps["dagger_bases"] = gear["dagger_bases"]
+    # the ascendancy order: the newest act's ascendancy tree, else what its tree text says ("ASCENDANCY PRIO: ...")
+    for a in sorted(new["acts"], key=lambda x: -x["act"]):
+        rows = ((a.get("sections") or {}).get("tree") or {}).get("ascendancy") or []
+        picks = a.get("ascendancy_order") or [r["name"] for r in rows if not r.get("alt")]
+        if picks and a.get("gems"):  # an act with no gems yet is the author's placeholder, not a decision
+            asc = steps.setdefault("ascendancy", {"class": new["ascendancy"], "order": [], "candidates": []})
+            alts = [r["name"] for r in rows if r.get("alt")]
+            asc["order"] = picks
+            asc["candidates"] = alts  # the author's own alternatives; older hand-written guesses go
+            asc["note"] = f"The order from the guide's act {a['act']} notes." + (f" {', '.join(alts)} is the author's other option." if alts else "")
+            break
     steps["acts"] = [acts[k] for k in sorted(acts)]
     tree["acts"] = [tacts[k] for k in sorted(tacts)]
     assets["acts"] = [aacts[k] for k in sorted(aacts)]

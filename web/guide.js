@@ -8,40 +8,15 @@ $("page-guide").innerHTML = `
     <div class="gd-acts" id="gd-acts"></div>
     <div class="gd-act" id="gd-act"></div>
   </div>
+  <div class="card gd-about" id="gd-about"></div>
   <div class="gd-grid">
     <div class="card"><div class="card-head"><h2>Ascendancy</h2><span id="asc-info"></span></div><div id="ascendancy"></div></div>
     <div class="card"><div class="card-head"><h2>Quest rewards</h2><span id="quest-info"></span></div><div class="quests" id="quests"></div></div>
   </div>
-  <details class="card gd-manage" id="gd-manage">
-    <summary><span>Guides: add a build or update</span><span class="hint" id="gd-manage-sum"></span></summary>
-    <div class="gd-manage-grid">
-      <div>
-        <div class="bp-sub">Your guides</div>
-        <div class="guide-list" id="guide-list"></div>
-      </div>
-      <div class="upd-card">
-        <div class="bp-sub">Add a build or update this one <span id="upd-info"></span></div>
-        <div class="imp-src">
-          <div class="imp-src-h"><span class="imp-logo mx">M</span><b>Maxroll</b><span class="hint">Paste the guide or planner link</span></div>
-          <div class="imp-row"><input id="mx-link" type="url" spellcheck="false" placeholder="maxroll.gg/poe2/build-guides/..."><button class="btn primary small" id="mx-btn">Add build</button></div>
-        </div>
-        <div class="imp-src">
-          <div class="imp-src-h"><span class="imp-logo mb">m</span><b>Mobalytics</b><span class="hint">Their site blocks links, so use the bookmark</span></div>
-          <div class="upd-steps">
-            <div class="upd-step"><span class="upd-n">1</span><a class="btn small" id="bm-link" href="#" title="Drag me to your bookmarks bar">PoE2 Copilot: copy guide</a><span class="hint">Drag it to your bookmarks bar (once)</span></div>
-            <div class="upd-step"><span class="upd-n">2</span><span>Open the guide page and click the bookmark</span></div>
-          </div>
-          <details class="more"><summary>Or paste the copied data</summary><textarea id="import-box" rows="2" spellcheck="false" placeholder="Paste here"></textarea>
-            <button class="btn small" id="import-btn">Read it</button></details>
-        </div>
-        <p class="imp-note">The app reads each act's skills, supports, passive tree and gear. A guide's written tips aren't in the build data, so steps come out simple, like "Get Boneshatter".</p>
-        <div id="import-result"></div>
-      </div>
-    </div>
-  </details>
+  <section class="card ns-pace" id="ns-pace"></section>
   <section class="card ns-end" id="ns-end"></section>`;
 
-let gdAct = null, gdSteps = {}, gdKey = "";
+let gdAct = null, gdSteps = {}, gdKey = "", gdTab = "steps";
 const actLevels = (a) => {
   const [lo, hi] = Array.isArray(a.level_range) ? a.level_range : [];
   if (lo == null) return "";
@@ -62,7 +37,9 @@ async function drawGuide() {
         <div class="gh-stats" id="gh-stats"></div>
         <div class="gh-actions">
           ${g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">Open the guide</a>` : ""}
-          <button class="btn" id="guide-status-btn">Check for update</button><span id="guide-status"></span>
+          <button class="btn" data-update-guide="${esc(G.folder)}">Check for update</button>
+          ${g.loot_filter ? `<a class="btn" href="${esc(g.loot_filter)}" target="_blank" rel="noopener" title="The author's item filter on pathofexile.com">Loot filter</a>` : ""}
+          <a class="btn" href="#guides">All guides</a><span class="gu-status" data-status-for="${esc(G.folder)}"></span>
         </div>
       </div>
     </div>`;
@@ -77,24 +54,44 @@ async function drawGuide() {
       <span class="ac-ico">${img(n.icon, n.name)}${n.pick ? `<span class="ac-n">${n.pick}</span>` : ""}</span>
       <span class="ac-name">${esc(n.name)}</span>
       <span class="ac-tag">${n.taken ? "taken" : n.pick ? "pick " + n.pick : n.candidate ? "option" : ""}</span>
-      ${infoBtn(n.stats.join(" "), n.name)}</div>`;
+      ${infoBtn([n.why, n.stats.join(" ")].filter(Boolean).join(" "), n.name)}</div>`;
   $("ascendancy").innerHTML = A.nodes.length ? `
-    ${picks.length ? `<div class="gd-asc-picks">${picks.map((n) => `<div class="gd-asc-pick">${asc(n, "pick")}<ul class="gd-asc-stats">${n.stats.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>`).join("")}</div>` : ""}
+    ${picks.length ? `<div class="gd-asc-picks">${picks.map((n) => `<div class="gd-asc-pick">${asc(n, "pick")}<div>${n.why ? `<p class="gd-asc-why">${esc(n.why)}</p>` : ""}<ul class="gd-asc-stats">${n.stats.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div></div>`).join("")}</div>` : ""}
     ${cands.length ? `<div class="bp-sub">The author's options, not decided yet</div><div class="asc-grid">${cands.map((n) => asc(n, "cand")).join("")}</div>` : ""}
     ${others.length ? `<details class="more"><summary>The other ${others.length} nodes</summary><div class="asc-grid">${others.map((n) => asc(n, "")).join("")}</div></details>` : ""}`
     : '<p class="empty">No ascendancy data.</p>';
 
-  $("guide-list").innerHTML = S.guides.map((n) => `<button class="gl ${n === G.folder ? "on" : ""}" data-guide="${esc(n)}"><span class="gl-dot"></span>${esc(n)}</button>`).join("");
-  $("gd-manage-sum").textContent = `${S.guides.length} guide${S.guides.length === 1 ? "" : "s"}`;
-  $("quest-info").innerHTML = infoBtn("Quest reward picks from the guide. A question mark means the guide hasn't picked one yet.");
+  $("quest-info").innerHTML = infoBtn("Every campaign quest reward in the guide. Gold rows are choices, with the guide's pick. Free rows have no choice, but don't skip them: they give passive points, spirit or resistances.");
   const qs = A.quest_rewards || [];
-  $("quests").innerHTML = qs.length ? qs.map((q) => `<div class="qr ${q.act < S.act ? "past" : q.act === S.act ? "cur" : ""}"><span class="qr-act">A${q.act}</span>
-      <span class="qr-name">${esc(q.quest)}<span class="hint">${esc(q.zone)}</span></span>
-      <span class="qr-pick ${q.pick ? "" : "none"}">${esc(q.pick || "Not picked yet")}</span></div>`).join("")
+  const row = (q) => `<div class="qr ${q.act < S.act ? "past" : q.act === S.act ? "cur" : ""} ${q.free ? "free" : "choice"}"><span class="qr-act">A${q.act}</span>
+      <span class="qr-name"><span>${esc(q.quest)}<span class="hint"> · ${esc(q.zone)}</span></span>
+      <span class="qr-pick ${q.pick ? "" : "none"} ${q.free ? "free" : ""}" title="${q.free ? "No choice here, everyone gets this. Don't skip the quest" : "The guide's pick"}">${q.free ? "<i>Free</i>" : "<i>Pick</i>"}${esc(q.pick || "Not picked yet")}</span></span></div>`;
+  // rewards from acts you finished are folded away; the rest stay in view
+  const done = qs.filter((q) => q.act < S.act), open = qs.filter((q) => q.act >= S.act);
+  $("quests").innerHTML = qs.length ? open.map(row).join("")
+    + (done.length ? `<details class="pl-why qr-done"><summary>${done.length} from acts you finished</summary>${done.map(row).join("")}</details>` : "")
     + (qs.every((q) => !q.pick) ? `<p class="hint gd-q-note">The author hasn't picked any rewards yet. The helper shows them here after a guide update.</p>` : "")
     : '<p class="empty">None in the guide.</p>';
+  drawAbout();
   gdKey = "";
   drawRoad();
+}
+
+// strengths, weaknesses and how the class works, from the guide's overview
+function drawAbout() {
+  const a = G.steps.about || {};
+  const has = a.strengths?.length || a.weaknesses?.length || a.basics?.length;
+  $("gd-about").style.display = has ? "" : "none";
+  if (!has) return;
+  const basic = (t) => { const i = t.indexOf(":"); return i > 0 && i < 40 ? `<li><b>${esc(t.slice(0, i))}</b>${esc(t.slice(i + 1))}</li>` : `<li>${esc(t)}</li>`; };
+  $("gd-about").innerHTML = `<div class="card-head"><h2>About this build</h2></div>
+    <div class="gd-sw">
+      ${a.strengths?.length ? `<div><div class="bp-sub">Good at</div><div class="gd-chips good">${a.strengths.map((x) => `<span>${esc(x)}</span>`).join("")}</div></div>` : ""}
+      ${a.weaknesses?.length ? `<div><div class="bp-sub">Hard parts</div><div class="gd-chips bad">${a.weaknesses.map((x) => `<span>${esc(x)}</span>`).join("")}</div></div>` : ""}
+    </div>
+    ${a.basics?.length ? `<details class="pl-why gd-basics"><summary>How the class works. Read this once</summary><ul class="gd-basic-list">${a.basics.map(basic).join("")}</ul></details>` : ""}
+    ${a.uniques?.length ? `<details class="pl-why"><summary>Uniques worth buying for the campaign</summary>${tipList(a.uniques)}</details>` : ""}
+    ${a.tips?.length ? `<details class="pl-why"><summary>General tips</summary>${tipList(a.tips)}</details>` : ""}`;
 }
 
 // the act cards and the open act's steps; redrawn when your progress changes
@@ -137,10 +134,25 @@ function drawActDetail(n) {
     return;
   }
   const tp = (G.tree?.acts || []).find((x) => x.act === n);
-  $("gd-act").innerHTML = `
-    <div class="gd-act-grid">
+  const sec = actSec(n) || {}, rot = rotationFor(n);
+  // the author lists only the new notables in later acts, so the reasons add up from act 1
+  const tree = { nodes: [], ascendancy: (secUpTo(n, (s) => s.tree?.ascendancy) || []), tips: sec.tree?.tips || [] };
+  G.steps.acts.filter((x) => x.act <= n && x.sections && !x.sections.draft).forEach((x) => (x.sections.tree?.nodes || []).forEach((r) => {
+    if (!tree.nodes.some((y) => y.name === r.name)) tree.nodes.push({ ...r, isNew: x.act === n && n > 1 });
+  }));
+  const tabs = [
+    ["steps", "Steps", true],
+    ["arrive", "When you get here", sec.entering?.length],
+    ["fight", "How to fight", !!rot],
+    ["level", "Level up", levelOrderFor(n).length || currencyFor(n).length],
+    ["gear", "Gear focus", gearFocusFor(n).length],
+    ["tree", "Tree and ascendancy", tree.nodes?.length || tree.ascendancy?.length || tree.tips?.length],
+  ].filter((t) => t[2]);
+  if (!tabs.some((t) => t[0] === gdTab)) gdTab = "steps";
+  const reason = (r) => `<li><b>${esc(r.name)}</b><span>${esc(r.why)}</span>${r.alt ? `<i class="gd-alt">Option</i>` : ""}${r.isNew ? `<i class="gd-alt">New in act ${n}</i>` : ""}</li>`;
+  const body = {
+    steps: () => `<div class="gd-act-grid">
       <div>
-        <div class="bp-sub">${esc(a.title)}: steps</div>
         <ol class="gd-steps">${st.map((x) => `<li class="${x.status}">
           ${x.auto ? `<span class="gd-check auto ${x.status === "done" ? "on" : ""}" title="Done by itself when you reach the level"></span>`
             : `<button class="gd-check ${x.status === "done" ? "on" : ""}" data-step="${esc(x.id)}" data-done="${x.status !== "done"}" title="${x.status === "done" ? "Mark not done" : "Mark done"}"></button>`}
@@ -153,82 +165,34 @@ function drawActDetail(n) {
         <div class="gd-gems">${a.gems.map((g) => `<span class="gd-gem ${ownsGemG(g.skill) ? "own" : ""}" title="${esc(g.skill)}${g.supports?.length ? "\nSupports: " + esc(g.supports.join(", ")) : ""}">
           <span class="ms-hex">${img(skillArt(g.skill), g.skill, "gemph")}</span><i>${esc(g.skill)}</i></span>`).join("")}</div>
         ${tp ? `<div class="gd-tp"><span>Passive tree</span><b>${tp.nodes.length} points</b><a href="#tree" class="link">Tree</a></div>` : ""}
-        ${a.playstyle ? `<div class="gd-play"><div class="bp-sub">How to fight</div><p><b>Packs.</b> ${esc(a.playstyle.clear_note || "")}</p><p><b>Bosses.</b> ${esc(a.playstyle.boss_note || "")}</p></div>` : ""}
       </div>
-    </div>
+    </div>`,
+    arrive: () => `<ol class="gd-arrive">${(sec.entering || []).map((x, i) => `<li><span>${i + 1}</span>${esc(calm(x))}</li>`).join("")}</ol>
+      ${sec.tips?.length ? tipList(sec.tips) : ""}`,
+    fight: () => rotationHtml(n, { big: true }),
+    level: () => levelOrderHtml(n),
+    gear: () => `${sec.gear?.headline ? `<div class="g-headline">${KIND_SVG.tip}<span>${esc(calm(sec.gear.headline))}</span></div>` : ""}
+      ${gearFocusHtml(n, { compact: true })}<a class="link gd-more" href="#gear">Compare with your gear on the Gear page</a>`,
+    tree: () => `<div class="gd-why-grid">
+      ${tree.nodes?.length ? `<div><div class="bp-sub">Passive tree: why these notables</div><ul class="gd-why">${tree.nodes.map(reason).join("")}</ul></div>` : ""}
+      ${tree.ascendancy?.length ? `<div><div class="bp-sub">Ascendancy order</div><ul class="gd-why">${tree.ascendancy.map(reason).join("")}</ul></div>` : ""}
+      </div>${tree.tips?.length ? `<details class="pl-why"><summary>More from the guide</summary>${tipList(tree.tips)}</details>` : ""}
+      <a class="link gd-more" href="#tree">Open the passive tree</a>`,
+  };
+  $("gd-act").innerHTML = `
+    <div class="gd-tabs" role="tablist">${tabs.map(([k, label]) => `<button class="${k === gdTab ? "on" : ""}" data-gd-tab="${k}" role="tab">${label}</button>`).join("")}</div>
+    <div class="gd-tab-body">${body[gdTab]()}</div>
     ${notes.length ? `<details class="gd-notes"><summary>The author's notes for act ${n} <span class="hint">${notes.length} lines</span></summary>
       <ul>${notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}`;
 }
 const ownsGemG = (name) => (S?.owned?.gems || []).includes(name);
 
 document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-gd-tab]");
+  if (t) { gdTab = t.dataset.gdTab; drawActDetail(gdAct ?? S.act ?? 1); return; }
   const b = e.target.closest("[data-gd-act]");
   if (!b) return;
   gdAct = +b.dataset.gdAct;
   drawRoad();
 });
 
-// ---------- guide update (re-pull) ----------
-fetch("/api/bookmarklet").then((r) => r.json()).then((d) => { $("bm-link").href = d.href; });
-$("bm-link").addEventListener("click", (e) => { e.preventDefault(); });
-$("upd-info").innerHTML = infoBtn("The guide page blocks scripts, so a bookmark copies the guide data your browser already loaded and opens the helper with it. You then see what changed and press Apply. Works for any Mobalytics PoE 2 build guide, so you can add new guides the same way.", "Updating a guide");
-async function importGuide(data) {
-  showPageName("guide");
-  $("gd-manage").open = true;
-  $("import-result").innerHTML = '<p class="hint">Reading the guide...</p>';
-  const r = await post("/api/guide-import", { data });
-  if (r.error) { $("import-result").innerHTML = `<p class="error">${esc(r.error)}</p>`; return; }
-  drawImport(r);
-}
-function showPageName(name) { if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name); showPage(); }
-function drawImport(d) {
-  const chip = (name, cls) => `<span class="ichip ${cls}">${img(skillArt(name) || supportArt(name), name, "gemph")}${esc(name)}</span>`;
-  if (d.new_guide) {
-    $("import-result").innerHTML = `<div class="imp-head new"><b>New guide</b><span>${esc(d.name)}</span></div>
-      <div class="imp-acts">${d.acts.map((a) => `<div class="imp-act"><span class="qr-act">A${a.act}</span><span>${a.gems.length} gems · ${a.tree_points} tree points</span></div>`).join("")}</div>
-      <button class="btn primary" id="import-apply">Add this guide</button>`;
-    return;
-  }
-  const changed = d.acts.filter((a) => a.changed);
-  $("import-result").innerHTML = `
-    <div class="imp-head ${d.changed ? "" : "same"}"><b>${d.changed ? "Changes found" : "No changes"}</b>
-      <span>${d.updated.old !== d.updated.new ? `${esc(fmt(d.updated.old || d.updated.new))} → ${esc(fmt(d.updated.new))}` : `updated ${esc(fmt(d.updated.new))}`}</span></div>
-    ${changed.map((a) => `<div class="imp-act-card"><div class="imp-act-title"><span class="qr-act">A${a.act}</span>${esc(a.title)}${a.new_act ? '<span class="ct">new</span>' : ""}</div>
-      ${a.skills_added.length ? `<div class="imp-row"><span class="imp-k plus">+</span>${a.skills_added.map((x) => chip(x, "add")).join("")}</div>` : ""}
-      ${a.skills_removed.length ? `<div class="imp-row"><span class="imp-k minus">-</span>${a.skills_removed.map((x) => chip(x, "rem")).join("")}</div>` : ""}
-      ${a.supports.map((sp) => `<div class="imp-row"><span class="imp-k">${img(skillArt(sp.skill), sp.skill, "gemph")}</span>${sp.added.map((x) => chip(x, "add")).join("")}${sp.removed.map((x) => chip(x, "rem")).join("")}</div>`).join("")}
-      ${a.tree.added || a.tree.removed ? `<div class="imp-row"><span class="imp-k">${KIND_SVG.level}</span><span class="hint">Tree ${a.tree.old} → ${a.tree.new} points</span></div>` : ""}
-      ${a.gear.map((g) => `<div class="imp-row"><span class="imp-k">${KIND_SVG.gear}</span><span class="hint">${esc(g.slot)}: ${esc(g.old || "none")} → ${esc(g.new || "none")}</span></div>`).join("")}
-      ${a.notes.added.length || a.notes.removed.length ? `<div class="imp-row"><span class="imp-k">${KIND_SVG.tip}</span><span class="hint">${a.notes.added.length} new lines in the notes</span>${infoBtn(a.notes.added.join("\n"), "New in the guide's notes")}</div>` : ""}
-    </div>`).join("")}
-    ${d.acts.some((a) => a.notes.baseline) ? '<p class="hint">The notes are saved now, so the next update can show what changed in them.</p>' : ""}
-    <button class="btn primary" id="import-apply">${d.changed ? "Apply" : "Save anyway"}</button>`;
-}
-document.addEventListener("click", async (e) => {
-  if (e.target.id === "import-btn") { const t = $("import-box").value.trim(); if (t) importGuide(t); return; }
-  if (e.target.id === "mx-btn") { const t = $("mx-link").value.trim(); if (t) importGuide(t); return; }
-  if (e.target.id === "import-apply") {
-    e.target.disabled = true;
-    const r = await post("/api/guide-import/apply", {});
-    $("import-result").innerHTML = r.error ? `<p class="error">${esc(r.error)}</p>` : '<p class="tag good">Guide updated</p>';
-    G = null; if (typeof planCache !== "undefined") planCache = {}; refresh();
-  }
-});
-// the bookmark opens the helper as /#import=<data>
-if (location.hash.startsWith("#import=")) {
-  const data = decodeURIComponent(location.hash.slice(8));
-  history.replaceState(null, "", "#guide");
-  window.__pendingImport = data;
-}
-
-document.addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-guide]");
-  if (b && b.dataset.guide !== G.folder) { await post("/api/guide", { name: b.dataset.guide }); G = null; refresh(); return; }
-  if (e.target.id === "guide-status-btn") {
-    $("guide-status").innerHTML = '<span class="hint">Checking...</span>';
-    const r = await (await fetch("/api/guide-status")).json();
-    $("guide-status").innerHTML = r.error ? `<span class="tag bad" title="${esc(r.error)}">Couldn't check</span>`
-      : r.changed ? `<span class="tag warn">Updated ${esc(fmt(r.live_updated_at))}</span>` : `<span class="tag good">Up to date</span>`;
-  }
-});
-document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "mx-link") $("mx-btn").click(); });

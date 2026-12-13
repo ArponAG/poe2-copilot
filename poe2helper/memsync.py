@@ -94,6 +94,7 @@ class MemSync:
                 "stash_gear": [dict(it, tab=iid, seen_at=t["seen_at"]) for iid, t in self.stash.items() for it in t["items"] if not it.get("uncut")],
                 "stash_uncut": self._stash_uncut(),
                 "gem_levels": {x["name"]: x["level"] for x in gems if x["level"]},
+                "gem_sockets": {x["name"]: x["sockets"] for x in gems if x.get("sockets")},
                 "xp": player["xp"],
                 "area_level": player["area_level"],
                 "unknown_nodes": [n for n in b.nodes if self.tree and n not in self.tree.nodes],
@@ -172,7 +173,7 @@ class MemSync:
             return False
         self.live = {**self._live, "read_at": self.status["read_at"]}
         sig = json.dumps([b.level, sorted(b.nodes), [(s.actives, s.supports) for s in b.skills], b.items,
-                          self._live["uncut"], self._live["gem_levels"], self._live["bag_gear"]], sort_keys=True)
+                          self._live["uncut"], self._live["gem_levels"], self._live.get("gem_sockets"), self._live["bag_gear"]], sort_keys=True)
         if not force and sig == self.last_sig:
             return False
         first = self.last_sig is None
