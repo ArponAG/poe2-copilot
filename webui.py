@@ -484,8 +484,8 @@ class App:
                         self.add_alert("guide", what + (f" (act {acts})" if acts else ""))
             time.sleep(3600)
 
-    def trade_search(self, body: dict) -> dict:
-        """Cheapest items on the trade site with the guide's stats for one slot (poe2helper/trade.py)."""
+    def _trade_ctx(self, body: dict) -> dict:
+        """What a trade search for one slot needs: your level, the weapon type, armour type and damage to beat."""
         slot = str(body.get("slot") or "")
         cats = [c for c in body.get("cats") or [] if c in trade.STATS][:6]
         league = str(body.get("league") or "") or trade.leagues()[0]
@@ -537,7 +537,25 @@ class App:
             plain = [x for x in plain if x]
             if plain:
                 dps = max(plain) / 1.1
-        return trade.search(league, slot, cats, level, dps, cls, weapon_class, defence)
+        return {"slot": slot, "cats": cats, "league": league, "level": level, "dps": dps, "cls": cls,
+                "weapon_class": weapon_class, "defence": defence}
+
+    def trade_plan(self, body: dict) -> dict:
+        """The Gear page's starting filters for a slot and preset (poe2helper/trade.py)."""
+        c = self._trade_ctx(body)
+        p = trade.plan(c["slot"], c["cats"], c["level"], c["dps"], c["cls"], c["weapon_class"], c["defence"], str(body.get("tier") or "cheap"))
+        p["league"], p["weapon_class"], p["your_dps"] = c["league"], c["weapon_class"], round(c["dps"] * 1.1) if c["dps"] else None
+        return p
+
+    def trade_link(self, body: dict) -> dict:
+        """Send your filters to the trade site and return the link that opens the search."""
+        q = trade.query_from(str(body.get("category") or ""), body.get("rows") or [], int(body.get("count") or 0),
+                             body.get("level_max"), body.get("defence"), body.get("price_max"), body.get("currency") or None,
+                             bool(body.get("instant")), str(body.get("rarity") or "nonunique"))
+        if not q["query"]["filters"]["type_filters"]["filters"]["category"]["option"]:
+            raise trade.TradeError("Pick a slot first.")
+        league = str(body.get("league") or "") or trade.leagues()[0]
+        return trade.link(league, q)
 
     def guides_json(self) -> dict:
         out = []
@@ -689,9 +707,9 @@ def make_handler(app: App):
                     return self.send_json(app.guide_import(body.get("data")))
                 if self.path == "/api/guide-import/apply":
                     return self.send_json(app.guide_import_apply(use=body.get("use", True) is not False))
-                if self.path == "/api/trade":
+                if self.path in ("/api/trade/plan", "/api/trade/link"):
                     try:
-                        return self.send_json(app.trade_search(body))
+                        return self.send_json(app.trade_plan(body) if self.path.endswith("plan") else app.trade_link(body))
                     except trade.TradeError as e:
                         return self.send_json({"error": str(e)})
                 if self.path == "/api/guide-update":

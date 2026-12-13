@@ -88,11 +88,20 @@ CLASS_DEFENCE = {"Warrior": "ar", "Marauder": "ar", "Druid": "ar", "Templar": "a
 DEFENCE_LABEL = {"ar": "Armour", "ev": "Evasion armour", "es": "Energy shield armour"}
 
 
-def build_query(slot: str, cats: list[str], level: int, min_dps: float | None = None,
-                cls: str = "", weapon_class: str = "", defence: str = "") -> tuple[dict, list[dict]]:
-    """The trade search for one slot: the right item type, usable at your level, with at least two of
-    the guide's stats for the slot (or all of them when it asks for fewer). Cheapest first.
-    weapon_class is the item class you hold or the guide uses (bases.json "c"); defence is ar, ev or es."""
+# how demanding each preset is: stat minimums and weapon damage scale up, and the item must have more of the stats
+TIERS = {
+    "cheap": {"label": "Cheap", "stat": 1.0, "dps": 1.1, "count": 2,
+              "note": "The cheapest items with the basics. Good while levelling."},
+    "solid": {"label": "Solid", "stat": 1.6, "dps": 1.4, "count": 3,
+              "note": "Higher rolls and more of the stats. A real upgrade for a bit more currency."},
+    "top": {"label": "Top tier", "stat": 2.4, "dps": 1.8, "count": 99,
+            "note": "High rolls on every stat the guide wants. For when you have currency to spend."},
+}
+WEAPON_DPS = [("dps", "Damage per second", True), ("pdps", "Physical damage per second", False),
+              ("edps", "Elemental damage per second", False)]
+
+
+def _category(slot: str, weapon_class: str) -> str:
     cat = CATEGORY.get(slot)
     if slot.startswith("Weapon"):
         cat = WEAPON_CATEGORY.get(weapon_class) or ("weapon" if not weapon_class else None)
@@ -100,33 +109,102 @@ def build_query(slot: str, cats: list[str], level: int, min_dps: float | None = 
             raise TradeError(f"Copilot can't search for a {weapon_class} yet.")
     if not cat:
         raise TradeError("Copilot doesn't search this slot on the trade site.")
-    filters, shown = [], []
-    for c in cats:
-        for sid, mn in STATS.get(c, []):
-            f = {"id": sid}
-            if mn:
-                f["value"] = {"min": mn(level)}
-            filters.append(f)
-        if c in STATS:
-            mn = STATS[c][0][1]
-            shown.append({"cat": c, "label": LABEL[c], "min": mn(level) if mn else None})
-    q = {"query": {"status": {"option": "available"},
-                   "filters": {"type_filters": {"filters": {"category": {"option": cat}, "rarity": {"option": "nonunique"}}},
-                               "req_filters": {"filters": {"lvl": {"max": level}}}},
-                   "stats": []},
-         "sort": {"price": "asc"}}
-    want = len({x["cat"] for x in shown})
-    if min_dps and cat.startswith("weapon"):
-        # a weapon's damage per second already counts its damage and speed mods, so it's the only filter
-        q["query"]["filters"]["equipment_filters"] = {"filters": {"dps": {"min": round(min_dps * 1.1)}}}
-        shown = [{"cat": "dps", "label": "Damage per second", "min": round(min_dps * 1.1)}]
-    elif filters:
-        q["query"]["stats"].append({"type": "count", "value": {"min": min(2, want)}, "filters": filters})
-    # the guide asking for evasion wins, then the class's armour type, then the type you wear now
+    return cat
+
+
+def plan(slot: str, cats: list[str], level: int, min_dps: float | None = None, cls: str = "",
+         weapon_class: str = "", defence: str = "", tier: str = "cheap") -> dict:
+    """The starting filters for a slot and preset, for the Gear page to show and let you change:
+    {category, tier, rows:[{cat, label, min, on}], count, level_max, defence, defence_label}.
+    Weapons filter on damage per second (which already counts their damage and speed mods)."""
+    t = TIERS.get(tier) or TIERS["cheap"]
+    cat = _category(slot, weapon_class)
+    rows = []
+    if cat.startswith("weapon"):
+        base = min_dps or 0
+        for key, label, on in WEAPON_DPS:
+            mn = round(base * t["dps"]) if key == "dps" and base else None
+            rows.append({"cat": key, "label": label, "min": mn, "on": on and bool(mn)})
+    else:
+        for c in cats:
+            if c not in STATS:
+                continue
+            fn = STATS[c][0][1]
+            mn = max(1, round(fn(level) * t["stat"])) if fn else None
+            if c == "move" and mn:  # boots roll movement speed in steps of 5, up to 30
+                mn = min(30, 5 * round(mn / 5))
+            rows.append({"cat": c, "label": LABEL[c], "min": mn, "on": True})
+    n_on = sum(1 for r in rows if r["on"] and r["cat"] in STATS)
     d = "ev" if "evasion" in cats else CLASS_DEFENCE.get(cls) or defence
-    if cat in ("armour.helmet", "armour.chest", "armour.gloves", "armour.boots") and d:  # the armour type you wear
-        q["query"]["filters"].setdefault("equipment_filters", {"filters": {}})["filters"][d] = {"min": 1}
-        shown.insert(0, {"cat": "evbase", "label": DEFENCE_LABEL[d], "min": None})
+    armour = cat in ("armour.helmet", "armour.chest", "armour.gloves", "armour.boots")
+    return {"category": cat, "tier": tier if tier in TIERS else "cheap", "tiers": TIERS, "rows": rows,
+            "count": min(t["count"], n_on) if n_on else 0, "level_max": level,
+            "defence": d if armour else None, "defence_label": DEFENCE_LABEL.get(d) if armour else None}
+
+
+def query_from(category: str, rows: list[dict], count: int = 0, level_max: int | None = None, defence: str | None = None,
+               price_max: float | None = None, currency: str | None = None, instant: bool = False,
+               rarity: str = "nonunique") -> dict:
+    """A trade search from the Gear page's filters (each row: {cat, min, on})."""
+    flt = {"type_filters": {"filters": {"category": {"option": category}}}}
+    if rarity in ("nonunique", "rare", "magic", "unique"):
+        flt["type_filters"]["filters"]["rarity"] = {"option": rarity}
+    if level_max:
+        flt["req_filters"] = {"filters": {"lvl": {"max": int(level_max)}}}
+    eq = {}
+    stats = []
+    for r in rows:
+        if not r.get("on"):
+            continue
+        c, mn = r.get("cat"), r.get("min")
+        if c in ("dps", "pdps", "edps"):
+            if mn:
+                eq[c] = {"min": float(mn)}
+        elif c in STATS:
+            for sid, _ in STATS[c]:
+                f = {"id": sid}
+                if mn:
+                    f["value"] = {"min": float(mn)}
+                stats.append((c, f))
+    if defence in ("ar", "ev", "es"):
+        eq[defence] = {"min": 1}
+    if eq:
+        flt["equipment_filters"] = {"filters": eq}
+    if price_max:
+        flt["trade_filters"] = {"filters": {"price": {"max": float(price_max), **({"option": currency} if currency else {})}}}
+    q = {"query": {"status": {"option": "securable" if instant else "available"}, "filters": flt, "stats": []},
+         "sort": {"price": "asc"}}
+    if stats:
+        n_cats = len({c for c, _ in stats})
+        q["query"]["stats"].append({"type": "count", "value": {"min": max(1, min(int(count or n_cats), n_cats))},
+                                    "filters": [f for _, f in stats]})
+    return q
+
+
+def link(league: str, q: dict) -> dict:
+    """Send the search and get back the trade site link that opens it: {url, total}."""
+    key = json.dumps(["link", league, q], sort_keys=True)
+    with _lock:
+        hit = _cache.get(key)
+        if hit and time.time() - hit[0] < 600:
+            return hit[1]
+        try:
+            s = _post_search(league, q)
+        except requests.RequestException as e:
+            raise TradeError(f"Couldn't reach the trade site: {e}")
+        out = {"url": f"{SITE}/{quote(league)}/{s['id']}", "total": s.get("total", 0)}
+        _cache[key] = (time.time(), out)
+        return out
+
+
+def build_query(slot: str, cats: list[str], level: int, min_dps: float | None = None,
+                cls: str = "", weapon_class: str = "", defence: str = "") -> tuple[dict, list[dict]]:
+    """The cheap preset as one query, for search()."""
+    p = plan(slot, cats, level, min_dps, cls, weapon_class, defence, "cheap")
+    q = query_from(p["category"], p["rows"], p["count"], p["level_max"], p["defence"])
+    shown = [r for r in p["rows"] if r["on"]]
+    if p["defence_label"]:
+        shown.insert(0, {"cat": "evbase", "label": p["defence_label"], "min": None})
     return q, shown
 
 

@@ -394,74 +394,120 @@ function drawDaggers(mine) {
   }).join("") + (dp.now === dp.bases.length - 1 ? `<div class="g-you"><span>Lv ${dp.lvl}</span></div>` : "");
 }
 
-// ---------- buy a cheap upgrade on the trade site (poe2helper/trade.py) ----------
+// ---------- find a better item on the trade site: presets plus your own filters (poe2helper/trade.py) ----------
 const TRADE_CAT = { "Weapon 1": 1, "Weapon 2": 1, Helmet: 1, "Body Armour": 1, Gloves: 1, Boots: 1, "Ring 1": 1, "Ring 2": 1, Amulet: 1, Belt: 1 };
-let tradeRes = {}, tradeBusy = "", tradeLeagues = [], tradeLeague = localStorage.getItem("tradeLeague") || "";
+const TR_CURRENCY = [["", "Any currency (exalted value)"], ["exalted", "Exalted Orbs"], ["chaos", "Chaos Orbs"], ["divine", "Divine Orbs"], ["alch", "Orbs of Alchemy"]];
+const TR_RARITY = [["nonunique", "Any but unique"], ["rare", "Rare"], ["magic", "Magic"], ["unique", "Unique"]];
+let trPlans = {}, trBusy = "", trMsg = {}, tradeLeagues = [], tradeLeague = localStorage.getItem("tradeLeague") || "";
+let trOpts = JSON.parse(localStorage.getItem("tradeOpts") || "{}");  // price, currency, instant, rarity: kept between slots
 fetch("/api/trade/leagues").then((r) => r.json()).then((d) => { tradeLeagues = d.leagues || []; if (!tradeLeague) tradeLeague = tradeLeagues[0] || ""; drawTrade(); }).catch(() => {});
 function tradeCats(sl) {
   const cats = [...new Set(wantLines(sl).lines.flatMap((l) => l.cats))];
   return cats.length ? cats : ["life", "res"];
 }
+const trSlot = () => SLOTS.find((x) => x.key === gearSel) || SLOTS[0];
+async function loadPlan(sl, tier = "cheap") {
+  const p = await post("/api/trade/plan", { slot: sl.pob, cats: tradeCats(sl), tier, league: tradeLeague }).catch((e) => ({ error: String(e) }));
+  trPlans[sl.pob] = p;
+  return p;
+}
+function trBody(p) {
+  return { category: p.category, rows: p.rows, count: p.count, level_max: p.level_max, defence: p.useDefence === false ? null : p.defence,
+    price_max: trOpts.price || null, currency: trOpts.currency || null, instant: !!trOpts.instant, rarity: trOpts.rarity || "nonunique", league: tradeLeague };
+}
+// opens the tab first (so pop-up blockers allow it), then points it at the search
+async function openTrade(p) {
+  const w = window.open("about:blank", "_blank");
+  const r = await post("/api/trade/link", trBody(p)).catch((e) => ({ error: String(e) }));
+  if (r.url && w) w.location = r.url;
+  else if (r.url) window.open(r.url, "_blank");
+  else w?.close();
+  return r;
+}
 function drawTrade() {
   const box = $("g-trade");
   if (!box || !S) return;
-  const sl = SLOTS.find((x) => x.key === gearSel) || SLOTS[0];
+  const sl = trSlot();
   if (!TRADE_CAT[sl.pob]) { box.style.display = "none"; return; }
   box.style.display = "";
-  const key = `${sl.pob}|${tradeLeague}`, res = tradeRes[key], busy = tradeBusy === key;
+  const p = trPlans[sl.pob];
   const name = sl.weapon ? ((G.steps.dagger_bases || []).length ? "dagger" : "weapon") : sl.ring ? "ring" : sl.name.toLowerCase();
-  const chips = (res?.filters || tradeCats(sl).map((c) => ({ cat: c, label: CATS[c]?.label || c }))).map((f) =>
-    `<span class="g-chip ${CAT_CLS[f.cat] || ""}">${esc(f.label)}${f.min ? ` ${f.min}+` : ""}</span>`).join("");
-  const cats = tradeCats(sl);
-  const hit = (t) => cats.some((c) => CATS[c]?.has.test(t)) && !/Thorns/i.test(t);
-  box.innerHTML = `
-    <div class="card-head"><h2>${/s$/.test(name) ? `Buy cheap ${esc(name)}` : `Buy a cheap ${esc(name)}`}</h2>
-      <span class="hint">From the trade site, cheapest first, usable at level ${S.level || 1}</span>
-      ${infoBtn("Copilot searches the official trade site for items with the stats your guide wants for this slot. Copy a seller's message, paste it into the game chat (press Enter, then Ctrl+V, then Enter), and the seller invites you to their hideout to trade. Prices are in currency orbs: 1 Alchemy means one Orb of Alchemy.", "Buying on the trade site")}
-      <span class="g-tr-tools">${tradeLeagues.length ? `<select id="g-tr-league" title="League">${tradeLeagues.map((l) => `<option ${l === tradeLeague ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>` : ""}
-      <button class="btn primary small" id="g-tr-go" ${busy ? "disabled" : ""}>${busy ? "Searching..." : res ? "Search again" : "Find cheap ones"}</button></span></div>
-    <div class="g-tr-want"><span class="g-k">Looking for</span>${chips}</div>
-    ${res?.error ? `<p class="error">${esc(res.error)}</p>` : ""}
-    ${res && !res.error ? (res.items.length ? `<div class="g-tr-list">${res.items.map((it, i) => `
-      <div class="g-tr-item" style="--i:${i}">
-        <div class="g-tr-top">${it.icon ? `<img src="${esc(it.icon)}" alt="">` : ""}
-          <div class="g-tr-name"><b class="item-name ${esc((it.rarity || "").toLowerCase())}">${esc(it.name || it.base)}</b>${it.name ? `<small>${esc(it.base)}</small>` : ""}
-            <small>${it.level ? `Needs level ${it.level}` : "No level needed"}</small></div>
-          ${it.price ? `<span class="g-tr-price">${esc(String(it.price.amount))} ${esc(it.price.name)}</span>` : `<span class="g-tr-price none">No price</span>`}</div>
-        <div class="g-tr-mods">${it.mods.map((m) => `<div class="g-ml ${hit(m) ? "hit" : ""}">${esc(m)}</div>`).join("")}</div>
-        ${it.whisper ? `<button class="btn small g-tr-copy" data-whisper="${esc(it.whisper)}">Copy message to seller</button>` : `<a class="btn small" href="${esc(res.url)}" target="_blank" rel="noopener">Buy on the trade site</a>`}
-      </div>`).join("")}</div>
-      <div class="g-tr-foot"><span class="hint">${res.total.toLocaleString()} items match. Searched ${esc(res.at)} in ${esc(res.league)}.</span>
-        <a class="btn small" href="${esc(res.url)}" target="_blank" rel="noopener">See all on the trade site</a></div>`
-      : `<p class="hint">Nothing for sale matches yet. Try again later, or <a href="${esc(res.url)}" target="_blank" rel="noopener">open the search</a> and loosen it.</p>`) : ""}
-    ${!res && !busy ? `<p class="hint g-tr-empty">Press Find cheap ones to see the 6 cheapest ${esc(/s$/.test(name) ? name : name + "s")} with these stats.</p>` : ""}`;
-}
-async function runTrade() {
-  const sl = SLOTS.find((x) => x.key === gearSel) || SLOTS[0];
-  const key = `${sl.pob}|${tradeLeague}`;
-  tradeBusy = key; drawTrade();
-  tradeRes[key] = await post("/api/trade", { slot: sl.pob, cats: tradeCats(sl), league: tradeLeague }).catch((e) => ({ error: String(e) }));
-  tradeBusy = ""; drawTrade();
+  const head = `<div class="card-head"><h2>Find ${/s$/.test(name) ? "better" : "a better"} ${esc(name)} on the trade site</h2>
+    ${infoBtn("Pick a preset, change any filter, then press Open on the trade site. It opens the official trade site with the search filled in. There, Copy the seller's whisper, paste it in game chat, and they invite you to trade. Prices are in currency orbs.", "Buying on the trade site")}
+    ${tradeLeagues.length ? `<select class="g-tr-league" id="g-tr-league" title="League">${tradeLeagues.map((l) => `<option ${l === tradeLeague ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>` : ""}</div>`;
+  if (!p) { box.innerHTML = head + `<p class="hint">Loading the filters...</p>`; loadPlan(sl).then(drawTrade); return; }
+  if (p.error) { box.innerHTML = head + `<p class="error">${esc(p.error)}</p>`; return; }
+  const statRows = p.rows.filter((r) => !["dps", "pdps", "edps"].includes(r.cat));
+  const nOn = statRows.filter((r) => r.on).length;
+  const msg = trMsg[sl.pob];
+  box.innerHTML = head + `
+    <div class="g-tr-tiers">${Object.entries(p.tiers).map(([k, t]) => `<button class="g-tr-tier ${p.tier === k ? "on" : ""}" data-tr-tier="${k}">
+      <b>${esc(t.label)}</b><span>${esc(t.note)}</span></button>`).join("")}</div>
+    <div class="g-tr-grid">
+      <div class="g-tr-box">
+        <div class="g-k">${sl.weapon ? "Damage" : "Stats the guide wants"}</div>
+        ${p.rows.map((r, i) => `<label class="g-tr-row ${r.on ? "" : "off"}">
+          <input type="checkbox" data-tr-on="${i}" ${r.on ? "checked" : ""}>
+          <span class="g-tr-dot ${CAT_CLS[r.cat] || ""}"></span><span class="g-tr-l">${esc(r.label)}</span>
+          <span class="g-tr-min">at least <input type="number" min="0" step="1" data-tr-min="${i}" value="${r.min ?? ""}" placeholder="any"></span></label>`).join("")}
+        ${p.defence_label ? `<label class="g-tr-row ${p.useDefence === false ? "off" : ""}"><input type="checkbox" data-tr-def ${p.useDefence === false ? "" : "checked"}>
+          <span class="g-tr-dot eva"></span><span class="g-tr-l">${esc(p.defence_label)} base</span><span class="g-tr-min hint">for your class</span></label>` : ""}
+        ${statRows.length > 1 ? `<div class="g-tr-count">Must have at least <select data-tr-count>${Array.from({ length: Math.max(1, nOn) }, (_, i) => i + 1).map((n) =>
+          `<option ${n === Math.min(p.count || nOn, nOn) ? "selected" : ""}>${n}</option>`).join("")}</select> of the ticked stats</div>` : ""}
+        ${sl.weapon && p.your_dps ? `<p class="hint">Yours does about ${Math.round(p.your_dps / 1.1)} damage per second.</p>` : ""}
+      </div>
+      <div class="g-tr-box">
+        <div class="g-k">Item and price</div>
+        <label class="g-tr-field"><span>Usable up to level</span><input type="number" min="1" max="100" data-tr-level value="${p.level_max ?? ""}"></label>
+        <label class="g-tr-field"><span>Rarity</span><select data-tr-opt="rarity">${TR_RARITY.map(([v, t]) => `<option value="${v}" ${(trOpts.rarity || "nonunique") === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label class="g-tr-field"><span>Max price</span><span class="g-tr-price-in"><input type="number" min="0" step="1" data-tr-opt="price" value="${trOpts.price ?? ""}" placeholder="no limit">
+          <select data-tr-opt="currency">${TR_CURRENCY.map(([v, t]) => `<option value="${v}" ${(trOpts.currency || "") === v ? "selected" : ""}>${t}</option>`).join("")}</select></span></label>
+        <label class="g-tr-check"><input type="checkbox" data-tr-opt="instant" ${trOpts.instant ? "checked" : ""}>Instant buyout only <span class="hint">(buy on the site, no whisper)</span></label>
+      </div>
+    </div>
+    <div class="g-tr-go-row">
+      <button class="btn primary" id="g-tr-open" ${trBusy ? "disabled" : ""}>${trBusy ? "Opening..." : "Open on the trade site"}</button>
+      <span class="hint">${msg?.error ? `<span class="error">${esc(msg.error)}</span>` : msg ? `${msg.total.toLocaleString()} items matched. <a href="${esc(msg.url)}" target="_blank" rel="noopener">Open again</a>` : "Cheapest first. Opens in a new tab."}</span>
+    </div>`;
 }
 document.addEventListener("click", async (e) => {
-  if (e.target.id === "g-tr-go") { runTrade(); return; }
-  const w = e.target.closest("[data-whisper]");
-  if (w) {
-    await navigator.clipboard.writeText(w.dataset.whisper);
-    w.textContent = "Copied. Paste it in game chat"; w.classList.add("copied");
-    setTimeout(() => { w.textContent = "Copy message to seller"; w.classList.remove("copied"); }, 2500);
+  const sl = trSlot(), p = trPlans[sl.pob];
+  const tier = e.target.closest("[data-tr-tier]");
+  if (tier) { await loadPlan(sl, tier.dataset.trTier); trMsg[sl.pob] = null; drawTrade(); return; }
+  if (e.target.id === "g-tr-open" && p) {
+    trBusy = sl.pob; drawTrade();
+    trMsg[sl.pob] = await openTrade(p);
+    trBusy = ""; drawTrade();
     return;
   }
+  // "Find a cheap one" on an upgrade card goes straight to the trade site with the cheap preset
   const t = e.target.closest("[data-trade-slot]");
   if (t) {
     e.stopPropagation();
     gearSel = t.dataset.tradeSlot; drawGear();
-    $("g-trade").scrollIntoView({ behavior: "smooth", block: "start" });
-    runTrade();
+    const s2 = trSlot(), w = window.open("about:blank", "_blank");
+    const plan = await loadPlan(s2, "cheap");
+    const r = plan.error ? plan : await post("/api/trade/link", trBody(plan)).catch((err) => ({ error: String(err) }));
+    if (r.url && w) w.location = r.url; else w?.close();
+    trMsg[s2.pob] = r; drawTrade();
   }
 }, true);
 document.addEventListener("change", (e) => {
-  if (e.target.id === "g-tr-league") { tradeLeague = e.target.value; localStorage.setItem("tradeLeague", tradeLeague); drawTrade(); }
+  const el = e.target, sl = trSlot(), p = trPlans[sl.pob];
+  if (el.id === "g-tr-league") { tradeLeague = el.value; localStorage.setItem("tradeLeague", tradeLeague); drawTrade(); return; }
+  if (!p || !el.closest("#g-trade")) return;
+  if (el.dataset.trOn != null) p.rows[+el.dataset.trOn].on = el.checked;
+  else if (el.dataset.trMin != null) p.rows[+el.dataset.trMin].min = el.value === "" ? null : +el.value;
+  else if (el.dataset.trDef != null) p.useDefence = el.checked;
+  else if (el.dataset.trCount != null) p.count = +el.value;
+  else if (el.dataset.trLevel != null) p.level_max = el.value === "" ? null : +el.value;
+  else if (el.dataset.trOpt) {
+    const k = el.dataset.trOpt;
+    trOpts[k] = el.type === "checkbox" ? el.checked : el.value === "" ? null : (k === "price" ? +el.value : el.value);
+    localStorage.setItem("tradeOpts", JSON.stringify(trOpts));
+  } else return;
+  trMsg[sl.pob] = null;
+  drawTrade();
 });
 
 // redraw when live gear changes (the shared poll only redraws pages on level, zone and step changes)

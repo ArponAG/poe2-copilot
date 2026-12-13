@@ -1,0 +1,109 @@
+/* ---------- OVERVIEW page ---------- */
+.ov-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+.ov-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.ov-tile b { font-size: 22px; line-height: 1.1; }
+.ov-tile span { font-size: 11.5px; color: var(--muted); }
+.ov-tile.gold b { color: var(--gold-2); }
+
+.ov-road-card, .ov-buffs-card { margin-bottom: 14px; }
+.ov-road { display: flex; align-items: stretch; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.ov-arrow { align-self: center; color: var(--dim); font-size: 20px; flex: none; }
+.ov-act { flex: 1 1 0; min-width: 150px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.ov-act.cur { border-color: rgba(201,162,74,.35); background: linear-gradient(180deg, rgba(201,162,74,.07), transparent), var(--panel-2); }
+.ov-act.past { opacity: .75; }
+.ov-act-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ov-act-lv, .ov-act-meta { font-size: 11.5px; color: var(--muted); }
+.ov-act-gems { display: flex; gap: 4px; flex-wrap: wrap; }
+.ov-act-gems img, .ov-act-gems .ph { width: 22px; height: 22px; border-radius: 5px; }
+
+.ov-totals { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.ov-total { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 10px; row-gap: 3px; align-items: center; }
+.ov-total .ov-ico { grid-row: span 2; }
+.ov-total b { font-size: 16px; }
+.ov-total span:not(.ov-ico):not(.bp-track) { font-size: 12px; color: var(--muted); }
+.ov-total small { font-size: 11.5px; color: var(--muted); }
+.ov-total .bp-track { grid-column: span 2; }
+.ov-ico { width: 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: var(--panel-3); flex: none; }
+.ov-ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.ov-total.gold .ov-ico, .ov-ico.gold { color: var(--gold-2); }
+.ov-total.spirit .ov-ico, .ov-ico.spirit { color: #b39cff; }
+.ov-total.life .ov-ico, .ov-ico.life { color: #e0605a; }
+.ov-total.fire .ov-ico, .ov-ico.fire { color: #f08a3e; }
+.ov-total.cold .ov-ico, .ov-ico.cold { color: #6fb6ff; }
+.ov-total.light .ov-ico, .ov-ico.light { color: #f2d64b; }
+.ov-ico.other { color: var(--muted); }
+
+.ov-buffs { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.ov-bact { display: flex; flex-direction: column; gap: 6px; }
+.ov-bact-h { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.ov-bact.cur .ov-bact-h { color: var(--gold-2); }
+.ov-buff { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.ov-buff.got { opacity: .6; }
+.ov-buff-t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ov-buff-t b { font-size: 12.5px; font-weight: 600; }
+.ov-buff-t small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-tag { font-size: 10.5px; padding: 2px 7px; border-radius: 99px; flex: none; }
+.ov-tag.free { background: rgba(108,196,138,.12); color: var(--good); }
+.ov-tag.pick { background: var(--gold-soft); color: var(--gold-2); }
+.ov-got svg { width: 14px; height: 14px; fill: none; stroke: var(--good); stroke-width: 2; }
+
+.ov-two { display: grid; grid-template-columns: 1fr 1.6fr; gap: 14px; }
+.ov-bars { display: flex; flex-direction: column; gap: 10px; }
+.ov-bar { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center; font-size: 12.5px; }
+.ov-bar-l { color: var(--muted); }
+.ov-bar-t { height: 10px; background: var(--panel-3); border-radius: 99px; overflow: hidden; }
+.ov-bar-t i { display: block; height: 100%; background: var(--dim); border-radius: 99px; }
+.ov-bar.cur .ov-bar-t i { background: var(--gold); }
+.ov-bar-v { font-variant-numeric: tabular-nums; }
+@media (max-width: 1000px) { .ov-two { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .ov-stats { grid-template-columns: repeat(2, 1fr); } }
+
+/* act route: one act's zones in order */
+.ov-act { font: inherit; color: inherit; text-align: left; cursor: pointer; transition: border-color .2s ease, transform .2s ease; }
+.ov-act:hover { transform: translateY(-1px); }
+.ov-act.open { box-shadow: 0 0 0 1px rgba(201,162,74,.28); }
+.ov-route-card { margin-bottom: 14px; }
+.ov-route-card .card-head b { color: var(--gold-2); }
+.ov-track { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); row-gap: 12px; padding: 2px 0 4px; }
+.tz { min-width: 0; display: flex; flex-direction: column; align-items: center; position: relative; }
+.tz::before { content: ""; position: absolute; top: 47px; left: 0; right: 0; height: 3px; background: var(--line-2); }
+.tz:first-child::before { left: 50%; }
+.tz:last-child::before { right: 50%; }
+.tz.passed::before { background: #6b5a32; }
+.tz-pins { height: 34px; display: flex; gap: 3px; align-items: flex-end; justify-content: center; }
+.tpin { width: 28px; height: 28px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--line-2); display: inline-flex; align-items: center; justify-content: center; overflow: hidden; flex: none; }
+.tpin img { width: 100%; height: 100%; object-fit: cover; }
+.tpin svg { width: 15px; height: 15px; fill: none; stroke: var(--muted); stroke-width: 1.8; }
+.tpin.gem { border-color: rgba(127,179,255,0.275); }
+.tpin.gear svg { stroke: var(--warn); }
+.tpin.gate { border-color: rgba(224,106,95,0.33); }
+.tpin.gate svg { stroke: var(--bad); }
+.tpin.ascendancy svg { stroke: var(--good); }
+.tpin.buff { border-color: rgba(201,162,74,.3); }
+.tpin.buff svg { stroke: var(--gold-2); }
+.tpin.done { opacity: .35; filter: grayscale(1); }
+.tz-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--panel-3); border: 3px solid var(--line-2); margin-top: 6px; position: relative; z-index: 1; }
+.tz.town .tz-dot { border-radius: 4px; }
+.tz.passed .tz-dot { background: #6b5a32; border-color: #6b5a32; }
+.tz.here .tz-dot { width: 22px; height: 22px; margin-top: 3px; background: var(--gold); border-color: var(--gold-2); box-shadow: 0 0 0 6px rgba(201,162,74,.18), 0 0 18px rgba(201,162,74,.5); }
+.tz-name { font-size: 11px; text-align: center; margin-top: 8px; line-height: 1.2; color: var(--muted); padding: 0 3px; }
+.tz.here .tz-name { color: var(--gold-2); font-weight: 600; font-size: 12px; }
+.tz.passed .tz-name { color: var(--dim); }
+.tz-lvl { font-size: 10px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.ov-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 12px; font-size: 11.5px; color: var(--muted); }
+.ov-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.ov-legend .tz-dot.sm { width: 10px; height: 10px; margin: 0; border-width: 2px; display: inline-block; }
+.ov-legend .tz-dot.sm.passed { background: #6b5a32; border-color: #6b5a32; }
+.ov-legend .tz-dot.sm.here { background: var(--gold); border-color: var(--gold-2); }
+.ov-legend .tz-dot.sm.town { border-radius: 3px; }
+.ov-legend .tpin.sm { width: 20px; height: 20px; margin-left: 6px; }
+.ov-legend .tpin.sm svg { width: 11px; height: 11px; }
+@media (max-width: 1000px) { .ov-track { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); row-gap: 8px; } }
+/* optional zones: dashed and quieter; gold when the reward is worth the detour */
+.tz.optional .tz-dot { border-style: dashed; background: transparent; }
+.tz.optional .tz-name { color: var(--dim); font-style: italic; }
+.tz.optional.worth .tz-dot { border-color: rgba(201,162,74,.7); }
+.tz.optional.worth .tz-name { color: var(--gold-2); opacity: .85; }
+.tz.optional.passed .tz-dot { background: #6b5a32; border-style: solid; }
+.ov-legend .tz-dot.sm.opt { border-style: dashed; background: transparent; }
+.ov-legend .tz-dot.sm.opt.worth { border-color: rgba(201,162,74,.7); }

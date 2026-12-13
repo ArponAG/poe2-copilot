@@ -13,7 +13,6 @@ $("page-guide").innerHTML = `
     <div class="card"><div class="card-head"><h2>Ascendancy</h2><span id="asc-info"></span></div><div id="ascendancy"></div></div>
     <div class="card"><div class="card-head"><h2>Quest rewards</h2><span id="quest-info"></span></div><div class="quests" id="quests"></div></div>
   </div>
-  <section class="card ns-pace" id="ns-pace"></section>
   <section class="card ns-end" id="ns-end"></section>`;
 
 let gdAct = null, gdSteps = {}, gdKey = "", gdTab = "steps";

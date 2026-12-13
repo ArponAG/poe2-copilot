@@ -1,0 +1,10 @@
+{
+  "_source": "Path of Exile 2 wiki quest pages (Required: No), checked 2026-12-13. A zone is listed only when its quest page says the quest is optional and the zone isn't needed for a required quest. worth: the reward is worth the detour.",
+  "Mud Burrow": {"worth": false, "why": "Treacherous Ground is optional. Reward: an uncut support gem."},
+  "Freythorn": {"worth": true, "why": "Ominous Altars is optional. The King in the Mists gives +30 Spirit."},
+  "Trial of the Sekhemas": {"worth": true, "why": "Ascent to Power is optional, but it gives your ascendancy points."},
+  "The Venom Crypts": {"worth": true, "why": "The Slithering Dead is optional. The Venom Draught is a permanent buff."},
+  "The Azak Bog": {"worth": true, "why": "Tribal Vengeance is optional. Ignagduk gives +30 Spirit."},
+  "The Temple of Chaos": {"worth": true, "why": "The Trials of Chaos are optional, but they give ascendancy points."},
+  "Trial of the Ancestors": {"worth": true, "why": "Trial of the Ancestors is optional, but it gives ascendancy points."}
+}
