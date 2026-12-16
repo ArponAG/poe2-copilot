@@ -316,13 +316,18 @@ function skTypeLine(s) {
   return `<span class="sk-gl-type ${s?.from || "gem"}">${t}</span>${from}`;
 }
 // faint golden runes that appear around an ascendancy skill's gem and fade, like an ascendancy trial's sigils
-const SK_RUNES = ["M5 2v16M5 6l6-3M5 10l6-3", "M4 18V2l7 5-7 5 7 6", "M8 2v16M3 6l5 4 5-4M3 14l5-4 5 4", "M3 2l10 16M13 2L3 18M8 2v16", "M4 2v16h8M4 9h6"]
+const SK_RUNES = ["M5 2v16M5 6l6-3M5 10l6-3", "M4 18V2l7 5-7 5 7 6", "M8 2v16M3 6l5 4 5-4M3 14l5-4 5 4", "M3 2l10 16M13 2L3 18M8 2v16", "M4 2v16h8M4 9h6",
+  "M8 2l5 8-5 8-5-8z", "M3 4h10M8 4v14M4 18h8"]  // the last two show over the gem itself
+  .map((d) => `<i><svg viewBox="0 0 16 20"><path d="${d}"/></svg></i>`).join("");
+// spirit gems: soft, curling ghost sigils that rise through the smoke, warped like the gem
+const SK_SIGILS = ["M8 18c-5-3-5-9 0-12 4-2 6 2 3 4-2 1-3-1-1-2", "M4 16c0-6 8-6 8-12M4 10h8", "M8 2c3 3-3 5 0 8s-3 5 0 8", "M3 14c3-8 7-8 10 0M8 4v6",
+  "M5 3c6 2 6 12 0 14M11 3c-6 2-6 12 0 14", "M8 3a5 5 0 1 0 .1 0M8 8v8"]
   .map((d) => `<i><svg viewBox="0 0 16 20"><path d="${d}"/></svg></i>`).join("");
 // shadow smoke that curls up from a spirit gem
 const SK_SMOKE = `<span class="sk-smoke" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>`;
 // the moving bits behind a gem, by where it comes from: a spirit gem's smoke and ghost echo, an ascendancy skill's embers
 function skFx(src, name) {
-  if (src?.from === "spirit") return SK_SMOKE + `<span class="sk-echo" aria-hidden="true">${artFor("gem", name)}</span>`
+  if (src?.from === "spirit") return SK_SMOKE + `<span class="sk-echo" aria-hidden="true">${artFor("gem", name)}</span><span class="sk-sigils" aria-hidden="true">${SK_SIGILS}</span>`
     + `<span class="sk-smoke front" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;  // wisps in front, so the smoke wraps the gem
   if (src?.from === "ascendancy") return `<span class="sk-halo" aria-hidden="true"></span><span class="sk-runes" aria-hidden="true">${SK_RUNES}</span>`;
   return "";
