@@ -337,6 +337,9 @@ class App:
     def use_build(self, mine, act=None, source="code", source_mtime=0) -> dict:
         """Compare a build of mine with the guide and remember what I own."""
         self.last_mine = mine
+        if act is None:  # the act you're in, like every other page; your level decides only when the zone doesn't say
+            here = self.watcher.state.get("act")
+            act = here if here in {a["act"] for a in self.guide.get("acts", [])} else None
         target, label, act = guide_build(self.guide_name, act, mine.level, self.tree)
         report = compare(mine, target, label, self.tree)
         report["items"] = mine.items
@@ -558,13 +561,19 @@ class App:
                 weapon_class = b.get("c", "")
             else:  # the armour type you already wear
                 defence = next((k for k, f in (("ev", "evasion"), ("ar", "armour"), ("es", "energy_shield")) if b.get(f)), "")
-        if slot.startswith("Weapon") and not weapon_class:
+        if slot.startswith("Weapon"):
+            # the guide's weapon type for your act wins over what you hold: a trap build searches for traps
             eq_key = "mainHand" if slot == "Weapon 1" else "offHand"
             assets = self.guide_data().get("assets") or {}
-            for a in sorted(assets.get("acts", []), key=lambda a: -a.get("act", 0)):
+            here = int(self.watcher.state.get("act") or 1)
+            acts = sorted(assets.get("acts", []), key=lambda a: -a.get("act", 0))
+            for a in [x for x in acts if x.get("act", 0) <= here] or acts:
                 it = (a.get("equipment") or {}).get(eq_key) or {}
-                if by_name.get(it.get("name"), {}).get("c"):
-                    weapon_class = by_name[it["name"]]["c"]
+                cls_ = by_name.get(it.get("name"), {}).get("c")
+                if cls_:
+                    if weapon_class and cls_ != weapon_class:
+                        dps = None  # your dagger's damage says nothing about a trap's
+                    weapon_class = cls_
                     break
             if not weapon_class and self.guide.get("dagger_bases"):
                 weapon_class = "Dagger"
@@ -594,8 +603,9 @@ class App:
         lo = {r["cat"]: r["min"] for r in trade.plan("Boots", cats, level, tier="cheap")["rows"]}
         hi = {r["cat"]: r["min"] for r in trade.plan("Boots", cats, level, tier="solid")["rows"]}
         stats = {c: {"min": lo.get(c), "good": hi.get(c)} for c in cats if lo.get(c)}
-        if "melee" in stats:  # +2 melee skill levels is rare while levelling: +1 is already good
-            stats["melee"]["good"] = stats["melee"]["min"]
+        for k in ("melee", "trap"):  # +2 skill levels is rare while levelling: +1 is already good
+            if k in stats:
+                stats[k]["good"] = stats[k]["min"]
         # % increased physical damage on a weapon: the second phys stat's minimum
         ph = trade.STATS["phys"][1][1](level)
         stats["phys_pct"] = {"min": round(ph * trade.TIERS["cheap"]["stat"]), "good": round(ph * trade.TIERS["solid"]["stat"])}

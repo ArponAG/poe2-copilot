@@ -338,13 +338,21 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
     # ---- skills the guide stopped using: take them out, and move their supports first
     for skill, last in dropped.items():
         sups = [k.split("/", 1)[1] for k in sorted(owned.supports) if k.split("/", 1)[0] == skill]
-        moving = [(x, moves[f"{skill}/{x}"]) for x in sups if f"{skill}/{x}" in moves]
-        detail = f"The guide uses it until act {last} and drops it in act {cur['act']}."
+        homes = [(x, moves[f"{skill}/{x}"]) for x in sups if f"{skill}/{x}" in moves]
+        moving = [(x, h) for x, h in homes if h in owned.gems]
+        keeping = [(x, h) for x, h in homes if h not in owned.gems]  # its skill isn't yours yet
+        # the act the guide stops using it, not the act you're in
+        drop_act = next((a["act"] for a in sorted(guide["acts"], key=lambda a: a["act"])
+                         if a["act"] > last and a.get("gems") and skill not in {g["skill"] for g in a["gems"]}), cur["act"])
+        detail = f"The guide uses it until act {last} and drops it in act {drop_act}."
         if moving:
             detail += " Move " + ", ".join(f"{x} to {h}" for x, h in moving) + " first."
+        if keeping:
+            detail += " Take " + ", ".join(f"{x} out and keep it for {h}" for x, h in keeping) + "."
         out.append({"id": f"drop-{skill}", "kind": "drop_skill", "title": f"Remove {skill}",
                     "detail": detail, "icon": {"type": "skill", "name": skill}, "gem": skill,
-                    "last_act": last, "moves": [{"name": x, "to": h} for x, h in moving],
+                    "last_act": last, "drop_act": drop_act, "moves": [{"name": x, "to": h} for x, h in moving],
+                    "keeps": [{"name": x, "for": h} for x, h in keeping],
                     "why": "It frees a button on your skill bar. The guide's skills for this act do its job now.",
                     "unsure": False})
 

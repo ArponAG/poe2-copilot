@@ -38,11 +38,12 @@ STATS = {
     "coldfire": [("explicit.stat_4067062424", None), ("explicit.stat_1573130764", None),
                  ("explicit.stat_1037193709", None), ("explicit.stat_709508406", None)],
     "melee": [("explicit.stat_9187492", lambda lv: 1)],
+    "trap": [("explicit.stat_239953100", lambda lv: 1)],
     "spirit": [("explicit.stat_3981240776", lambda lv: 10), ("explicit.stat_2704225257", lambda lv: 10)],
 }
 LABEL = {"life": "Life", "res": "Resistances", "move": "Movement speed", "aspd": "Attack speed", "evasion": "Evasion",
          "phys": "Physical damage", "lightning": "Lightning damage", "coldfire": "Cold or fire damage",
-         "melee": "Melee skill levels", "spirit": "Spirit"}
+         "melee": "Melee skill levels", "trap": "Trap skill levels", "spirit": "Spirit"}
 CURRENCY = {"alch": "Alchemy", "exalted": "Exalted", "chaos": "Chaos", "divine": "Divine", "aug": "Augmentation",
             "transmute": "Transmutation", "regal": "Regal", "vaal": "Vaal", "annul": "Annulment", "mirror": "Mirror"}
 
@@ -79,6 +80,7 @@ WEAPON_CATEGORY = {
     "One Hand Mace": "weapon.onemace", "Spear": "weapon.spear", "Flail": "weapon.flail", "Two Hand Sword": "weapon.twosword",
     "Two Hand Axe": "weapon.twoaxe", "Two Hand Mace": "weapon.twomace", "Warstaff": "weapon.warstaff", "Talisman": "weapon.talisman",
     "Bow": "weapon.bow", "Crossbow": "weapon.crossbow", "Wand": "weapon.wand", "Sceptre": "weapon.sceptre", "Staff": "weapon.staff",
+    "TrapTool": "weapon.trap",
     "TowerShield": "armour.shield", "CrestShield": "armour.shield", "Targe": "armour.shield", "Buckler": "armour.buckler",
     "Focus": "armour.focus", "Quiver": "armour.quiver",
 }
@@ -125,6 +127,9 @@ def plan(slot: str, cats: list[str], level: int, min_dps: float | None = None, c
         for key, label, on in WEAPON_DPS:
             mn = round(base * t["dps"]) if key == "dps" and base else None
             rows.append({"cat": key, "label": label, "min": mn, "on": on and bool(mn)})
+        for c in ("trap", "melee"):  # skill levels the guide wants on its weapon ("+3 to Level of all Trap Skills")
+            if c in cats:
+                rows.append({"cat": c, "label": LABEL[c], "min": 1 if tier != "top" else 2, "on": True})
     else:
         for c in cats:
             if c not in STATS:

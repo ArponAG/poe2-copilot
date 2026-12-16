@@ -336,7 +336,7 @@ function noticeItems() {
   if (moves.length) out.push({ page: "skills", kind: "gem", n: moves.length, text: moves.length > 1 ? `${moves.length} supports to fix` : moves[0].title, sub: "" });
   const drops = acts.filter((a) => a.kind === "drop_skill");
   if (drops.length) out.push({ page: "skills", kind: "gem", n: drops.length, text: drops.length > 1 ? `${drops.length} old skills to remove` : drops[0].title,
-    sub: drops.length > 1 ? drops.map((a) => a.gem).join(", ") : `The guide drops it in act ${S.act}` });
+    sub: drops.length > 1 ? drops.map((a) => a.gem).join(", ") : `The guide drops it in act ${drops[0].drop_act ?? S.act}` });
   const bag = acts.filter((a) => a.kind === "gear" && (/^(Equip|Identify|Wear)/.test(a.title) || a.stash));
   if (bag.length) out.push({ page: "gear", kind: "gear", n: bag.length, text: bag[0].title, sub: bag.length > 1 ? `and ${bag.length - 1} more you already own` : bag[0].stash ? "In your stash" : "From your bag" });
   const lv = acts.find((a) => a.kind === "level");

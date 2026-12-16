@@ -67,6 +67,7 @@ const CATS = {
   lightning: { label: "Lightning damage", want: /lightning/i, has: /Lightning Damage/i },
   coldfire: { label: "Cold or fire damage", want: /cold|fire/i, has: /(Cold|Fire) Damage/i },
   melee: { label: "Melee skill levels", want: /melee skills?/i, has: /Level of all Melee Skills/i },
+  trap: { label: "Trap skill levels", want: /trap skills?|trap skill levels?/i, has: /Level of all Trap Skills/i },
   aspd: { label: "Attack speed", want: /attack speed/i, has: /Attack Speed/i },
   move: { label: "Movement speed", want: /movement speed/i, has: /Movement Speed/i },
   res: { label: "Resistances", want: /resist/i, has: /Resistance/i },
@@ -74,7 +75,7 @@ const CATS = {
   evasion: { label: "Evasion", want: /evasion/i, has: /Evasion/i },
   spirit: { label: "Spirit", want: /spirit/i, has: /to Spirit/i },
 };
-const CAT_CLS = { phys: "phys", lightning: "light", coldfire: "cold", melee: "gold", aspd: "speed", move: "speed", res: "res", life: "life", evasion: "eva", spirit: "gold" };
+const CAT_CLS = { phys: "phys", lightning: "light", coldfire: "cold", melee: "gold", trap: "gold", aspd: "speed", move: "speed", res: "res", life: "life", evasion: "eva", spirit: "gold" };
 
 // ---------- mod text: internal ids to the in-game line, from data/mods.json (tools/make_item_data.py) ----------
 let MODS = {}, BASES = {}, BASE_BY_NAME = {}, MOD_FAMILY = {};
@@ -379,6 +380,7 @@ const MEASURE = {
   aspd: { label: "Attack speed", unit: "%", rx: [[/(\d+)% increased Attack Speed/i, 1]] },
   evasion: { label: "Evasion", unit: "%", rx: [[/(\d+)% increased Evasion Rating/i, 1], [/(\d+)% increased Evasion Rating and Energy Shield/i, 1]] },
   melee: { label: "Melee skill levels", unit: "", rx: [[/\+(\d+) to Level of all Melee Skills/i, 1]] },
+  trap: { label: "Trap skill levels", unit: "", rx: [[/\+(\d+) to Level of all Trap Skills/i, 1]] },
   spirit: { label: "Spirit", unit: "", rx: [[/\+(\d+) to Spirit/i, 1]] },
   phys_pct: { label: "% physical damage", unit: "%", rx: [[/(\d+)% increased Physical Damage/i, 1]] },
 };

@@ -165,9 +165,10 @@ function actionRow(a) {
   else if (a.kind === "drop_skill") {
     what = `<span class="sa-drop">${hexGem(a.gem, liveLv(a.gem), "old")}<i>&times;</i></span>`;
     title = `Remove ${esc(a.gem)}`;
-    sub = `The guide uses it until act ${a.last_act} and drops it in act ${S.act}.`;
+    sub = `The guide uses it until act ${a.last_act} and drops it in act ${a.drop_act ?? S.act}.`;
     if (a.moves?.length) sub += ` Move its support${a.moves.length > 1 ? "s" : ""} first:`
       + `<ol class="gp cut-list">${a.moves.map((m, i) => `${i ? '<li class="gp-arrow" aria-hidden="true">&rsaquo;</li>' : ""}<li class="gp-step ${i === 0 ? "next" : ""}"><span class="gp-n">${i + 1}</span><span class="alt-pair">${pairArt(m.to, m.name)}</span><span class="gp-t"><b>${esc(m.name)}</b><small>to ${esc(m.to)}</small></span></li>`).join("")}</ol>`;
+    if (a.keeps?.length) sub += ` Take ${a.keeps.map((k) => `<b>${esc(k.name)}</b> out and keep it for ${esc(k.for)}`).join(", ")}. You don't have ${a.keeps.length > 1 ? "those skills" : "it"} yet.`;
   }
   else if (a.kind === "ascendancy") {
     what = `<span class="sa-asc">${hexGem(a.icon.name, null, "")}<i>${KIND_SVG.ascendancy}</i></span>`;
@@ -296,7 +297,7 @@ function setupCard(g, n) {
       <span class="sc-info">${infoBtn(skillNote(n, g.skill), g.skill)}</span>
     </div>
     ${rows.length ? `<div class="sc-socks">${rows.join("")}</div>` : has ? `<div class="sc-nosup">No supports in this setup</div>` : ""}
-    ${!has && st ? `<div class="sc-how">${KIND_SVG.gem}<span>${esc(st.text)}${st.act !== n ? ` <span class="hint">(act ${st.act})</span>` : ""}</span></div>` : ""}
+    ${!has && st ? `<div class="sc-how">${KIND_SVG.gem}<span>${esc(/-auto-/.test(st.id || "") ? st.short || st.text : st.text)}${st.act !== n ? ` <span class="hint">(act ${st.act})</span>` : ""}</span></div>` : ""}
   </div>`;
 }
 

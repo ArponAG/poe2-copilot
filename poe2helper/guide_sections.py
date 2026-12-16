@@ -293,34 +293,101 @@ def _vertical(lines, known):
     return out
 
 
+# character levels in each act, for "Level 13" headings (the same table as mobalytics.ACT_LEVELS)
+_ACT_LV = {1: (1, 15), 2: (16, 32), 3: (33, 45), 4: (46, 53), 5: (54, 60), 6: (61, 65)}
+_ENDGAME_HEAD = re.compile(r"\b(maps?|mapping|endgame|end game|atlas|pinnacle|midgame|late ?game)\b", re.I)
+
+
+def _skills_in_order(text: str, known: list[str]) -> list[str]:
+    """Skill names in the order a sentence mentions them: "throw down one Poison Trap and one Fire Trap"."""
+    found = []
+    for k in known:  # longest names first, so "Fire Trap" doesn't hide inside a longer one
+        for m in re.finditer(r"\b" + re.escape(k) + r"\b", text):
+            if not any(a <= m.start() < b for a, b, _ in found):
+                found.append((m.start(), m.end(), k))
+    out = []
+    for _, _, k in sorted(found):
+        if k not in out:  # "...a Poison Trap and a Fire Trap. The Poison Trap's cloud..." names each once
+            out.append(k)
+    return out
+
+
 def _how_it_plays(lines, known):
-    """{act: [(kind, steps)]} and the stuck and tip lines, from "ACT 1 & 2:" / "ACT 3+:" blocks."""
-    by_act, acts, pending, stuck, tips = {}, None, None, {}, []
-    for title, body in sections(lines):
+    """({act: [(kind, steps)]}, stuck lines, tip lines, {act: [prose tip]}) from the guide's "How it Plays".
+
+    Headings it reads: "ACT 1 & 2:", "ACT 3+:", "Act 2 Trap Swap", "Level 13". A heading for maps or the
+    endgame ends the campaign part. A block counts for the act its heading names, and an act with no block
+    of its own uses the act before's. Arrow chains are rotations; a prose line about packs or bosses that
+    names two or more skills is one too, in the order it names them. Other lines are that act's tips."""
+    def split(secs):
+        # short lines with no sentence end ("Level 13", "Act 2 Trap Swap", "Earlygame Maps") are headings too
+        for title, body in secs:
+            cur, buf = title, []
+            for ln in body:
+                t = tidy(ln)
+                if len(t) <= 40 and not re.search(r"[.!?,:;]$|,", t) and len(t.split()) <= 5 and (
+                        re.match(r"(acts?|level|lvl|lv)\.?\s*\d", t, re.I) or _ENDGAME_HEAD.search(t) or t.istitle()):
+                    if buf or cur:
+                        yield cur, buf
+                    cur, buf = t, []
+                else:
+                    buf.append(ln)
+            yield cur, buf
+
+    blocks, stuck, tips, start, done = [], {}, [], None, False
+    for title, body in split(sections(lines)):
         m = re.match(r"ACTS?\s*(\d+)(?:\s*(?:&|-|to)\s*(\d+))?(\+)?", title, re.I)
+        lv = re.match(r"(?:level|lvl|lv)\.?\s*(\d+)", title, re.I)
+        if title and _ENDGAME_HEAD.search(title) and not m:
+            done = True
+        if done:
+            continue
         if m:
             lo = int(m[1])
-            hi = 99 if m[3] else int(m[2] or m[1])
-            acts, pending = range(lo, hi + 1), None
-        elif title:
-            pending = kind_of(title) if not re.search(r"struggl", title, re.I) else "stuck"
+            start = list(range(lo, (99 if m[3] else int(m[2] or m[1])) + 1))
+            kind = None
+        elif lv:
+            n = int(lv[1])
+            start = [next((a for a, (lo, hi) in _ACT_LV.items() if lo <= n <= hi), 6)]
+            kind = None
+        else:
+            kind = kind_of(title) if title and not re.search(r"struggl", title, re.I) else ("stuck" if title else None)
+        blocks.append((list(start or [0]), kind, body))
+    by_act, prose = {}, {}
+    for acts, pending, body in blocks:
         for ln in body:
             t = tidy(ln)
             if re.match(r"\(?tip\)", t, re.I):
                 tips.append(re.sub(r"^\(?tip\)\s*(?:→|->)?\s*", "", t, flags=re.I))
                 continue
             if pending == "stuck":
-                for a in acts or [0]:
+                for a in acts:
                     stuck.setdefault(a, []).append(t)
                 continue
             c = chain(ln, known)
-            if c:
-                k = c[0] or pending
-                if k:
-                    for a in acts or [0]:  # no "ACT n" heading: it's for the whole guide
-                        by_act.setdefault(a, []).append((k, c[1]))
-                    continue
-    return by_act, stuck, tips
+            if c and (c[0] or pending):
+                for a in acts:
+                    by_act.setdefault(a, []).append((c[0] or pending, c[1]))
+                continue
+            k = kind_of(t[:40]) or pending
+            head = t[:40].lower()
+            kinds = ["pack", "boss"] if re.search(r"\b(clear|clearing|packs?)\b", head) and re.search(r"\b(boss|bosses|rares?)\b", head) else [k]
+            sk = _skills_in_order(t, known)
+            if k and len(sk) >= 2 and not c:
+                for a in acts:
+                    for kk in kinds:
+                        by_act.setdefault(a, []).append((kk, [{"skill": x, "text": x, "times": 1} for x in sk]))
+                    prose.setdefault(a, []).append((kinds[0], t))
+            elif sk and not c:
+                for a in acts:
+                    prose.setdefault(a, []).append((k, t))
+    # an act with no block of its own plays like the act before
+    for a in range(1, 11):
+        if a not in by_act and a - 1 in by_act and a - 1 > 0:
+            by_act[a] = list(by_act[a - 1])
+        if a not in prose and a - 1 in prose and a - 1 > 0:
+            prose[a] = list(prose[a - 1])
+    return by_act, stuck, tips, prose
 
 
 BASES = Path(__file__).resolve().parent.parent / "web" / "data" / "bases.json"
@@ -505,11 +572,15 @@ def build(act: int, notes: list[str], gem_text: list[str], eq_text: list[str], t
           known: list[str], how_it_plays: list[str] | None = None) -> dict:
     known = sorted(set(known) | set(skill_names_in_bullets(gem_text)), key=len, reverse=True)
     note_secs, gem_secs = sections(notes), sections(gem_text)
-    by_act, stuck, _ = _how_it_plays(how_it_plays or [], known)
+    by_act, stuck, _, prose = _how_it_plays(how_it_plays or [], known)
     entering, tips = _notes(note_secs)
     rot = _rotation(note_secs, gem_secs, by_act.get(act, []) + by_act.get(0, []), known)
     if not rot["if_stuck"]:
         rot["if_stuck"] = stuck.get(act, []) or stuck.get(0, [])
+    for k, t in prose.get(act, []):  # the author's own words for this act, under the rotation
+        key = f"{k}_tips" if k in ("pack", "boss") and rot[k] else "tips"
+        if t not in rot[key]:
+            rot[key].append(t)
     notes_by_skill = {}
     for ln in gem_text or []:
         if ln.lstrip().startswith(("•", "-", "*")):
@@ -546,5 +617,5 @@ def about(texts: dict, strengths: list[str], weaknesses: list[str], known: list[
     for title, lines in sections(texts.get("Build Overview") or []):
         if re.search(r"unique", title, re.I):
             uniques += [tidy(x) for x in lines if not re.search(r"look to buy|more details|when i'm done", x, re.I)]
-    _, _, tips = _how_it_plays(texts.get("How it Plays") or [], sorted(known, key=len, reverse=True))
+    _, _, tips, _ = _how_it_plays(texts.get("How it Plays") or [], sorted(known, key=len, reverse=True))
     return {"strengths": strengths, "weaknesses": weaknesses, "basics": basics, "uniques": uniques, "tips": tips}

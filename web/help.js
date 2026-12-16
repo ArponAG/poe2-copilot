@@ -95,7 +95,8 @@ function howTo(a) {
       return [skills, drag(`Take ${sup} out of ${a.for}`)].concat(a.to ? [drag(`Put ${a.to} in that socket`)] : []);
     }
     case "drop_skill": {
-      const mv = (a.moves || []).flatMap((m) => [drag(`Drag ${m.name} out of ${a.gem}`), drag(`Drop it into a free socket on ${m.to}`)]);
+      const mv = (a.moves || []).flatMap((m) => [drag(`Drag ${m.name} out of ${a.gem}`), drag(`Drop it into a free socket on ${m.to}`)])
+        .concat((a.keeps || []).map((k) => drag(`Drag ${k.name} out of ${a.gem} into your bag. It goes in ${k.for} later`)));
       return [skills, ...mv, drag(`Drag ${a.gem} out of its slot and into your bag`), done("Its button on your skill bar is free for a new skill")];
     }
     case "ascendancy": {

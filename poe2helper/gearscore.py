@@ -33,6 +33,7 @@ MEASURE = {
     "evasion_pct": ("Increased evasion", "%", [(r"(\d+)% increased Evasion Rating", 1)]),
     "evasion_flat": ("Added evasion", "", [(r"\+(\d+) to Evasion Rating", 1)]),
     "melee": ("Melee skill levels", "", [(r"\+(\d+) to Level of all Melee Skills", 1)]),
+    "trap": ("Trap skill levels", "", [(r"\+(\d+) to Level of all Trap Skills", 1)]),
     "spirit": ("Spirit", "", [(r"\+(\d+) to Spirit", 1)]),
     "phys_pct": ("Increased physical damage", "%", [(r"(\d+)% increased Physical Damage", 1)]),
     "phys_flat": ("Added physical damage (average)", "", [(r"Adds (\d+) to (\d+) Physical Damage", 0.5)]),
@@ -45,7 +46,7 @@ _RX = {k: [(re.compile(rx, re.I), m) for rx, m in v[2]] for k, v in MEASURE.item
 
 # a guide stat family (bagcheck.CATS) -> the numbers that show it
 FAMILY = {"life": ["life"], "res": ["fire", "cold", "lightning"], "move": ["move"], "aspd": ["aspd"],
-          "evasion": ["evasion_pct", "evasion_flat"], "melee": ["melee"], "spirit": ["spirit"],
+          "evasion": ["evasion_pct", "evasion_flat"], "melee": ["melee"], "trap": ["trap"], "spirit": ["spirit"],
           "phys": ["phys_flat", "phys_pct"], "lightning": ["lightning_flat"], "coldfire": ["coldfire_flat"]}
 
 
@@ -154,7 +155,7 @@ def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot
     st = targets.get("stats") or {}
     good = {"life": (st.get("life") or {}).get("good") or 50, "res": (st.get("res") or {}).get("good") or 40,
             "move": (st.get("move") or {}).get("good") or 15, "aspd": (st.get("aspd") or {}).get("good") or 8,
-            "evasion": (st.get("evasion") or {}).get("good") or 20, "melee": 1, "spirit": (st.get("spirit") or {}).get("good") or 15,
+            "evasion": (st.get("evasion") or {}).get("good") or 20, "melee": 1, "trap": 1, "spirit": (st.get("spirit") or {}).get("good") or 15,
             # flat added damage on jewellery: a guess at a good roll for your level, about "Adds 5 to 10" at level 30
             "phys": max(3, level / 4), "lightning": max(4, level / 3), "coldfire": max(3, level / 4)}
     ws = wants(slot, priorities) or [{"text": "Life", "families": ["life"]}, {"text": "Resistances", "families": ["res"]}]

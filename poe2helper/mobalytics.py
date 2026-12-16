@@ -88,9 +88,60 @@ QUERY = ("query Q($input: Poe2UserGeneratedDocumentInputBySlug!) { game: poe2 { 
          "... on NgfDocumentCmWidgetStrengthsAndWeaknessesV1 { data { strengths { value } weaknesses { value } } } } } } } } }")
 
 
+PROFILE_RE = re.compile(r"mobalytics\.gg/poe-2/profile/(?P<user>[\w-]+)/(?P<type>[\w-]+)/(?P<slug>[\w-]+)")
+
+
+def _doc_fields() -> str:
+    """The guide fields QUERY asks for, to ask the list search for the same ones."""
+    i = QUERY.index("{", QUERY.index("userGeneratedDocumentBySlug"))
+    j = QUERY.index("data {", i) + len("data {")
+    depth, k = 1, j
+    while depth:
+        depth += {"{": 1, "}": -1}.get(QUERY[k], 0)
+        k += 1
+    f = QUERY[j:k - 1]
+    # in the list search the guide's own data sits behind its type: data { ... on Poe2UserGeneratedDocumentData { ... } }
+    def close(at):  # index just past the block that opens at f[at] == "{"
+        depth, k = 1, at + 1
+        while depth:
+            depth += {"{": 1, "}": -1}.get(f[k], 0)
+            k += 1
+        return k
+    i = f.index(" data {", close(f.index("{", f.index("tags {")))) + len(" data {")
+    depth, k = 1, i
+    while depth:
+        depth += {"{": 1, "}": -1}.get(f[k], 0)
+        k += 1
+    f = f[:i] + " ... on Poe2UserGeneratedDocumentData {" + f[i:k - 1] + "} " + f[k - 1:]
+    return f.replace(" content {", " content: contentV2 {", 1)  # the list calls the guide body contentV2
+
+
+def _from_profile(user: str, typ: str, slug: str) -> tuple[str, dict | None]:
+    """A profile link (/poe-2/profile/<user>/builds/<slug>) uses the guide's own slug, which the guide
+    lookup doesn't take. Find the guide with the list search (by the profile name, then the slug's words)
+    and return (public slug, None) for a featured guide, or (slug, guide data) for a personal one."""
+    words = re.sub(r"^\d+-\d+-", "", slug).replace("-", " ")
+    q = ("query Q($input: Poe2UserGeneratedDocumentsListInput!, $page: Poe2UserGeneratedDocumentsListPage!) { game: poe2 { documents { "
+         "userGeneratedDocuments(input: $input, page: $page) { documents { featured { slug } " + _doc_fields() + " } } } } }")
+    for name in (user, words, " ".join(words.split()[:3])):
+        for d in _post(q, {"input": {"type": typ, "name": name}, "page": {"limit": 40}})["userGeneratedDocuments"].get("documents") or []:
+            if d and d.get("slugifiedName") == slug:
+                pub = (d.get("featured") or {}).get("slug")
+                d.pop("featured", None)
+                return (pub, None) if pub else (slug, d)
+    raise ImportError_("Mobalytics couldn't find that guide. Open it on Mobalytics and copy the link again.")
+
+
 def fetch(url: str) -> dict:
     """Download a Mobalytics PoE 2 guide as the same payload the bookmark makes."""
     import requests
+    pm = PROFILE_RE.search(url or "")
+    if pm:
+        slug, doc = _from_profile(pm["user"], pm["type"], pm["slug"])
+        if doc:  # a personal build: the list search already brought the whole guide
+            return {"source": "mobalytics-poe2", "url": f"https://mobalytics.gg/poe-2/profile/{pm['user']}/{pm['type']}/{pm['slug']}",
+                    "copied_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "doc": doc}
+        url = f"https://mobalytics.gg/poe-2/{pm['type']}/{slug}"
     m = URL_RE.search(url or "")
     if not m:
         raise ImportError_("That isn't a Mobalytics PoE 2 guide link. It should look like mobalytics.gg/poe-2/builds/...")
@@ -214,6 +265,7 @@ def _act_levels() -> dict:
 ACT_LEVELS = _act_levels()
 _ACTS_RE = re.compile(r"\bacts?\s*(\d+)((?:\s*(?:,|&|and|-|–|to)\s*\d+)*)", re.I)
 _RANGE_RE = re.compile(r"(\d+)\s*\+?\s*(?:-|–|to)\s*(\d+)\s*\+?")
+_ASHORT_RE = re.compile(r"\bA(\d{1,2})(?:\s*(?:-|–)\s*A?(\d{1,2}))?\b")  # "A1", "A4-6": short act names
 _ENDGAME_RE = re.compile(r"\b(maps?|mapping|endgame|end game|atlas|pinnacle|t\d+)\b", re.I)
 
 
@@ -221,7 +273,11 @@ def variant_acts(title: str) -> list[int]:
     """The acts a selector title names: "Act 2, 3, 4", "Act 4 - 6", "ACT 5 & 6", "Guy's End of Act 3"."""
     m = _ACTS_RE.search(title or "")
     if not m:
-        return []
+        s = _ASHORT_RE.search(title or "")
+        if not s:
+            return []
+        lo, hi = int(s[1]), int(s[2] or s[1])
+        return [a for a in range(lo, hi + 1) if 1 <= a <= 10]
     out, prev, joint = [int(m[1])], int(m[1]), None
     for tok in re.findall(r"(,|&|and|-|–|to)|(\d+)", m[2]):
         if tok[0]:
@@ -238,7 +294,7 @@ def variant_levels(title: str, notes: list[str]) -> list | None:
     "lvl 52+", "Level 75"), else from a "Level 15 - 30" line at the top of the selector's own text.
     high is None for an open end."""
     def read(text, need_word):
-        text = _ACTS_RE.sub(" ", text or "")  # "Act 4 - 6" is acts, not levels
+        text = _ASHORT_RE.sub(" ", _ACTS_RE.sub(" ", text or ""))  # "Act 4 - 6" and "A4-6" are acts, not levels
         if need_word and not re.search(r"\b(level|lvl|lv)\b", text, re.I):
             return None
         m = _RANGE_RE.search(text)
@@ -282,18 +338,28 @@ def parse(payload: dict, known_extra=None) -> dict:
                 known.add(g["activeSkill"]["name"])
     known |= set(known_extra or [])
 
-    acts = []
+    acts, seen_endgame = [], False
     for i, v in enumerate((doc.get("data") or {}).get("buildVariants", {}).get("values", [])):
         cv = titles.get(v.get("id"), {})
         title = cv.get("title") or f"Variant {i + 1}"
         notes = clean_lines(rich_text(((cv.get("description") or {}).get("value") or {}).get("root")))
         # which acts the selector is for: named in its title, else read from its levels. A selector for
         # maps or for levels past the campaign is the endgame, kept apart from the acts.
-        lv = variant_levels(title, notes)
+        lv, guess = variant_levels(title, notes), False
         covers = variant_acts(title)
-        endgame = not covers and (bool(_ENDGAME_RE.search(title)) or bool(lv and lv[0] > ACT_LEVELS[6][1]))
+        # a selector after the maps one is a later endgame stage too ("Earlygame Maps", then "Autobomber Swap")
+        endgame = not covers and (bool(_ENDGAME_RE.search(title)) or bool(lv and lv[0] > ACT_LEVELS[6][1]) or seen_endgame)
+        seen_endgame = seen_endgame or endgame
+        if covers and not variant_levels(title, []):
+            # levels from the author's text only count when they fit the acts the title names:
+            # "swap to traps at level 7" in an "Act 2" selector isn't act 2's levels
+            alo, ahi = ACT_LEVELS.get(covers[0], (0, 99))
+            if not (lv and alo - 3 <= lv[0] <= ahi):
+                lv, guess = [alo, ACT_LEVELS.get(covers[-1], (0, ahi))[1]], True
         if not covers and not endgame:
             covers = _acts_for_levels(lv) if lv else [i + 1]
+            if not lv and covers[0] in ACT_LEVELS:
+                lv, guess = list(ACT_LEVELS[covers[0]]), True
         act = covers[0] if covers else 0
         # the act's own widget texts, found by the ids the act lists
         wt = {"Equipment": [], "SkillGems": [], "PassiveTree": []}
@@ -352,7 +418,7 @@ def parse(payload: dict, known_extra=None) -> dict:
         req = {k: v_ for k, v_ in (sg.get("gemRequirements") or {}).items() if v_}
         asc_order = [x.get("name") for x in ((v.get("passiveTree") or {}).get("ascendancyTree") or {}).get("priorityList") or [] if x.get("name")]
         acts.append({"act": act, "covers": covers, "endgame": endgame, "order": i, "title": title,
-                     "requirements": req, "ascendancy_order": asc_order, "level_range": lv,
+                     "requirements": req, "ascendancy_order": asc_order, "level_range": lv, "level_guess": guess,
                      "has_text": bool(notes or any(wt.values())), "notes": notes, "gems": gems, "gem_order": order, "equipment": eq,
                      "tree": {"nodes": nodes, "named": named, "attribute_nodes": attrs} if nodes else None,
                      "skills_art": skills_art, "supports_art": supports_art, "sections": sections})
@@ -549,7 +615,8 @@ def pick_acts(recs: list[dict]) -> tuple[list[dict], dict | None, list[dict]]:
         if len(best["covers"]) > 1 and lv:
             lv = _split_levels(lv, best["covers"], act)
         elif lv:
-            own = [r["level_range"] for r in cands if len(r["covers"]) == 1 and r["level_range"]]
+            own = [r["level_range"] for r in cands if len(r["covers"]) == 1 and r["level_range"] and not r.get("level_guess")] \
+                or [r["level_range"] for r in cands if len(r["covers"]) == 1 and r["level_range"]]
             lv = [min(x[0] for x in own), None if any(x[1] is None for x in own) else max(x[1] for x in own)]
         a["level_range"] = lv
         if len(cands) > 1:
@@ -565,7 +632,7 @@ def pick_acts(recs: list[dict]) -> tuple[list[dict], dict | None, list[dict]]:
     extra = [{"title": r["title"], "acts": r["covers"], "level_range": r["level_range"],
               "skills": [g["skill"] for g in r["gems"]]} for r in recs if r["order"] not in used]
     for r in out + ([endgame] if endgame else []):
-        for k in ("covers", "endgame", "order", "has_text"):
+        for k in ("covers", "endgame", "order", "has_text", "level_guess"):
             r.pop(k, None)
     return out, endgame, extra
 
@@ -644,7 +711,7 @@ def _auto_step(act: int, skill: str) -> dict:
     if info:  # an ascendancy skill: you take the node, there's no gem to cut
         return {"id": sid, "kind": "ascendancy", "gem": skill, "node": info["node"],
                 "text": f"Take {info['node']} in your ascendancy to get {skill}", "short": f"Take {info['node']}"}
-    return {"id": sid, "kind": "gem", "gem": skill, "text": f"Get {skill} (added from the guide)", "short": f"Get {skill}"}
+    return {"id": sid, "kind": "gem", "gem": skill, "text": f"Get {skill}. The guide uses it from act {act}", "short": f"Get {skill}"}
 
 
 def apply(folder: Path, new: dict, payload: dict) -> None:
