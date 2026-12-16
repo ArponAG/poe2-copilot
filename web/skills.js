@@ -201,6 +201,11 @@ function actionRow(a) {
       + `<i class="sa-sock ${a.ready ? "add" : "need"}" title="${a.ready ? "A free socket" : "Needs one more socket: Lesser Jeweller's Orb"}">${a.ready ? "+" : ""}</i></span>`;
     sub = esc(a.detail);
   }
+  else if (a.kind === "item_skill") {  // only an item gives it: equip the item
+    what = `<span class="sa-asc">${hexGem(a.icon.name, null, "")}<i>${KIND_SVG.gear}</i></span>`;
+    title = esc(a.title);
+    sub = esc(a.detail);
+  }
   else if (a.kind === "ascendancy") {
     what = `<span class="sa-asc">${hexGem(a.icon.name, null, "")}<i>${KIND_SVG.ascendancy}</i></span>`;
     title = esc(a.title);
@@ -314,11 +319,13 @@ function skSrcOf(name, g) {
 }
 function skSrcLabel(s) {
   if (!s) return "";
+  if (s.from === "item" && s.worn === false) return `Comes from ${s.label}`;  // an item you don't wear: no gem gives it
   return s.from === "spirit" ? "Spirit gem" : s.from === "ascendancy" ? (s.what ? `From ${s.what}` : "From your ascendancy") : s.what ? `From your ${s.what}` : "From an item";
 }
 function skSrcTip(s) {
   return s.from === "spirit" ? "A spirit gem: a buff that reserves spirit instead of a skill you press"
     : s.from === "ascendancy" ? "Comes from a node in your ascendancy, not a gem you cut"
+    : s.worn === false ? `No gem gives this skill. Equip ${s.items?.length > 1 ? "one of: " + s.items.join(", ") : s.label} to get it`
     : "Comes from an item you wear. Take the item off to lose it";
 }
 // "Skill gem", "Spirit gem", "Ascendancy skill · From First Blood", "Item skill · From your Urn Trap"
@@ -345,9 +352,9 @@ function skFx(src, name) {
   if (src?.from === "item") return SK_SMOKE_SOFT("steel");
   return "";
 }
-// a quieter smoke: black and white on plain skill gems, gold on ascendancy skills
-const SK_SMOKE_SOFT = (tone) => `<span class="sk-smoke soft ${tone}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`
-  + `<span class="sk-smoke front soft ${tone}" aria-hidden="true"><i></i><i></i></span>`;
+// a black flame, behind the gem and a little in front of it: grey rim on skill gems, blue on item skills, gold on ascendancy
+const SK_SMOKE_SOFT = (tone) => `<span class="sk-flame ${tone}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>`
+  + `<span class="sk-flame front ${tone}" aria-hidden="true"><i></i><i></i><i></i></span>`;
 const skSrcMark = (s) => (s ? `<i class="src-mark ${s.from}" title="${esc(skSrcTip(s))}">${SRC_SVG[s.from]}</i>` : "");
 
 // what your Strength, Dexterity or Intelligence lacks for a gem (S.gem_attrs, from live attributes):
@@ -383,7 +390,7 @@ function setupCard(g, n) {
   const allMove = wrong.length && wrong.every((sp) => (S.actions || []).some((a) => a.kind === "swap_support" && a.move_to && a.for === g.skill && a.icon?.name === sp));
   const attrLow = has && S.gem_attrs?.[String(setupData(n).act ?? n)]?.[g.skill]?.now?.length;
   const status = attrLow ? "Attributes too low" : { other: `From the ${otherAsc} ascendancy, not yours`, optional: "Optional. Add it once the rest feels easy", missing: inBag ? ((S.actions || []).find((x) => x.kind === "socket_gem" && x.gem === g.skill && x.locked)
-    ? `In your bag. Needs level ${(S.actions || []).find((x) => x.kind === "socket_gem" && x.gem === g.skill).req.level}` : "In your bag. Socket it") : "Get this gem", wrong: allMove ? "Move a support" : "Swap a support", partial: `${missing.length} support${missing.length > 1 ? "s" : ""} to get`, ready: "Ready" }[state];
+    ? `In your bag. Needs level ${(S.actions || []).find((x) => x.kind === "socket_gem" && x.gem === g.skill).req.level}` : "In your bag. Socket it") : src?.from === "item" && src.worn === false ? skSrcLabel(src) : "Get this gem", wrong: allMove ? "Move a support" : "Swap a support", partial: `${missing.length} support${missing.length > 1 ? "s" : ""} to get`, ready: "Ready" }[state];
   const low = has && g.level && lv != null && lv < g.level;
   const fix = low && uncutCloses(g.skill, g.level, lv);  // red only when you can do something about it now
   // level 1 means "keep it at level 1", unless this act's level-up order levels it again (Shroud in act 2)
@@ -544,7 +551,7 @@ function drawSetup(n) {
   const extra = listView ? [] : S.owned.gems.filter((x) => !cards.some((g) => g.skill === x));
   $("sk-extra").innerHTML = extra.length ? `<span class="hint">Not in this setup</span>${extra.map((x) => {
     const s = skSrcOf(x);
-    return `<span class="sk-alt ${s ? "src-" + s.from : ""}" ${s ? `title="${esc(skSrcTip(s))}"` : ""}>${img(skillArt(x), x, "gemph")}${esc(x)}${liveLv(x) != null ? `<small>Lv ${liveLv(x)}</small>` : ""}${s && s.from !== "spirit" ? `<small>${esc(skSrcLabel(s).replace(/^From (your )?/, "from "))}</small>` : ""}</span>`;
+    return `<span class="sk-alt ${s ? "src-" + s.from : ""}" ${s ? `title="${esc(skSrcTip(s))}"` : ""}>${img(skillArt(x), x, "gemph")}${esc(x)}${liveLv(x) != null ? `<small>Lv ${liveLv(x)}</small>` : ""}${s && s.from !== "spirit" ? `<small>${esc(skSrcLabel(s).replace(/^(Comes from|From) (your )?/, "from "))}</small>` : ""}</span>`;
   }).join("")}` : "";
 }
 
