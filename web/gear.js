@@ -33,17 +33,18 @@ $("page-gear").innerHTML = `
 
 
 // ---------- slots ----------
+// slot icons, duotone: d1 is the main shape, d2 the lighter second tone
 const SLOT_SVG = {
-  weapon: '<svg viewBox="0 0 40 40"><path d="M30 6l4 4-16 16-4 1 1-4zM12 24l4 4M9 31l3-3M7 33l2-2"/></svg>',
-  helmet: '<svg viewBox="0 0 40 40"><path d="M8 24c0-8 5-15 12-15s12 7 12 15v4H8zM14 28v4M26 28v4M8 22h24"/></svg>',
-  body: '<svg viewBox="0 0 40 40"><path d="M14 6l6 3 6-3 7 5-3 7-3-2v18H13V16l-3 2-3-7z"/></svg>',
-  gloves: '<svg viewBox="0 0 40 40"><path d="M13 34V20l-3-8 3-1 3 7V8h3v10V6h3v12V8h3v12l2-6 3 1-3 10v9z"/></svg>',
-  boots: '<svg viewBox="0 0 40 40"><path d="M14 6h9v18l9 4v6H10V28l4-4z"/></svg>',
-  belt: '<svg viewBox="0 0 40 40"><rect x="4" y="16" width="32" height="8" rx="2"/><rect x="17" y="14" width="6" height="12" rx="1"/></svg>',
-  ring: '<svg viewBox="0 0 40 40"><circle cx="20" cy="23" r="9"/><path d="M16 12l4-5 4 5"/></svg>',
-  amulet: '<svg viewBox="0 0 40 40"><path d="M10 6c0 10 4 15 10 17 6-2 10-7 10-17"/><circle cx="20" cy="28" r="5"/></svg>',
-  offhand: '<svg viewBox="0 0 40 40"><path d="M10 30l16-16 4-8-8 4-16 16 2 2zM12 28l2 2"/></svg>',
-  trap: '<svg viewBox="0 0 40 40"><path d="M8 26h24l-4 6H12zM12 26l3-12 5 6 5-6 3 12"/></svg>',
+  weapon: '<svg viewBox="0 0 40 40"><path class="d2" d="M31 4.5l4.5 4.5-15.5 15.5-4.5-4.5z"/><path class="d1" d="M9.5 21.5l9 9-2.5 2.5-2.5-2.5-4.2 4.2a3 3 0 1 1-3-3l4.2-4.2-2.5-2.5z"/></svg>',
+  helmet: '<svg viewBox="0 0 40 40"><path class="d2" d="M7 25c0-9 5.8-16 13-16s13 7 13 16v3H7z"/><path class="d1" d="M7 22h26v6H7zM13 28h4v5h-4zM23 28h4v5h-4z"/></svg>',
+  body: '<svg viewBox="0 0 40 40"><path class="d2" d="M13 5l7 3.5L27 5l8 5.5-3.5 8-3.5-2.2V35H11V16.3l-3.5 2.2-3.5-8z"/><path class="d1" d="M17 8.6l3 1.5 3-1.5V35h-6z"/></svg>',
+  gloves: '<svg viewBox="0 0 40 40"><path class="d2" d="M12 34V21l-3-8.5 3.2-1.2 3 6.7V7.5h3.4V18V6h3.4v12V7.5h3.4V20l2-5.5 3.2 1.2-3 9.8V34z"/><path class="d1" d="M12 28h16.6v6H12z"/></svg>',
+  boots: '<svg viewBox="0 0 40 40"><path class="d2" d="M13 5h10v19l9.5 4.2V34H9V27.5l4-4z"/><path class="d1" d="M9 29h23.5v5H9z"/></svg>',
+  belt: '<svg viewBox="0 0 40 40"><rect class="d2" x="3" y="15.5" width="34" height="9" rx="2.5"/><rect class="d1" x="16" y="12.5" width="8" height="15" rx="2"/></svg>',
+  ring: '<svg viewBox="0 0 40 40"><path class="d2" d="M20 13a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21zm0 4.5a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"/><path class="d1" d="M15.5 12.5L20 6l4.5 6.5L20 15z"/></svg>',
+  amulet: '<svg viewBox="0 0 40 40"><path class="d2" d="M9 5h3c0 9 3.4 13.8 8 15.6 4.6-1.8 8-6.6 8-15.6h3c0 11-4.6 17-11 19C13.6 22 9 16 9 5z"/><circle class="d1" cx="20" cy="29" r="6"/></svg>',
+  offhand: '<svg viewBox="0 0 40 40"><path class="d2" d="M33 5l-3.5 8.5-15 15-3.5-3.5 15-15z"/><path class="d1" d="M9 27l4 4-3 3-4-4zM11 25l4 4-1.5 1.5-4-4z"/></svg>',
+  trap: '<svg viewBox="0 0 40 40"><path class="d2" d="M11 26l3.5-13.5 5.5 6.5 5.5-6.5L29 26z"/><path class="d1" d="M7 25h26l-4.5 7.5h-17z"/></svg>',
 };
 const TICK = '<svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></svg>';
 const CROSS = '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
@@ -258,10 +259,10 @@ function drawGear() {
   // upgrade next
   $("g-next").innerHTML = ups.length ? `<div class="g-next-head"><h2>Upgrade next</h2></div>
     <div class="g-next-row">${ups.map((u, i) => `<button class="g-up ${gearSel === u.sl.key ? "sel" : ""}" data-gslot="${u.sl.key}">
-      <span class="g-up-n">${i + 1}</span><span class="g-up-slot">${esc(u.sl.name)}</span>
+      <span class="g-up-n">${i + 1}</span>
       <span class="g-up-art ${rar(u.my)}">${artOf(u.my) ? `<img src="${artOf(u.my)}" alt="">` : SLOT_SVG[u.sl.svg]}</span>
       <span class="g-up-body">
-        <span class="g-up-title">${esc(u.title)}</span>
+        <span class="g-up-slot">${esc(u.sl.name)}</span><span class="g-up-title">${esc(u.title)}</span>
         <span class="g-up-why">${u.my ? `<b class="item-name ${rar(u.my)}">${esc(u.my.base)}</b>` : ""}${u.reasons.slice(0, 2).map((r) => `<span>${esc(r)}</span>`).join("")}</span>
         ${TRADE_CAT[u.sl.pob] ? `<span class="g-up-trade" data-trade-slot="${u.sl.key}">Find on trade</span>` : ""}
         ${u.look.length ? `<span class="g-up-look"><span class="g-k">Look for</span>${u.look.slice(0, 3).map((c) => `<span class="g-chip ${CAT_CLS[c]}">${esc(CATS[c].label)}</span>`).join("")}</span>` : ""}
@@ -592,23 +593,23 @@ function drawTrade() {
   const cost = rankCost(), free = trLimits?.minute;
   box.innerHTML = head + `
     <div class="g-tr-bar">
-      <label>Budget <input type="number" min="0" step="1" data-tr-opt="price" value="${trOpts.price ?? ""}" placeholder="any">
-        <select data-tr-opt="currency">${TR_CURRENCY.map(([v, t]) => `<option value="${v}" ${trOpts.currency === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      <label>Max level <input type="number" min="1" max="100" data-tr-level value="${p.level_max ?? ""}"></label>
-      <label><select data-tr-opt="rarity">${TR_RARITY.map(([v, t]) => `<option value="${v}" ${(trOpts.rarity || "nonunique") === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      <label class="g-tr-check"><input type="checkbox" data-tr-opt="instant" ${trOpts.instant ? "checked" : ""}>Instant buyout</label>
+      <label class="g-f"><span>Budget</span><span class="g-f-in"><input type="number" min="0" step="1" data-tr-opt="price" value="${trOpts.price ?? ""}" placeholder="any">
+        <select data-tr-opt="currency">${TR_CURRENCY.map(([v, t]) => `<option value="${v}" ${trOpts.currency === v ? "selected" : ""}>${t}</option>`).join("")}</select></span></label>
+      <label class="g-f"><span>Max level</span><span class="g-f-in"><input type="number" min="1" max="100" data-tr-level value="${p.level_max ?? ""}"></span></label>
+      <label class="g-f"><span>Rarity</span><span class="g-f-in"><select data-tr-opt="rarity">${TR_RARITY.map(([v, t]) => `<option value="${v}" ${(trOpts.rarity || "nonunique") === v ? "selected" : ""}>${t}</option>`).join("")}</select></span></label>
+      <label class="g-f g-tr-check"><span>Instant buyout</span><span class="g-f-in"><input type="checkbox" class="g-sw" data-tr-opt="instant" ${trOpts.instant ? "checked" : ""}></span></label>
     </div>
     <div class="g-seg g-tr-presets">${Object.entries(p.tiers).map(([k, t]) => `<button class="${p.tier === k ? "on" : ""}" data-tr-tier="${k}">${esc(t.label)}</button>`).join("")}</div>
     <p class="hint g-tr-note">${esc(p.tiers[p.tier]?.note || "")}${p.tier === "guide" && p.guide_item ? ` (${esc(p.guide_item)})` : ""}</p>
     <table class="g-tr-stats">
       <tr><th></th><th>${sl.weapon ? "Damage" : "Stat"}</th><th>You</th><th>Guide</th><th>At least</th><th>Must have</th></tr>
       ${p.rows.map((r, i) => `<tr class="${r.on ? "" : "off"}">
-        <td><input type="checkbox" data-tr-on="${i}" ${r.on ? "checked" : ""}></td>
+        <td><input type="checkbox" class="g-sw" data-tr-on="${i}" ${r.on ? "checked" : ""}></td>
         <td><span class="g-tr-dot ${CAT_CLS[r.cat] || ""}"></span>${esc(r.label)}</td>
         <td class="num">${r.have ?? ""}</td><td class="num">${r.guide ?? ""}</td>
         <td><input type="number" min="0" step="1" data-tr-min="${i}" value="${r.min ?? ""}" placeholder="any"></td>
-        <td>${["dps", "pdps", "edps"].includes(r.cat) ? "" : `<input type="checkbox" data-tr-req="${i}" ${r.req ? "checked" : ""}>`}</td></tr>`).join("")}
-      ${p.defence_label ? `<tr class="${p.useDefence === false ? "off" : ""}"><td><input type="checkbox" data-tr-def ${p.useDefence === false ? "" : "checked"}></td>
+        <td>${["dps", "pdps", "edps"].includes(r.cat) ? "" : `<input type="checkbox" class="g-sw sm" data-tr-req="${i}" ${r.req ? "checked" : ""}>`}</td></tr>`).join("")}
+      ${p.defence_label ? `<tr class="${p.useDefence === false ? "off" : ""}"><td><input type="checkbox" class="g-sw" data-tr-def ${p.useDefence === false ? "" : "checked"}></td>
         <td><span class="g-tr-dot eva"></span>${esc(p.defence_label)} base</td><td></td><td></td><td></td><td></td></tr>` : ""}
     </table>
     <div class="g-tr-under">
