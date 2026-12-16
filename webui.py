@@ -462,6 +462,8 @@ class App:
     def sync_status(self) -> dict:
         st = dict(self.pobsync.status)
         st["game"] = dict(self.memsync.status)
+        st["game"]["admin"] = is_admin()  # error 5 with admin False: the game runs as administrator, Copilot doesn't
+        st["game"]["can_restart"] = bool(getattr(sys, "frozen", False))
         b = self.last_build or {}
         st.update(source=b.get("source"), saved_at=b.get("saved_at"))
         return st
@@ -1353,6 +1355,11 @@ def make_handler(app: App):
                         return self.send_json(app.trade_plan(body) if self.path.endswith("plan") else app.trade_link(body))
                     except trade.TradeError as e:
                         return self.send_json({"error": str(e)})
+                if self.path == "/api/restart-admin":
+                    ok = restart_as_admin()
+                    if ok:  # the new copy takes over once this one is gone
+                        threading.Timer(1.0, lambda: os._exit(0)).start()
+                    return self.send_json({"ok": ok})
                 if self.path == "/api/memory-sync":  # turn live sync on (an older installer could switch it off)
                     if body.get("on"):
                         set_memory_sync(True)
@@ -1413,6 +1420,24 @@ def memory_sync_on() -> bool:
     ini = configparser.ConfigParser()
     ini.read(DATA / "settings.ini", encoding="utf-8")
     return ini.get("copilot", "memory_sync", fallback="1").strip() != "0"
+
+
+def is_admin() -> bool:
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+def restart_as_admin() -> bool:
+    """Start the installed Copilot again as administrator (Windows asks first). True if it started;
+    the new copy waits for this one to close."""
+    if not getattr(sys, "frozen", False):
+        return False
+    import ctypes
+    r = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, "--after-restart", None, 1)
+    return r > 32  # 32 or less: it didn't start, e.g. No on the Windows prompt
 
 
 def set_memory_sync(on: bool):

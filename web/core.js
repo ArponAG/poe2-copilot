@@ -362,8 +362,11 @@ function drawNotice() {
   const up = S.app_update?.status === "ready" ? `<button class="nt update" data-app-update title="Installs the new version and reopens Copilot. Your progress stays.">
     <span class="nt-ico"><svg viewBox="0 0 20 20"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 15h12"/></svg></span>
     <span class="nt-t"><b>Copilot ${esc(S.app_update.latest || "")} is ready</b><span>Click to update</span></span></button>` : "";
-  box.hidden = (!items.length && !up) || page === "tree";
-  const html = up + items.map((x) => `<a class="nt ${x.kind}" href="#${x.page}"><span class="nt-ico">${NOTICE_SVG[x.kind]}</span>
+  // the game runs as administrator and Copilot doesn't (error 5): one click restarts Copilot as administrator
+  const w = liveWhy(), adm = w.admin && !(S.live && S.live.read_at) ? `<button class="nt warn" data-restart-admin title="${esc(w.text)} Windows asks first.">
+    <span class="nt-ico">${NOTICE_SVG.warn}</span><span class="nt-t"><b>Copilot can't read the game</b><span>Click to restart it as administrator</span></span></button>` : "";
+  box.hidden = (!items.length && !up && !adm) || page === "tree";
+  const html = up + adm + items.map((x) => `<a class="nt ${x.kind}" href="#${x.page}"><span class="nt-ico">${NOTICE_SVG[x.kind]}</span>
     <span class="nt-t"><b>${esc(x.text)}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ""}</span></a>`).join("");
   if (html !== drawNotice.last) { box.innerHTML = html; drawNotice.last = html; }  // redraw only on change, so the fade-in plays once
   // a count on each nav link that has something waiting
@@ -417,10 +420,21 @@ function liveWhy() {
   if (/Live sync is off/.test(err)) return { off: true, text: "Live sync was turned off when Copilot was installed. Turn it on to read your skills, gear and tree from the game." };
   if (g.patched) return { text: "The game was patched. Live sync is off until Copilot is updated." };
   if (/in game as/.test(err)) return { text: `Copilot follows another character: ${err}.` };
-  if (/access|denied|permission|5\b/i.test(err)) return { text: "Windows won't let Copilot read the game. If the game runs as administrator, run Copilot as administrator too." };
+  if (/access|denied|permission|error 5\b/i.test(err)) return g.admin
+    ? { text: "Windows won't let Copilot read the game, even as administrator. Antivirus or a security tool may be blocking it." }
+    : { admin: !!g.can_restart, text: "The game runs as administrator, so Windows won't let Copilot read it. Restart Copilot as administrator." };
   if (err) return { text: `Copilot can't read the game: ${err}` };
   return { text: "Copilot can't find the game. Start it and log in with your character." };
 }
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-restart-admin]");
+  if (!b) return;
+  const label = b.querySelector("b") || b;
+  b.disabled = true; label.textContent = "Restarting...";
+  const r = await post("/api/restart-admin", {}).catch(() => ({}));
+  if (!r.ok) { b.disabled = false; label.textContent = "Didn't restart. Try again"; return; }
+  setTimeout(() => location.reload(), 6000);  // the new copy needs a few seconds
+});
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-live-on]");
   if (!b) return;

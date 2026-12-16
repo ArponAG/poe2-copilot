@@ -225,6 +225,7 @@
     $("tree-live").innerHTML = isLive()
       ? `<span class="lv-dot"></span>Live from the game`
       : why.off ? `<span class="lv-dot off"></span>Live sync is off <button class="link" data-live-on>Turn on</button>`
+      : why.admin ? `<span class="lv-dot off"></span>Not live <button class="link" data-restart-admin>Restart as administrator</button>`
       : `<span class="lv-dot off"></span>Not live`;
     $("tree-live").title = isLive() ? "Your points come straight from the game. Spend one and the tree updates within 2 seconds." : why.text;
     const panel = $("tree-panel");

@@ -6,6 +6,7 @@
 import socket
 import sys
 import threading
+import time
 import traceback
 import webbrowser
 from pathlib import Path
@@ -27,6 +28,11 @@ def message(text: str, title: str = "PoE2 Copilot", error: bool = False):
 
 
 def main():
+    if "--after-restart" in sys.argv:  # restarted as administrator: wait for the old copy to close
+        for _ in range(40):
+            if not running():
+                break
+            time.sleep(0.5)
     if running():
         webbrowser.open(URL)
         return
