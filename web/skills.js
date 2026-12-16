@@ -342,6 +342,7 @@ function skFx(src, name) {
   if (src?.from === "spirit") return SK_SMOKE + `<span class="sk-echo" aria-hidden="true">${artFor("gem", name)}</span><span class="sk-sigils" aria-hidden="true">${SK_SIGILS}</span>`
     + `<span class="sk-smoke front" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;  // wisps in front, so the smoke wraps the gem
   if (src?.from === "ascendancy") return `<span class="sk-halo" aria-hidden="true"></span><span class="sk-runes" aria-hidden="true">${SK_RUNES}</span>` + SK_SMOKE_SOFT("gold");
+  if (src?.from === "item") return SK_SMOKE_SOFT("steel");
   return "";
 }
 // a quieter smoke: black and white on plain skill gems, gold on ascendancy skills

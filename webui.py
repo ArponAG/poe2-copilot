@@ -330,9 +330,11 @@ class App:
         aren't a plain skill gem, so the Skills page can mark them."""
         from poe2helper.advisor import tiers
         from poe2helper.granted import granted_by
-        live = self.memsync.live or {}
+        live = self.memsync.live or self.live_view() or {}  # the game now, else your last game read
         gear = live.get("gear") or {}
-        names = set(self.owned.gems) | {g["skill"] for a in self.guide.get("acts", []) for g in a.get("gems", [])}
+        # your gems, the guide's, and every skill the game lists (item skills like Release Toxins included)
+        names = set(self.owned.gems) | {g["skill"] for a in self.guide.get("acts", []) for g in a.get("gems", [])} \
+            | set(live.get("gem_from") or {})
         spirit = set(tiers().get("spirit", {}))
         out = {}
         for nm in names:
