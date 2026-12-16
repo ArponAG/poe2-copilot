@@ -497,36 +497,45 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
 .sa-info .sa-sub, .sa-info .sa-why { margin: 0; }
 .sk-act .sa-title { align-self: center; }
 
-/* a light that runs around the hexagon's edge (ascendancy gold, item steel blue) */
-@property --sk-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-.sk-trace { position: absolute; left: -3px; top: -3px; width: 60px; height: 66px; z-index: -1; pointer-events: none;
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  background: conic-gradient(from var(--sk-a), transparent 0deg 250deg, var(--trace) 320deg, transparent 360deg);
-  animation: sk-trace 4.5s linear infinite; }
-@keyframes sk-trace { to { --sk-a: 360deg; } }
-.src-ascendancy .sk-trace { --trace: rgba(255, 214, 120, .95); filter: drop-shadow(0 0 4px rgba(255, 190, 80, .8)); }
-.src-item .sk-trace { --trace: rgba(170, 205, 255, .85); filter: drop-shadow(0 0 3px rgba(140, 180, 255, .7)); animation-duration: 6.5s; }
-
-/* ascendancy: slow golden rays turning behind the gem, like something ascended */
-.sk-rays { position: absolute; left: 50%; top: 50%; width: 110px; height: 110px; margin: -55px 0 0 -55px; z-index: -2; pointer-events: none; border-radius: 50%;
-  background: repeating-conic-gradient(from 0deg, rgba(255, 210, 120, .16) 0deg 5deg, transparent 5deg 20deg);
-  -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 68%); mask-image: radial-gradient(circle, #000 18%, transparent 68%);
-  animation: sk-spin 30s linear infinite; }
-@keyframes sk-spin { to { transform: rotate(360deg); } }
-.src-ascendancy .sk-hex { filter: drop-shadow(0 0 6px rgba(255, 195, 90, .35)); }
-.sk-embers i:nth-child(7) { left: 48%; --dx: -3px; animation-delay: 1.8s; width: 2px; height: 2px; }
-.sk-embers i:nth-child(8) { left: 66%; --dx: 9px; animation-delay: 2.9s; }
-
 /* plain skill gems: a faint slow shine now and then */
 .sk-gl-row:not([class*="src-"]) .sk-hex::after, .sk-card:not([class*="src-"]) .sk-hex::after { content: ""; position: absolute; inset: 2px; pointer-events: none;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background-size: 250% 100%; background-repeat: no-repeat;
   background-image: linear-gradient(105deg, transparent 44%, rgba(255, 255, 255, .16) 50%, transparent 56%); animation: sk-sweep 11s ease-in-out infinite 2s; }
 
 @media (prefers-reduced-motion: reduce) {
-  .sk-trace, .sk-rays, .sk-gl-row:not([class*="src-"]) .sk-hex::after, .sk-card:not([class*="src-"]) .sk-hex::after { animation: none; }
-  .sk-trace { opacity: .5; }
+  .sk-gl-row:not([class*="src-"]) .sk-hex::after, .sk-card:not([class*="src-"]) .sk-hex::after { animation: none; }
 }
 .src-ascendancy .sk-gl-ico, .src-item .sk-gl-ico, .src-ascendancy .sc-gem, .src-item .sc-gem { isolation: isolate; }
 .sk-gl-row:nth-child(3n+1) .sk-hex::after { animation-delay: 0s; }
 .sk-gl-row:nth-child(3n+2) .sk-hex::after { animation-delay: 3.7s; }
 .sk-gl-row:nth-child(3n) .sk-hex::after { animation-delay: 7.3s; }
+
+/* ascendancy: a golden haze drifting across the row (like the spirit mist, but warm) and a halo breathing behind the gem */
+.sk-gl-row.src-ascendancy, .sk-gl-row.src-item { position: relative; overflow: hidden; }
+.sk-gl-row.src-ascendancy > *, .sk-gl-row.src-item > * { position: relative; }
+.sk-gl-row.src-ascendancy::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .55; mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.004 0.016' numOctaves='3' seed='11'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 0.78  0 0 0 0 0.38  0 0 0 0.75 -0.25'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  background-size: 1200px 240px; background-repeat: no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent 60%); mask-image: linear-gradient(90deg, #000, transparent 60%);
+  animation: sk-haze 22s ease-in-out infinite alternate; }
+@keyframes sk-haze { from { background-position: -40px -30px; } to { background-position: -520px -110px; } }
+.sk-halo { position: absolute; left: 50%; top: 46%; width: 92px; height: 92px; margin: -46px 0 0 -46px; z-index: -1; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 214, 130, .38), rgba(255, 170, 60, .12) 45%, transparent 68%);
+  animation: sk-halo 4.5s ease-in-out infinite alternate; }
+@keyframes sk-halo { from { transform: scale(.86); opacity: .65; } to { transform: scale(1.08); opacity: 1; } }
+.src-ascendancy .sk-hex { filter: drop-shadow(0 0 5px rgba(255, 200, 100, .4)); }
+
+/* item skills: a slow brushed-steel sheen across the row, and the glint on the gem */
+.sk-gl-row.src-item::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(100deg, transparent 30%, rgba(190, 215, 255, .10) 45%, rgba(230, 240, 255, .16) 50%, rgba(190, 215, 255, .10) 55%, transparent 70%),
+    repeating-linear-gradient(90deg, rgba(200, 220, 255, .025) 0 1px, transparent 1px 3px);
+  background-size: 300% 100%, auto; background-repeat: no-repeat, repeat;
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent 60%); mask-image: linear-gradient(90deg, #000, transparent 60%);
+  animation: sk-steel 9s ease-in-out infinite; }
+@keyframes sk-steel { 0% { background-position: 110% 0, 0 0; } 60%, 100% { background-position: -10% 0, 0 0; } }
+.src-item .sk-hex { filter: drop-shadow(0 0 4px rgba(150, 185, 240, .3)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-gl-row.src-ascendancy::before, .sk-halo, .sk-gl-row.src-item::before { animation: none; }
+}
