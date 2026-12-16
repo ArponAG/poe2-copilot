@@ -671,7 +671,7 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
 @keyframes sk-glow-faint { from { filter: drop-shadow(0 0 2px rgba(225, 230, 240, .1)); } to { filter: drop-shadow(0 0 4px rgba(235, 238, 245, .2)); } }
 .sk-shards { position: absolute; inset: -16px; z-index: 4; pointer-events: none; }
 .sk-shards i { position: absolute; width: 3px; height: 7px; opacity: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-  background: linear-gradient(rgba(235, 240, 252, .95), rgba(150, 165, 205, .15)); animation: sk-shard 4.2s ease-out infinite; }
+  background: linear-gradient(rgba(235, 240, 252, .8), rgba(150, 165, 205, .1)); animation: sk-shard 4.6s ease-out infinite; }
 .sk-shards i:nth-child(1) { left: 14%; top: 40%; --dx: -8px; }
 .sk-shards i:nth-child(2) { left: 30%; top: 26%; width: 4px; height: 9px; --dx: 6px; animation-delay: .5s; }
 .sk-shards i:nth-child(3) { left: 50%; top: 20%; height: 8px; --dx: -4px; animation-delay: 1s; }
@@ -680,7 +680,9 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
 .sk-shards i:nth-child(6) { left: 8%; top: 60%; height: 6px; --dx: -10px; animation-delay: 2.6s; }
 .sk-shards i:nth-child(7) { left: 92%; top: 60%; height: 6px; --dx: 10px; animation-delay: 3.1s; }
 .sk-shards i:nth-child(8) { left: 40%; top: 32%; width: 2.5px; height: 6px; animation-delay: 3.6s; }
-@keyframes sk-shard { 0% { transform: translate(0, 6px) rotate(-10deg); opacity: 0; } 20% { opacity: .9; } 100% { transform: translate(var(--dx, 0px), -34px) rotate(25deg); opacity: 0; } }
+/* skill gems show five of the eight: the outer ones on the sides and the top */
+.sk-hex.src-plain .sk-shards i:nth-child(2), .sk-hex.src-plain .sk-shards i:nth-child(4), .sk-hex.src-plain .sk-shards i:nth-child(8) { display: none; }
+@keyframes sk-shard { 0% { transform: translate(0, 6px) rotate(-10deg); opacity: 0; } 20% { opacity: .5; } 100% { transform: translate(var(--dx, 0px), -34px) rotate(25deg); opacity: 0; } }
 
 /* item skills: steel blue edge smoke that stays low, wisps in front around the sides, shards */
 .sk-hex.src-item .sk-smoke:not(.front) { top: 0; bottom: 4px; left: -5px; right: -5px; opacity: .55; }
@@ -698,8 +700,8 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
 .sk-hex.src-item .sk-smoke.front i:nth-child(4) { left: 74%; top: 10%; --dx: 3px; animation-delay: 3.45s; }
 @keyframes sk-drift { 0% { transform: translate(-50%, 4px) scale(.6); opacity: 0; } 30% { opacity: .9; } 100% { transform: translate(calc(-50% + var(--dx)), -8px) scale(1.25); opacity: 0; } }
 .sk-hex.src-item .sk-shards i { background: linear-gradient(rgba(225, 235, 252, .9), rgba(130, 155, 200, .15)); animation-name: sk-shard-low; }
-.sk-hex.src-item .sk-shards i:nth-child(n+5) { display: none; }
-@keyframes sk-shard-low { 0% { transform: translateY(6px) rotate(-10deg); opacity: 0; } 25% { opacity: .85; } 100% { transform: translateY(-22px) rotate(20deg); opacity: 0; } }
+.sk-hex.src-item .sk-shards i:nth-child(n+4) { display: none; }
+@keyframes sk-shard-low { 0% { transform: translateY(6px) rotate(-10deg); opacity: 0; } 25% { opacity: .45; } 100% { transform: translateY(-22px) rotate(20deg); opacity: 0; } }
 .sk-hex.src-item { animation: sk-glow-steel 4.5s ease-in-out infinite alternate; }
 @keyframes sk-glow-steel { from { filter: drop-shadow(0 0 3px rgba(140, 190, 250, .28)); } to { filter: drop-shadow(0 0 6px rgba(160, 205, 255, .45)) drop-shadow(0 0 14px rgba(70, 115, 190, .2)); } }
 .sk-hex.src-plain, .sk-hex.src-item { position: relative; isolation: isolate; }

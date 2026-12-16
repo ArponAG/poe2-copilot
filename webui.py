@@ -214,6 +214,9 @@ class App:
         # every skill the guide has, had, or that you own (a gem the author dropped still needs its picture)
         names = {g["skill"] for a in self.guide.get("acts", []) for g in a.get("gems", [])}
         names |= set(skills) | set(self.owned.gems) | {s.get("gem") for a in self.guide.get("acts", []) for s in a.get("steps", []) if s.get("gem")}
+        # and every skill the game lists, so item skills like Release Toxins get their picture too
+        live = self.memsync.live or self.live_view() or {}
+        names |= set(live.get("gem_from") or {}) | set(live.get("gem_order") or [])
         names.discard(None)
         for name in names:
             art = skills.setdefault(name, {})
@@ -222,6 +225,7 @@ class App:
             if not art.get("gem_icon") and icon_for(name):
                 art["gem_icon"] = icon_for(name)
         sup_names = {s for a in self.guide.get("acts", []) for g in a.get("gems", []) for s in g.get("supports", [])}
+        sup_names |= {sp for v in (live.get("gem_supports") or {}).values() for sp in v}  # supports you have socketed
         for name in sup_names:
             if not sups.get(name) and icon_for(name):
                 sups[name] = icon_for(name)
