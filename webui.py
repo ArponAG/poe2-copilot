@@ -599,7 +599,7 @@ class App:
             if want:
                 path = next((p for p, b in bases.items() if b.get("n") == want[-1]["base"] and b.get("dmg")), None)
                 plain = weapon_dps({"path": path}) if path else None
-                dps = plain / 1.1 if plain else None  # trade.build_query adds 10%; a plain base is the floor
+                dps = plain / 1.1 if plain else None  # the cheap preset adds 10%; a plain base is the floor
         cls = self.guide["guide"].get("class") or self.watcher.state.get("class") or ""  # the base class, not "Assassin"
         # the weapon type: what you hold, else the guide's item for the slot, else its dagger path
         from poe2helper.bagcheck import _load, base_of
@@ -644,7 +644,7 @@ class App:
     def slot_values(self, slot: str) -> dict:
         """{trade stat: {"have": your item's number, "guide": the guide item's number}} for one slot.
         Your item is the last one read from the game; the guide's is for your act, or the latest act before it with one."""
-        worn = ((self.memsync.live or {}).get("gear") or {}).get(slot)
+        worn = (((self.memsync.live or {}).get("gear") or {}) or self._pob_gear()).get(slot)
         have = gearscore.trade_values(gearscore.lines_of(worn)) if worn else {}
         here = int(self.watcher.state.get("act") or 1)
         acts = sorted((self.guide_data().get("assets") or {}).get("acts", []), key=lambda a: -a.get("act", 0))
@@ -669,8 +669,8 @@ class App:
         Weapons get damage per second: a plain copy of the guide's weapon base for your level is the floor."""
         level = int(self.watcher.state.get("level") or 1)
         cats = [c for c in trade.STATS if trade.STATS[c][0][1]]
-        lo = {r["cat"]: r["min"] for r in trade.plan("Boots", cats, level, tier="cheap")["rows"]}
-        hi = {r["cat"]: r["min"] for r in trade.plan("Boots", cats, level, tier="solid")["rows"]}
+        lo = {r["cat"]: r["min"] for r in trade.plan("Amulet", cats, level, tier="cheap")["rows"]}
+        hi = {r["cat"]: r["min"] for r in trade.plan("Amulet", cats, level, tier="solid")["rows"]}
         stats = {c: {"min": lo.get(c), "good": hi.get(c)} for c in cats if lo.get(c)}
         for k in ("melee", "trap"):  # +2 skill levels is rare while levelling: +1 is already good
             if k in stats:
@@ -697,8 +697,36 @@ class App:
                 "defence": {"want": d, "label": trade.DEFENCE_LABEL.get(d)} if d else None}
 
     def _live_gear(self) -> dict:
+        """Worn gear from the game, or from the last PoB sync when the game is closed."""
         live = self.memsync.live if self.memsync.status.get("running") else {}
-        return (live or {}).get("gear") or {}
+        return (live or {}).get("gear") or self._pob_gear()
+
+    def gear_source(self) -> str:
+        live = self.memsync.live if self.memsync.status.get("running") else {}
+        return "game" if (live or {}).get("gear") else "pob" if self._pob_gear() else "none"
+
+    def _pob_gear(self) -> dict:
+        """The last PoB sync's items in the game's format: "ColdResist1 9" -> {"id": "ColdResist1", "values": [9]}."""
+        items = (self.last_build or {}).get("items") or {}
+        if not items:
+            return {}
+        from poe2helper.bagcheck import _load
+        by_name = {b.get("n"): p for p, b in _load()[1].items()}
+        out = {}
+        for slot, it in items.items():
+            mods = []
+            for m in it.get("mods") or []:
+                parts = str(m).split()
+                vals = []
+                for x in parts[1:]:
+                    try:
+                        vals.append(float(x))
+                    except ValueError:
+                        pass
+                if parts:
+                    mods.append({"id": parts[0], "values": vals})
+            out[slot] = {"base": it.get("base"), "rarity": it.get("rarity"), "path": by_name.get(it.get("base")), "explicit": mods}
+        return out
 
     def gear_report(self) -> dict:
         """Everything you wear as numbers, against the guide and your level, for mcp_server.py."""
@@ -706,10 +734,9 @@ class App:
         act = int(st.get("act") or 1)
         pri = self.gear_priorities(act)
         targets = self.gear_targets()
+        live = self.memsync.live if self.memsync.status.get("running") else {}
+        src = "game" if (live or {}).get("gear") else "pob" if self._pob_gear() else "none"
         gear = self._live_gear()
-        src = "game"
-        if not gear:  # game closed: the last PoB sync has the items as text
-            src = "none"
         tot = gearscore.totals(gear)
         res = {k: tot.get(k, 0) for k in ("fire", "cold", "lightning", "chaos")}
         return {"character": st.get("character"), "class": st.get("class"), "level": targets["level"], "act": act,
@@ -756,7 +783,7 @@ class App:
         return {el: tot.get(el, 0) + (extra or 0) for el in gearscore.ELEMENTS}
 
     @staticmethod
-    def compact_pick(p: dict) -> dict:
+    def compact_pick(p: dict, with_id: bool = False) -> dict:
         """One listing in a few short fields, so an agent can read many cheaply."""
         pr = p.get("price") or {}
         gains = [c for c in p["changes"] if (c.get("useful", c["change"])) > 0]
@@ -772,7 +799,31 @@ class App:
             out["dps"] = p["dps"]
         if p.get("corrupted"):
             out["corrupted"] = True
+        if with_id:
+            out["id"] = p.get("id")
         return {k: v for k, v in out.items() if v is not None}
+
+    def _budget_ex(self, amount, currency, league: str) -> float | None:
+        """A budget in exalted orbs: "2" with currency "divine" -> about 430."""
+        if not amount:
+            return None
+        cur = {"ex": "exalted", "exalt": "exalted", "div": "divine", "c": "chaos"}.get(str(currency or "exalted").lower(), str(currency or "exalted").lower())
+        if cur == "exalted":
+            return float(amount)
+        ex = trade.to_ex(float(amount), cur, league)
+        if ex is None:
+            raise ValueError(f"Copilot has no exchange rate for {currency}. Give the budget in exalted orbs.")
+        return ex
+
+    def trade_find(self, body: dict) -> dict:
+        """A link that opens one listing from the last ranking (one search)."""
+        x = (getattr(self, "last_picks", {}) or {}).get(str(body.get("id") or ""))
+        if not x:
+            raise ValueError("Rank again: Copilot no longer has that listing.")
+        got = trade.link(x["league"], trade.item_query(x["category"], x))
+        if not got["total"]:
+            raise ValueError("It sold or the price changed.")
+        return {"url": got["url"]}
 
     def trade_pick(self, body: dict) -> dict:
         """Search the trade site for one slot and rank listings by how much they improve on what you wear.
@@ -784,16 +835,29 @@ class App:
         cats = sorted({f for w in gearscore.wants(slot, pri) for f in w["families"]} & set(trade.STATS)) or ["life", "res"]
         c = self._trade_ctx({"slot": slot, "cats": cats, "league": body.get("league") or ""})
         tier = str(body.get("tier") or "cheap")
-        p = trade.plan(slot, cats, c["level"], c["dps"], c["cls"], c["weapon_class"], c["defence"], tier)
+        values, _ = self.slot_values(slot)  # "Better than mine" and "Like the guide's item" need your and the guide's numbers
+        p = trade.plan(slot, cats, c["level"], c["dps"], c["cls"], c["weapon_class"], c["defence"], tier, values)
         rows = p["rows"]
+        if isinstance(body.get("rows"), list):  # the Gear page sends its filters as shown, added stats included
+            rows = [{"cat": r.get("cat"), "min": r.get("min"), "on": bool(r.get("on")), "req": bool(r.get("req"))}
+                    for r in body["rows"] if r.get("cat") in trade.STATS or r.get("cat") in ("dps", "pdps", "edps")]
         for r in rows:  # the caller can change a minimum or switch a stat off: {"life": 50, "spirit": 0}
             if r["cat"] in (body.get("stats") or {}):
                 v = body["stats"][r["cat"]]  # true keeps the stat on with no minimum change
                 r["on"], r["min"] = bool(v), (float(v) if v and v is not True else r["min"])
-        budget = float(body["budget"]) if body.get("budget") else None
-        q = trade.query_from(p["category"], rows, int(body.get("min_stats") or p["count"]), body.get("level_max") or p["level_max"],
-                             p["defence"], None if budget else body.get("price_max"), None if budget else body.get("currency") or None,
-                             bool(body.get("instant")), str(body.get("rarity") or "nonunique"), body.get("sort_by") or None)
+            if r["cat"] in (body.get("required") or []):
+                r["on"] = r["req"] = True
+        defence = body["defence"] if "defence" in body else p["defence"]
+        budget = self._budget_ex(body.get("budget"), body.get("budget_currency"), c["league"])
+        # inside a price range the cheapest are all near its floor: list the strongest in the guide's first stat instead
+        on = {r["cat"] for r in rows if r["on"] and r["cat"] in trade.STATS and r["cat"] != "evasion"}
+        guide_order = [f for w in gearscore.wants(slot, pri) for f in w["families"]]
+        first = next((f for f in guide_order if f in on), None) or next(iter(sorted(on)), None)
+        sort_by = body.get("sort_by") or ((("dps" if slot.startswith("Weapon") else first) if budget else None))
+        q = trade.query_from(p["category"], rows, int(body.get("min_stats") or body.get("count_stats") or p["count"]),
+                             body.get("level_max") or p["level_max"], defence,
+                             None if budget else body.get("price_max"), None if budget else body.get("currency") or None,
+                             bool(body.get("instant")), str(body.get("rarity") or "nonunique"), sort_by)
         bands = body.get("bands")
         if isinstance(bands, list) and bands:
             ranges = [(b[0] or None, b[1] or None) for b in bands][:4]
@@ -826,8 +890,8 @@ class App:
         res = self.res_totals(float(body.get("res_other") or 0)) if self._live_gear() else None
         picks = []
         for it in items:
-            if budget and it.get("price_ex") is not None and it["price_ex"] > budget * 1.001:
-                continue
+            if budget and (it.get("price_ex") is None or it["price_ex"] > budget * 1.001):
+                continue  # over budget, or a currency with no known rate
             sc = gearscore.score(it["mods"], it.get("dps"), worn, slot, pri, targets, c["level"], res, c["cls"])
             ex = it.get("price_ex")
             per_ex = round(sc["score"] / max(ex, 0.25), 1) if ex is not None and sc["score"] > 0 else None
@@ -852,11 +916,12 @@ class App:
                 notes.append(f"No item links for the rest: {e}")
                 break
         compact = bool(body.get("compact"))
+        self.last_picks = {x["id"]: {**x, "category": p["category"], "league": c["league"]} for x in picks[:30] if x.get("id")}
         out = {"slot": slot, "league": c["league"], "tier": tier, "budget_ex": budget, "sort": sort,
                "filters": [{"stat": r["cat"], "min": r["min"]} for r in rows if r["on"]] if compact else [r for r in rows if r["on"]],
                "defence": p["defence_label"], "searches": searches, "trade_url": searches[0]["trade_url"],
                "total_listed": sum(s["total_listed"] for s in searches), "fetched": len(items), "scored": len(picks), "upgrades": upgrades,
-               "compared_with": {"base": (worn or {}).get("base"), "mods": gearscore.lines_of(worn) if worn else [],
+               "compared_with": {"base": (worn or {}).get("base"), "from": self.gear_source(), "mods": gearscore.lines_of(worn) if worn else [],
                                  "dps": gearscore.weapon_dps(worn) if worn and slot.startswith("Weapon") else None},
                "your_resistances": res, "searches_left": trade.searches_left(), "notes": notes,
                "how_scored": ("upgrade_score: +100 means every stat the guide wants in this slot goes up by a full 'good' amount for "
@@ -864,14 +929,16 @@ class App:
                               "below 75% from your gear totals ('useful'), and losing them counts even where the guide doesn't ask "
                               "for them. Bonded rune lines count only for the Druid. Weapons count damage per second first. "
                               "ex is the price in exalted orbs (poe.ninja rates, an hour old at most); per_ex is score per exalt."),
-               "picks": [self.compact_pick(x) for x in top] if compact else top}
+               "sort_by": sort_by, "rows": rows if body.get("ids") else None,
+               "picks": [self.compact_pick(x, bool(body.get("ids"))) for x in top] if compact else top}
         return out
 
     def trade_scan(self, body: dict) -> dict:
         """The best upgrade per slot within a budget: one search per slot (rings and daggers once), each sorted by the
         stat the guide ranks first there so the strongest items under the budget come back, not the cheapest.
         Ranked across slots by score per exalt."""
-        budget = float(body.get("budget") or 0)
+        league = str(body.get("league") or "") or trade.leagues()[0]
+        budget = self._budget_ex(body.get("budget"), body.get("budget_currency"), league) or 0
         if budget <= 0:
             raise ValueError("Give a budget in exalted orbs.")
         act = int(self.watcher.state.get("act") or 1)
@@ -879,16 +946,16 @@ class App:
         slots = [self._slot(s) for s in body.get("slots") or []] or ["Weapon 1", "Helmet", "Body Armour", "Gloves", "Boots", "Ring 1", "Amulet", "Belt"]
         slots = list(dict.fromkeys("Weapon 1" if s == "Weapon 2" and self._trade_ctx({"slot": "Weapon 2"})["weapon_class"] == "Dagger"
                                    else "Ring 1" if s == "Ring 2" else s for s in slots))
-        need = len(slots)
-        if trade.searches_left() < min(need, 4):
-            raise trade.TradeError("Copilot used its trade searches a moment ago. Try the scan again in a minute.")
+        wait = trade.search_wait(len(slots))
+        if wait > 30:
+            raise trade.TradeError(f"A scan needs {len(slots)} searches. Copilot can send them in {int(wait) + 1} seconds; try then.")
         per_slot, notes, best = [], [], []
         for slot in slots:
-            first = next((f for w in gearscore.wants(slot, pri) for f in w["families"] if f in trade.STATS), None)
+            first = next((f for w in gearscore.wants(slot, pri) for f in w["families"] if f in trade.STATS and f != "evasion"), None)
             sort_by = "dps" if slot.startswith("Weapon") else first
             try:
                 r = self.trade_pick({"slot": slot, "budget": budget, "bands": [[None, budget]], "count": int(body.get("count") or 10),
-                                     "top": 2, "compact": True, "sort": "score", "sort_by": sort_by, "league": body.get("league") or "",
+                                     "top": 2, "compact": True, "sort": "score", "sort_by": sort_by, "league": league,
                                      "res_other": body.get("res_other"), "instant": body.get("instant")})
             except (trade.TradeError, ValueError) as e:
                 notes.append(f"{slot}: {e}")
@@ -932,7 +999,7 @@ class App:
                                   "per_ex": round(sc["score"] / max(ex, 0.25), 1) if ex is not None and sc["score"] > 0 else None,
                                   "price": {"amount": float(m.group(1)), "currency": m.group(2)} if m else None})
         return {"slot": slot, "item": it, "too_high_level": bool(it["level"] and it["level"] > level), "your_level": level,
-                "compared_with": {"base": (worn or {}).get("base"), "mods": gearscore.lines_of(worn) if worn else [],
+                "compared_with": {"base": (worn or {}).get("base"), "from": self.gear_source(), "mods": gearscore.lines_of(worn) if worn else [],
                                   "dps": gearscore.weapon_dps(worn) if worn and slot.startswith("Weapon") else None},
                 "result": pick, "changes": sc["changes"]}
 
@@ -1138,8 +1205,9 @@ def make_handler(app: App):
                     return self.send_json(app.guide_import(body.get("data")))
                 if self.path == "/api/guide-import/apply":
                     return self.send_json(app.guide_import_apply(use=body.get("use", True) is not False))
-                if self.path in ("/api/trade/pick", "/api/trade/scan", "/api/trade/compare"):
-                    fn = {"/api/trade/pick": app.trade_pick, "/api/trade/scan": app.trade_scan, "/api/trade/compare": app.trade_compare}[self.path]
+                if self.path in ("/api/trade/pick", "/api/trade/scan", "/api/trade/compare", "/api/trade/find"):
+                    fn = {"/api/trade/pick": app.trade_pick, "/api/trade/scan": app.trade_scan, "/api/trade/compare": app.trade_compare,
+                          "/api/trade/find": app.trade_find}[self.path]
                     try:
                         return self.send_json(fn(body))
                     except (trade.TradeError, ValueError) as e:

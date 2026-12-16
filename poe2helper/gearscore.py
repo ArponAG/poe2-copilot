@@ -21,13 +21,13 @@ SLOTS = list(SLOT_WORDS)
 # stat -> (label, unit, [(regex, multiplier)]); the first matching regex in a line counts
 MEASURE = {
     "life": ("Life", "", [(r"\+(\d+) to maximum Life", 1)]),
-    "fire": ("Fire resistance", "%", [(r"\+(\d+)% to Fire Resistance", 1), (r"\+(\d+)% to all Elemental Resistances", 1),
-                                      (r"\+(\d+)% to Fire and \w+ Resistances", 1), (r"\+(\d+)% to \w+ and Fire Resistances", 1)]),
-    "cold": ("Cold resistance", "%", [(r"\+(\d+)% to Cold Resistance", 1), (r"\+(\d+)% to all Elemental Resistances", 1),
-                                      (r"\+(\d+)% to Cold and \w+ Resistances", 1), (r"\+(\d+)% to \w+ and Cold Resistances", 1)]),
-    "lightning": ("Lightning resistance", "%", [(r"\+(\d+)% to Lightning Resistance", 1), (r"\+(\d+)% to all Elemental Resistances", 1),
-                                                (r"\+(\d+)% to Lightning and \w+ Resistances", 1), (r"\+(\d+)% to \w+ and Lightning Resistances", 1)]),
-    "chaos": ("Chaos resistance", "%", [(r"\+(\d+)% to Chaos Resistance", 1)]),
+    "fire": ("Fire resistance", "%", [(r"([+-]\d+)% to Fire Resistance", 1), (r"([+-]\d+)% to all Elemental Resistances", 1),
+                                      (r"([+-]\d+)% to Fire and \w+ Resistances", 1), (r"([+-]\d+)% to \w+ and Fire Resistances", 1)]),
+    "cold": ("Cold resistance", "%", [(r"([+-]\d+)% to Cold Resistance", 1), (r"([+-]\d+)% to all Elemental Resistances", 1),
+                                      (r"([+-]\d+)% to Cold and \w+ Resistances", 1), (r"([+-]\d+)% to \w+ and Cold Resistances", 1)]),
+    "lightning": ("Lightning resistance", "%", [(r"([+-]\d+)% to Lightning Resistance", 1), (r"([+-]\d+)% to all Elemental Resistances", 1),
+                                                (r"([+-]\d+)% to Lightning and \w+ Resistances", 1), (r"([+-]\d+)% to \w+ and Lightning Resistances", 1)]),
+    "chaos": ("Chaos resistance", "%", [(r"([+-]\d+)% to Chaos Resistance", 1), (r"([+-]\d+)% to \w+ and Chaos Resistances", 1)]),
     "move": ("Movement speed", "%", [(r"(\d+)% increased Movement Speed", 1)]),
     "aspd": ("Attack speed", "%", [(r"(\d+)% increased Attack Speed", 1)]),
     "evasion_pct": ("Increased evasion", "%", [(r"(\d+)% increased Evasion Rating", 1)]),
@@ -40,6 +40,7 @@ MEASURE = {
     "lightning_flat": ("Added lightning damage (average)", "", [(r"Adds (\d+) to (\d+) Lightning Damage", 0.5)]),
     "coldfire_flat": ("Added cold or fire damage (average)", "", [(r"Adds (\d+) to (\d+) (?:Cold|Fire) Damage", 0.5)]),
     "crit": ("Critical hit chance", "%", [(r"(\d+)% increased Critical Hit Chance", 1)]),
+    "crit_local": ("Added critical hit chance", "%", [(r"\+([\d.]+)% to Critical Hit Chance", 1)]),
     "critdmg": ("Critical damage", "%", [(r"(\d+)% increased Critical Damage Bonus", 1)]),
     "mana": ("Mana", "", [(r"\+(\d+) to maximum Mana", 1)]),
     "es": ("Energy shield", "", [(r"\+(\d+) to maximum Energy Shield", 1)]),
@@ -160,8 +161,11 @@ def worn_report(item: dict | None, slot: str, priorities: list, targets: dict) -
     checks = []
     for w in wants(slot, priorities):
         for fam in w["families"]:
-            key = {"res": "res", "phys": "phys_pct" if slot.startswith("Weapon") else None, "evasion": None}.get(fam, fam)
-            have = sum(nums.get(k, 0) for k in FAMILY.get(fam, [])) if fam == "res" else nums.get(key or "", 0)
+            weapon = slot.startswith("Weapon")
+            # the numbers that show this family on this slot, and the level target they're held to
+            keys = {"phys": ["phys_pct"] if weapon else ["phys_flat"]}.get(fam, FAMILY.get(fam, [fam]))
+            key = {"phys": "phys_pct" if weapon else None, "evasion": None, "lightning": None, "coldfire": None}.get(fam, fam)
+            have = round(sum(nums.get(k, 0) for k in keys), 1)
             t = st.get(key or "")
             checks.append({"wants": w["text"], "stat": fam, "have": have,
                            "fine": t.get("min") if t else None, "good": t.get("good") if t else None,
@@ -238,6 +242,11 @@ def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot
         parts.append({"stat": "damage per second", "you": round(my_dps, 1), "listing": cand_dps, "change": round(cand_dps - my_dps, 1)})
         tot += max(-1.5, min(2.0, d)) * (n + 1)
         tot_w += n + 1
+        ca, cb = mine.get("crit_local", 0), cand.get("crit_local", 0)
+        if ca or cb:  # "+3% to Critical Hit Chance" on a dagger: about 2% is a good roll while levelling
+            parts.append({"stat": "crit chance", "you": ca, "listing": cb, "change": round(cb - ca, 1)})
+            tot += max(-1.5, min(2.0, (cb - ca) / 2))
+            tot_w += 1
     seen = set()
     for i, w in enumerate(ws):
         for fam in w["families"]:
@@ -311,10 +320,12 @@ def parse_item_text(text: str) -> dict:
                     m = re.search(r"Level (\d+)", ln) or re.search(r"(\d+)", v)
                     out["level"] = int(m.group(1)) if m else None
             continue
-        if b[0].lower().startswith("requires"):
-            m = re.search(r"Level (\d+)", " ".join(b))
+        if b[0].lower().startswith(("requires", "requirements")):
+            m = re.search(r"Level:? (\d+)", " ".join(b))
             out["level"] = int(m.group(1)) if m else None
             continue
+        if any(ln.lower() == "corrupted" for ln in b):
+            out["corrupted"] = True
         out["mods"].extend(_TAG.sub("", ln) for ln in b if not ln.lower().startswith(("item level", "corrupted", "note:", "unidentified")))
     if aps and (phys or ele):
         out["dps"] = round((phys + ele) * aps, 1)

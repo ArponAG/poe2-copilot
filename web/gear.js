@@ -11,7 +11,7 @@ $("page-gear").innerHTML = `
       </div>
       <section class="card g-trade" id="g-trade"></section>
       <section class="card g-focus">
-        <div class="card-head"><h2 id="g-focus-title">What to look for</h2><span class="hint">From the guide, most important stat first</span></div>
+        <div class="card-head"><h2 id="g-focus-title">What to look for</h2></div>
         <div class="g-headline" id="g-headline"></div>
         <div id="g-focus"></div>
       </section>
@@ -234,12 +234,14 @@ function pickUpgrades(mine, guide) {
 }
 
 let gearSel = null, gearKey = "";
+// what the page shows: redraw only when this changes
+const gearStateKey = () => JSON.stringify([S.live?.gear || S.build?.items || null, S.level, curAct("gear"), (S.actions || []).filter((a) => a.kind === "gear"), S.bag_check || null, S.stash_check || null, S.stash_seen]);
 const artOf = (my) => my?.b?.a ? icon(my.b.a) : null;
 const rar = (my) => (my?.rarity || "none").toLowerCase();
 
 function drawGear() {
   if (!S || !G) return;
-  gearKey = JSON.stringify([S.live?.gear || S.build?.items || null, S.level, curAct("gear"), (S.actions || []).filter((a) => a.kind === "gear"), S.bag_check || null, S.stash_check || null, S.stash_seen]);
+  gearKey = gearStateKey();
   const n = curAct("gear"), guide = gearFor(n), { items: mine, src } = myItems();
   loadTargets();
   const ups = pickUpgrades(mine, guide);
@@ -251,14 +253,14 @@ function drawGear() {
     : src === "pob" ? `<i class="dot"></i>From your last PoB sync. Start the game for live gear` : `<i class="dot off"></i>No gear yet. Start the game or sync PoB`;
 
   // upgrade next
-  $("g-next").innerHTML = ups.length ? `<div class="g-next-head"><h2>Upgrade next</h2><span class="hint">Your weakest slots against the guide</span></div>
+  $("g-next").innerHTML = ups.length ? `<div class="g-next-head"><h2>Upgrade next</h2></div>
     <div class="g-next-row">${ups.map((u, i) => `<button class="g-up ${gearSel === u.sl.key ? "sel" : ""}" data-gslot="${u.sl.key}">
       <span class="g-up-n">${i + 1}</span>
       <span class="g-up-art ${rar(u.my)}">${artOf(u.my) ? `<img src="${artOf(u.my)}" alt="">` : SLOT_SVG[u.sl.svg]}</span>
       <span class="g-up-body">
         <span class="g-up-title">${esc(u.title)}</span>
         <span class="g-up-why">${u.my ? `<b class="item-name ${rar(u.my)}">${esc(u.my.base)}</b>` : ""}${u.reasons.slice(0, 2).map((r) => `<span>${esc(r)}</span>`).join("")}</span>
-        ${TRADE_CAT[u.sl.pob] ? `<span class="g-up-trade" data-trade-slot="${u.sl.key}">Find a cheap one</span>` : ""}
+        ${TRADE_CAT[u.sl.pob] ? `<span class="g-up-trade" data-trade-slot="${u.sl.key}">Find on trade</span>` : ""}
         ${u.look.length ? `<span class="g-up-look"><span class="g-k">Look for</span>${u.look.slice(0, 3).map((c) => `<span class="g-chip ${CAT_CLS[c]}">${esc(CATS[c].label)}</span>`).join("")}</span>` : ""}
       </span></button>`).join("")}</div>`
     : SLOTS.some((sl) => wantLines(sl).lines.length)
@@ -320,7 +322,7 @@ function drawStashGear() {
   const head = `<div class="card-head"><h2>In your stash</h2><span class="hint">${tabs ? `${tabs} tab${tabs === 1 ? "" : "s"} checked` : ""}</span>${stashButtons(tabs)}</div>`;
   if (!tabs) {
     $("g-stash").innerHTML = head + `<div class="g-stash-empty"><span class="hw-ico">${HW_ICON.town}</span>
-      <div><b>Open your stash in town</b><span>The game only shows the app a stash tab once you open it. Click through your tabs once, then press Check now. The tabs stay readable after you leave town, until you close the game.</span></div></div>`;
+      <div><b>Open your stash in town</b><span>Open each tab once, then press Check now.</span></div></div>`;
     return;
   }
   $("g-stash").innerHTML = head + (rows.length ? `<div class="g-bag-list">${rows.map((r) => {
@@ -417,12 +419,12 @@ function numbersFor(sl, my, c, guideItem) {
     const names = { ev: "Evasion", ar: "Armour", es: "Energy shield" };
     const ok = has.includes(DF.want);
     def = `<div class="g-num-def ${ok ? "good" : "low"}">${ok ? TICK : CROSS}<span>${ok ? `${esc(names[DF.want])} base, the right type for your class`
-      : `${esc(has.map((k) => names[k]).join(" and ") || "No defence")} base. Your class wants ${esc(DF.label.toLowerCase())}`}</span></div>`;
+      : `${esc(has.map((k) => names[k]).join(" and ") || "No defence")} base. The guide wants ${esc(DF.label.toLowerCase())}`}</span></div>`;
   }
   if (!rows.length && !def) return "";
   const word = { good: "Good", ok: "Fine", low: "Too low" };
   return `<div class="g-nums">
-    <div class="g-nums-h"><h3>Your numbers at level ${gTargets.level}</h3>${infoBtn("Fine is the least worth having at your level. Good is a real upgrade. These are the same numbers as the Cheap and Solid presets in the trade search below.", "How these are set")}</div>
+    <div class="g-nums-h"><h3>Your numbers at level ${gTargets.level}</h3>${infoBtn("Fine matches the Cheap preset, Good the Solid one.", "How these are set")}</div>
     ${rows.length ? `<div class="g-num-grid"><span class="g-num-hd">Stat</span><span class="g-num-hd">You</span><span class="g-num-hd">Fine</span><span class="g-num-hd">Good</span><span class="g-num-hd"></span>
       ${rows.map((r) => `<span class="g-num-l" ${r.tip ? `title="${esc(r.tip)}"` : ""}>${esc(r.label)}${r.guide ? `<small>Guide's item: ${esc(r.guide)}</small>` : ""}</span>
         <span class="g-num-v ${r.st}"><b>${esc(r.have)}</b><span class="g-num-bar"><i style="width:${Math.round(r.f * 100)}%"></i></span></span>
@@ -477,11 +479,16 @@ function drawDaggers(mine) {
 
 // ---------- find a better item on the trade site: presets plus your own filters (poe2helper/trade.py) ----------
 const TRADE_CAT = { "Weapon 1": 1, "Weapon 2": 1, Helmet: 1, "Body Armour": 1, Gloves: 1, Boots: 1, "Ring 1": 1, "Ring 2": 1, Amulet: 1, Belt: 1 };
-const TR_CURRENCY = [["", "Any currency (exalted value)"], ["exalted", "Exalted Orbs"], ["chaos", "Chaos Orbs"], ["divine", "Divine Orbs"], ["alch", "Orbs of Alchemy"]];
+const TR_CURRENCY = [["exalted", "ex"], ["divine", "div"], ["chaos", "chaos"]];
 const TR_RARITY = [["nonunique", "Any but unique"], ["rare", "Rare"], ["magic", "Magic"], ["unique", "Unique"]];
-let trPlans = {}, trBusy = "", trMsg = {}, trPicks = {}, tradeLeagues = [], tradeLeague = localStorage.getItem("tradeLeague") || "";
-let trOpts = JSON.parse(localStorage.getItem("tradeOpts") || "{}");  // price, currency, instant, rarity: kept between slots
+const TR_SORT = [["score", "Best"], ["value", "Per ex"], ["price", "Cheapest"]];
+let trPlans = {}, trBusy = "", trMsg = {}, trPicks = {}, trOpen = {}, trFound = {}, trCheck = null, trCheckIn = { text: "", price: "" }, trLimits = null, tradeLeagues = [],
+  tradeLeague = localStorage.getItem("tradeLeague") || "";
+let trOpts = JSON.parse(localStorage.getItem("tradeOpts") || "{}");  // budget, currency, instant, rarity, sort: kept between slots
+if (!TR_CURRENCY.some(([v]) => v === trOpts.currency)) trOpts.currency = "exalted";
 fetch("/api/trade/leagues").then((r) => r.json()).then((d) => { tradeLeagues = d.leagues || []; if (!tradeLeague) tradeLeague = tradeLeagues[0] || ""; drawTrade(); }).catch(() => {});
+const loadLimits = () => fetch("/api/trade/limits").then((r) => r.json()).then((d) => { trLimits = d; drawTrade(); }).catch(() => {});
+loadLimits();
 function tradeCats(sl) {
   const cats = [...new Set(wantLines(sl).lines.flatMap((l) => l.cats))];
   return cats.length ? cats : ["life", "res"];
@@ -492,51 +499,76 @@ async function loadPlan(sl, tier = "cheap") {
   trPlans[sl.pob] = p;
   return p;
 }
+const trDefence = (p) => p.useDefence === false ? null : p.defence;
+// the link search: the budget in exalted value covers listings in any currency
 function trBody(p) {
-  return { category: p.category, rows: p.rows, count: p.count, level_max: p.level_max, defence: p.useDefence === false ? null : p.defence,
-    price_max: trOpts.price || null, currency: trOpts.currency || null, instant: !!trOpts.instant, rarity: trOpts.rarity || "nonunique", league: tradeLeague };
+  const ex = (trOpts.currency || "exalted") === "exalted";
+  return { category: p.category, rows: p.rows, count: p.count, level_max: p.level_max, defence: trDefence(p),
+    price_max: trOpts.price || null, currency: trOpts.price && !ex ? trOpts.currency : null, instant: !!trOpts.instant,
+    rarity: trOpts.rarity || "nonunique", league: tradeLeague };
+}
+// searches a ranking costs: one per price range (bands_for in trade.py)
+function rankCost() {
+  const b = trOpts.price ? (trOpts.currency === "exalted" ? trOpts.price : 99) : 0;
+  return !b || b <= 1 ? 1 : b <= 4 ? 2 : b <= 16 ? 3 : 4;
 }
 // opens the tab first (so pop-up blockers allow it), then points it at the search
-async function openTrade(p) {
+async function openUrl(get) {
   const w = window.open("about:blank", "_blank");
-  const r = await post("/api/trade/link", trBody(p)).catch((e) => ({ error: String(e) }));
+  const r = await get().catch((e) => ({ error: String(e) }));
   if (r.url && w) w.location = r.url;
   else if (r.url) window.open(r.url, "_blank");
   else w?.close();
   return r;
 }
-// rank listings against your item: price ranges up to your max price, prices in exalted orbs (webui.py trade_pick)
-async function rankPicks(sl, p) {
-  const stats = {};
-  p.rows.forEach((r) => { stats[r.cat] = r.on ? (r.min ?? true) : 0; });
-  const ex = !trOpts.currency || trOpts.currency === "exalted";
-  const body = { slot: sl.pob, tier: p.tier, stats, min_stats: p.count, level_max: p.level_max, instant: !!trOpts.instant,
-    rarity: trOpts.rarity || "nonunique", league: tradeLeague, count: 20, top: 6, compact: true,
-    ...(trOpts.price && ex ? { budget: trOpts.price } : { price_max: trOpts.price || null, currency: trOpts.currency || null }) };
-  return post("/api/trade/pick", body).catch((e) => ({ error: String(e) }));
+const openTrade = (p) => openUrl(() => post("/api/trade/link", trBody(p)));
+// rank listings against your item: price ranges up to your budget, prices in exalted orbs (webui.py trade_pick)
+function rankPicks(sl, p) {
+  return post("/api/trade/pick", { slot: sl.pob, tier: p.tier, rows: p.rows, count_stats: p.count, defence: trDefence(p), level_max: p.level_max,
+    instant: !!trOpts.instant, rarity: trOpts.rarity || "nonunique", league: tradeLeague, count: 20, top: 12, compact: true, ids: true,
+    budget: trOpts.price || null, budget_currency: trOpts.currency || "exalted" }).catch((e) => ({ error: String(e) }));
 }
-function drawPicks(r) {
-  if (!r) return "";
-  if (r.error) return `<p class="error">${esc(r.error)}</p>`;
-  const bands = (r.searches || []).map((s) => `<a href="${esc(s.trade_url)}" target="_blank" rel="noopener">${esc(s.band)}</a>`).join(" · ");
-  const rows = (r.picks || []).map((x) => `<tr class="${x.score > 0 ? "" : "worse"}">
+function pickRow(x, key) {
+  const open = trOpen[key], found = trFound[x.id];
+  const lv = x.level ? `<span class="g-pk-tag ${x.level > (S.level || 0) ? "bad" : ""}">Lv ${x.level}</span>` : "";
+  return `<tr class="g-pk-row" data-pk-open="${esc(key)}">
     <td class="g-pk-score">${x.score > 0 ? "+" : ""}${x.score}</td>
-    <td class="g-pk-price">${esc(x.price)}${x.ex != null && !/Exalted/.test(x.price) ? `<small>${x.ex} ex</small>` : ""}</td>
-    <td><b>${esc(x.item)}</b>${x.dps ? ` <small>${Math.round(x.dps)} dps</small>` : ""}<div class="g-pk-gl"><span class="up">${esc(x.gains)}</span>${x.losses !== "none" ? ` <span class="down">Loses ${esc(x.losses)}</span>` : ""}</div></td>
-    <td class="g-pk-band">${esc(x.band || "")}${x.seller ? `<small>${esc(x.seller)}</small>` : ""}</td></tr>`).join("");
-  return `<div class="g-picks">
-    <p class="hint">${r.scored} listings scored against your ${esc(r.compared_with?.base || "empty slot")}, ${r.upgrades} are upgrades. Searches: ${bands}${(r.notes || []).map((n) => `<br>${esc(n)}`).join("")}</p>
-    ${rows ? `<table class="g-pk"><tr><th>Score</th><th>Price</th><th>Item</th><th>Range</th></tr>${rows}</table>` : `<p class="hint">Nothing matched.</p>`}
-    <p class="hint">Score +100 means every stat the guide wants goes up by a good amount for your level. Find the item in its price range's search by seller and price.</p></div>`;
+    <td><div class="g-pk-name">${esc(x.item)} ${lv}${x.corrupted ? `<span class="g-pk-tag bad">Corrupted</span>` : ""}${x.dps ? `<span class="g-pk-tag">${Math.round(x.dps)} DPS</span>` : ""}</div>
+      <div class="g-pk-gl"><span class="up">${esc(x.gains)}</span>${x.losses !== "none" ? `<span class="down">Loses ${esc(x.losses)}</span>` : ""}</div>
+      ${open ? `<div class="g-pk-mods">${x.mods.split("; ").map((m) => `<div>${esc(m)}</div>`).join("")}${x.seller ? `<div class="g-pk-seller">Seller ${esc(x.seller)}</div>` : ""}</div>` : ""}</td>
+    <td class="g-pk-price">${esc(x.price)}${x.ex != null && !/^[\d.]+ (Exalted|ex)$/i.test(x.price) ? `<small>${x.ex} ex</small>` : ""}</td>
+    <td class="g-pk-find">${x.id ? (found?.url ? `<a class="btn sm" href="${esc(found.url)}" target="_blank" rel="noopener">Open</a>`
+      : found?.error ? `<span class="error" title="${esc(found.error)}">Gone</span>`
+      : `<button class="btn sm" data-pk-find="${esc(x.id)}" ${trBusy ? "disabled" : ""}>${trBusy === x.id ? "..." : "Find"}</button>`) : ""}</td></tr>`;
 }
-// your item's and the guide item's number next to a stat
-function trVals(r) {
-  if (r.have == null && r.guide == null) return "";
-  return `<small class="g-tr-vals">You ${r.have ?? 0}${r.guide != null ? ` · Guide ${r.guide}` : ""}</small>`;
+function drawPicks(r, sl) {
+  if (!r) return "";
+  if (r.error) return `<p class="error g-picks">${esc(r.error)}</p>`;
+  const sort = trOpts.sort || "score";
+  const val = (x) => sort === "value" ? -(x.per_ex ?? -1e9) : sort === "price" ? (x.ex ?? 1e9) : -x.score;
+  const picks = [...(r.picks || [])].sort((a, b) => val(a) - val(b));
+  const ups = picks.filter((x) => x.score > 0), worse = picks.filter((x) => x.score <= 0);
+  const showWorse = trOpen[`${sl.pob}:worse`];
+  const rows = [...ups, ...(showWorse ? worse : [])].map((x, i) => pickRow(x, `${sl.pob}:${x.id || i}`)).join("");
+  return `<div class="g-picks">
+    <div class="g-picks-head"><b>${ups.length ? `${r.upgrades} upgrade${r.upgrades === 1 ? "" : "s"}` : "No upgrades"} over your ${esc(r.compared_with?.base || "empty slot")}</b>${r.compared_with?.from === "pob" ? `<span class="hint">from your last PoB sync, the game is closed</span>` : ""}
+      <span class="g-seg">${TR_SORT.map(([v, t]) => `<button class="${sort === v ? "on" : ""}" data-tr-sort="${v}">${t}</button>`).join("")}</span></div>
+    ${rows ? `<table class="g-pk"><tr><th></th><th>Item</th><th>Price</th><th></th></tr>${rows}</table>` : ""}
+    ${worse.length ? `<button class="g-link" data-pk-open="${sl.pob}:worse">${showWorse ? "Hide" : "Show"} ${worse.length} worse</button>` : ""}
+    <div class="g-picks-foot">${(r.searches || []).map((s) => `<a href="${esc(s.trade_url)}" target="_blank" rel="noopener">${esc(s.band)}</a>`).join("")}
+      ${(r.notes || []).map((n) => `<span class="error">${esc(n)}</span>`).join("")}</div></div>`;
+}
+// paste an item copied with Ctrl+C: scored against yours, no trade search
+function drawCheck() {
+  const r = trCheck;
+  return `<details class="g-check" ${r ? "open" : ""}><summary>Check an item you found</summary>
+    <textarea id="g-check-text" rows="4" placeholder="Paste an item copied with Ctrl+C">${esc(trCheckIn.text)}</textarea>
+    <div class="g-check-go"><input id="g-check-price" placeholder="Price, like 3 ex" value="${esc(trCheckIn.price)}"><button class="btn" id="g-check-btn">Check</button></div>
+    ${r?.error ? `<p class="error">${esc(r.error)}</p>` : r ? `<table class="g-pk">${pickRow({ ...r.result, mods: r.item.mods.join("; ") }, "check")}</table>
+      <p class="hint">Against your ${esc(r.compared_with?.base || "empty slot")}${r.too_high_level ? `. Needs level ${r.item.level}` : ""}</p>` : ""}</details>`;
 }
 function trAddGroup(label, list) {
-  return list.length ? `<optgroup label="${esc(label)}">${list.map((x) => `<option value="${x.cat}">${esc(x.label)}${x.have != null || x.guide != null
-    ? ` (${[x.have != null ? `you ${x.have}` : "", x.guide != null ? `guide ${x.guide}` : ""].filter(Boolean).join(", ")})` : ""}</option>`).join("")}</optgroup>` : "";
+  return list.length ? `<optgroup label="${esc(label)}">${list.map((x) => `<option value="${x.cat}">${esc(x.label)}</option>`).join("")}</optgroup>` : "";
 }
 function drawTrade() {
   const box = $("g-trade");
@@ -546,89 +578,109 @@ function drawTrade() {
   box.style.display = "";
   const p = trPlans[sl.pob];
   const name = sl.weapon ? ((G.steps.dagger_bases || []).length ? "dagger" : "weapon") : sl.ring ? "ring" : sl.name.toLowerCase();
-  const head = `<div class="card-head"><h2>Find ${/s$/.test(name) ? "better" : "a better"} ${esc(name)} on the trade site</h2>
-    ${infoBtn("Pick a preset, change any filter, then press Open on the trade site. It opens the official trade site with the search filled in. There, Copy the seller's whisper, paste it in game chat, and they invite you to trade. Prices are in currency orbs.", "Buying on the trade site")}
-    ${tradeLeagues.length ? `<select class="g-tr-league" id="g-tr-league" title="League">${tradeLeagues.map((l) => `<option ${l === tradeLeague ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>` : ""}</div>`;
-  if (!p) { box.innerHTML = head + `<p class="hint">Loading the filters...</p>`; loadPlan(sl).then(drawTrade); return; }
+  const head = `<div class="card-head"><h2>Find ${/s$/.test(name) ? "better" : "a better"} ${esc(name)}</h2>
+    ${infoBtn("On the trade site, copy the seller's whisper and paste it in game chat.", "Buying")}
+    ${tradeLeagues.length > 1 ? `<select class="g-tr-league" id="g-tr-league" title="League">${tradeLeagues.map((l) => `<option ${l === tradeLeague ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>` : ""}</div>`;
+  if (!p) { box.innerHTML = head + `<p class="hint">Loading...</p>`; loadPlan(sl).then(drawTrade); return; }
   if (p.error) { box.innerHTML = head + `<p class="error">${esc(p.error)}</p>`; return; }
   const statRows = p.rows.filter((r) => !["dps", "pdps", "edps"].includes(r.cat));
-  const nOn = statRows.filter((r) => r.on).length;
+  const optional = statRows.filter((r) => r.on && !r.req).length;
   const msg = trMsg[sl.pob];
+  const cost = rankCost(), free = trLimits?.minute;
   box.innerHTML = head + `
-    <div class="g-tr-tiers">${Object.entries(p.tiers).map(([k, t]) => `<button class="g-tr-tier ${p.tier === k ? "on" : ""}" data-tr-tier="${k}">
-      <b>${esc(t.label)}</b><span>${esc(t.note)}</span></button>`).join("")}</div>
-    <div class="g-tr-grid">
-      <div class="g-tr-box">
-        <div class="g-k">${sl.weapon ? "Damage" : p.tier === "guide" && p.guide_item ? `Stats on the guide's ${esc(p.guide_item)}` : "Stats the guide wants"}</div>
-        ${p.rows.map((r, i) => `<label class="g-tr-row ${r.on ? "" : "off"}">
-          <input type="checkbox" data-tr-on="${i}" ${r.on ? "checked" : ""}>
-          <span class="g-tr-dot ${CAT_CLS[r.cat] || ""}"></span><span class="g-tr-l">${esc(r.label)}${trVals(r)}</span>
-          <span class="g-tr-min">at least <input type="number" min="0" step="1" data-tr-min="${i}" value="${r.min ?? ""}" placeholder="any"></span></label>`).join("")}
-        ${(p.extra || []).length ? `<select class="g-tr-add" data-tr-add title="Search for another stat too">
-          <option value="">+ Add a stat</option>
-          ${trAddGroup("On your item or the guide's", p.extra.filter((x) => x.have != null || x.guide != null))}
-          ${trAddGroup("More stats", p.extra.filter((x) => x.have == null && x.guide == null))}</select>` : ""}
-        ${p.defence_label ? `<label class="g-tr-row ${p.useDefence === false ? "off" : ""}"><input type="checkbox" data-tr-def ${p.useDefence === false ? "" : "checked"}>
-          <span class="g-tr-dot eva"></span><span class="g-tr-l">${esc(p.defence_label)} base</span><span class="g-tr-min hint">for your class</span></label>` : ""}
-        ${statRows.length > 1 ? `<div class="g-tr-count">Must have at least <select data-tr-count>${Array.from({ length: Math.max(1, nOn) }, (_, i) => i + 1).map((n) =>
-          `<option ${n === Math.min(p.count || nOn, nOn) ? "selected" : ""}>${n}</option>`).join("")}</select> of the ticked stats</div>` : ""}
-        ${sl.weapon && p.your_dps ? `<p class="hint">Yours does about ${Math.round(p.your_dps / 1.1)} damage per second.</p>` : ""}
-      </div>
-      <div class="g-tr-box">
-        <div class="g-k">Item and price</div>
-        <label class="g-tr-field"><span>Usable up to level</span><input type="number" min="1" max="100" data-tr-level value="${p.level_max ?? ""}"></label>
-        <label class="g-tr-field"><span>Rarity</span><select data-tr-opt="rarity">${TR_RARITY.map(([v, t]) => `<option value="${v}" ${(trOpts.rarity || "nonunique") === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-        <label class="g-tr-field"><span>Max price</span><span class="g-tr-price-in"><input type="number" min="0" step="1" data-tr-opt="price" value="${trOpts.price ?? ""}" placeholder="no limit">
-          <select data-tr-opt="currency">${TR_CURRENCY.map(([v, t]) => `<option value="${v}" ${(trOpts.currency || "") === v ? "selected" : ""}>${t}</option>`).join("")}</select></span></label>
-        <label class="g-tr-check"><input type="checkbox" data-tr-opt="instant" ${trOpts.instant ? "checked" : ""}>Instant buyout only <span class="hint">(buy on the site, no whisper)</span></label>
-      </div>
+    <div class="g-tr-bar">
+      <label>Budget <input type="number" min="0" step="1" data-tr-opt="price" value="${trOpts.price ?? ""}" placeholder="any">
+        <select data-tr-opt="currency">${TR_CURRENCY.map(([v, t]) => `<option value="${v}" ${trOpts.currency === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label>Max level <input type="number" min="1" max="100" data-tr-level value="${p.level_max ?? ""}"></label>
+      <label><select data-tr-opt="rarity">${TR_RARITY.map(([v, t]) => `<option value="${v}" ${(trOpts.rarity || "nonunique") === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="g-tr-check"><input type="checkbox" data-tr-opt="instant" ${trOpts.instant ? "checked" : ""}>Instant buyout</label>
+    </div>
+    <div class="g-seg g-tr-presets">${Object.entries(p.tiers).map(([k, t]) => `<button class="${p.tier === k ? "on" : ""}" data-tr-tier="${k}">${esc(t.label)}</button>`).join("")}</div>
+    <p class="hint g-tr-note">${esc(p.tiers[p.tier]?.note || "")}${p.tier === "guide" && p.guide_item ? ` (${esc(p.guide_item)})` : ""}</p>
+    <table class="g-tr-stats">
+      <tr><th></th><th>${sl.weapon ? "Damage" : "Stat"}</th><th>You</th><th>Guide</th><th>At least</th><th>Must have</th></tr>
+      ${p.rows.map((r, i) => `<tr class="${r.on ? "" : "off"}">
+        <td><input type="checkbox" data-tr-on="${i}" ${r.on ? "checked" : ""}></td>
+        <td><span class="g-tr-dot ${CAT_CLS[r.cat] || ""}"></span>${esc(r.label)}</td>
+        <td class="num">${r.have ?? ""}</td><td class="num">${r.guide ?? ""}</td>
+        <td><input type="number" min="0" step="1" data-tr-min="${i}" value="${r.min ?? ""}" placeholder="any"></td>
+        <td>${["dps", "pdps", "edps"].includes(r.cat) ? "" : `<input type="checkbox" data-tr-req="${i}" ${r.req ? "checked" : ""}>`}</td></tr>`).join("")}
+      ${p.defence_label ? `<tr class="${p.useDefence === false ? "off" : ""}"><td><input type="checkbox" data-tr-def ${p.useDefence === false ? "" : "checked"}></td>
+        <td><span class="g-tr-dot eva"></span>${esc(p.defence_label)} base</td><td></td><td></td><td></td><td></td></tr>` : ""}
+    </table>
+    <div class="g-tr-under">
+      ${(p.extra || []).length ? `<select class="g-tr-add" data-tr-add><option value="">+ Add a stat</option>
+        ${trAddGroup("On your item or the guide's", p.extra.filter((x) => x.have != null || x.guide != null))}
+        ${trAddGroup("More", p.extra.filter((x) => x.have == null && x.guide == null))}</select>` : ""}
+      ${optional > 1 ? `<span>Match <select data-tr-count>${Array.from({ length: optional }, (_, i) => i + 1).map((n) =>
+        `<option ${n === Math.min(p.count || optional, optional) ? "selected" : ""}>${n}</option>`).join("")}</select> of the others</span>` : ""}
+      ${sl.weapon && p.your_dps ? `<span>Yours: ${Math.round(p.your_dps / 1.1)} DPS</span>` : ""}
     </div>
     <div class="g-tr-go-row">
-      <button class="btn primary" id="g-tr-open" ${trBusy ? "disabled" : ""}>${trBusy === sl.pob ? "Opening..." : "Open on the trade site"}</button>
-      <button class="btn" id="g-tr-rank" ${trBusy ? "disabled" : ""} title="Copilot searches a few price ranges up to your max price and scores each listing against what you wear">${trBusy === "rank" ? "Ranking..." : "Rank the best for me"}</button>
-      <span class="hint">${msg?.error ? `<span class="error">${esc(msg.error)}</span>` : msg ? `${msg.total.toLocaleString()} items matched. <a href="${esc(msg.url)}" target="_blank" rel="noopener">Open again</a>` : "Cheapest first. Opens in a new tab."}</span>
+      <button class="btn primary" id="g-tr-rank" ${trBusy ? "disabled" : ""}>${trBusy === "rank" ? "Ranking..." : "Rank the best for me"}</button>
+      <button class="btn" id="g-tr-open" ${trBusy ? "disabled" : ""}>${trBusy === sl.pob ? "Opening..." : "Open on the trade site"}</button>
+      <span class="hint">${msg?.error ? `<span class="error">${esc(msg.error)}</span>` : msg ? `${msg.total.toLocaleString()} found. <a href="${esc(msg.url)}" target="_blank" rel="noopener">Open again</a>`
+        : `Uses ${cost} search${cost > 1 ? "es" : ""}${free != null ? `, ${free} free this minute` : ""}`}</span>
     </div>
-    ${drawPicks(trPicks[sl.pob])}`;
+    ${drawPicks(trPicks[sl.pob], sl)}
+    ${drawCheck()}`;
 }
 document.addEventListener("click", async (e) => {
   const sl = trSlot(), p = trPlans[sl.pob];
   const tier = e.target.closest("[data-tr-tier]");
   if (tier) { await loadPlan(sl, tier.dataset.trTier); trMsg[sl.pob] = null; drawTrade(); return; }
+  const srt = e.target.closest("[data-tr-sort]");
+  if (srt) { trOpts.sort = srt.dataset.trSort; localStorage.setItem("tradeOpts", JSON.stringify(trOpts)); drawTrade(); return; }
+  const find = e.target.closest("[data-pk-find]");
+  if (find) {
+    e.stopPropagation();
+    const id = find.dataset.pkFind;
+    trBusy = id; drawTrade();
+    trFound[id] = await openUrl(() => post("/api/trade/find", { id }));
+    trBusy = ""; loadLimits(); drawTrade();
+    return;
+  }
+  const open = e.target.closest("[data-pk-open]");
+  if (open && !e.target.closest("a")) { trOpen[open.dataset.pkOpen] = !trOpen[open.dataset.pkOpen]; drawTrade(); return; }
+  if (e.target.id === "g-check-btn") {
+    trCheckIn = { text: $("g-check-text").value, price: $("g-check-price").value };
+    trCheck = await post("/api/trade/compare", { ...trCheckIn, league: tradeLeague })
+      .catch((err) => ({ error: String(err) }));
+    drawTrade();
+    return;
+  }
   if (e.target.id === "g-tr-rank" && p) {
     trBusy = "rank"; drawTrade();
     trPicks[sl.pob] = await rankPicks(sl, p);
-    trBusy = ""; drawTrade();
+    trBusy = ""; loadLimits(); drawTrade();
     return;
   }
   if (e.target.id === "g-tr-open" && p) {
     trBusy = sl.pob; drawTrade();
     trMsg[sl.pob] = await openTrade(p);
-    trBusy = ""; drawTrade();
+    trBusy = ""; loadLimits(); drawTrade();
     return;
   }
-  // "Find a cheap one" on an upgrade card goes straight to the trade site with the cheap preset
+  // "Find on trade" on an upgrade card: pick the slot and go to its trade box
   const t = e.target.closest("[data-trade-slot]");
   if (t) {
     e.stopPropagation();
     gearSel = t.dataset.tradeSlot; drawGear();
-    const s2 = trSlot(), w = window.open("about:blank", "_blank");
-    const plan = await loadPlan(s2, "cheap");
-    const r = plan.error ? plan : await post("/api/trade/link", trBody(plan)).catch((err) => ({ error: String(err) }));
-    if (r.url && w) w.location = r.url; else w?.close();
-    trMsg[s2.pob] = r; drawTrade();
+    $("g-trade")?.scrollIntoView({ block: "start" });
   }
 }, true);
 document.addEventListener("change", (e) => {
   const el = e.target, sl = trSlot(), p = trPlans[sl.pob];
   if (el.id === "g-tr-league") { tradeLeague = el.value; localStorage.setItem("tradeLeague", tradeLeague); drawTrade(); return; }
-  if (!p || !el.closest("#g-trade")) return;
+  if (!p || !el.closest("#g-trade") || el.closest(".g-check")) return;
   if (el.dataset.trAdd != null) {
     const x = (p.extra || []).find((e) => e.cat === el.value);
-    if (x) { p.rows.push({ ...x, min: null, on: true }); p.extra = p.extra.filter((e) => e !== x); }
+    if (x) { p.rows.push({ ...x, min: null, on: true, req: false }); p.extra = p.extra.filter((e) => e !== x); }
     drawTrade();
     return;
   }
   if (el.dataset.trOn != null) p.rows[+el.dataset.trOn].on = el.checked;
+  else if (el.dataset.trReq != null) { const r = p.rows[+el.dataset.trReq]; r.req = el.checked; if (el.checked) r.on = true; }
   else if (el.dataset.trMin != null) p.rows[+el.dataset.trMin].min = el.value === "" ? null : +el.value;
   else if (el.dataset.trDef != null) p.useDefence = el.checked;
   else if (el.dataset.trCount != null) p.count = +el.value;
@@ -642,11 +694,16 @@ document.addEventListener("change", (e) => {
   drawTrade();
 });
 
+// keep what's typed in the paste box through redraws
+document.addEventListener("input", (e) => {
+  if (e.target.id === "g-check-text") trCheckIn.text = e.target.value;
+  if (e.target.id === "g-check-price") trCheckIn.price = e.target.value;
+});
+
 // redraw when live gear changes (the shared poll only redraws pages on level, zone and step changes)
 setInterval(() => {
   if (!S || !G) return;
-  const k = JSON.stringify([S.live?.gear || S.build?.items || null, S.level, curAct("gear"), (S.actions || []).filter((a) => a.kind === "gear")]);
-  if (k !== gearKey) drawGear();
+  if (gearStateKey() !== gearKey) drawGear();
 }, 1000);
 
 document.addEventListener("click", (e) => {

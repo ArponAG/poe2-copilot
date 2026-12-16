@@ -151,10 +151,22 @@ LOG: list[dict] = []  # the last 30 searches: time, status and the site's rate h
 FETCHES = Limiter([(12, 4), (16, 12)], 0.8)
 
 
+def search_wait(n: int) -> float:
+    """Seconds until n more searches fit under every rule (the long ones too)."""
+    return max(0.0, _blocked_until - time.time()) + SEARCHES.wait_for(n)
+
+
 def limits() -> dict:
-    """What Copilot knows about the trade site's search limits right now."""
-    return {"searches_left": searches_left(), "search_rules": SEARCHES.rules, "fetch_rules": FETCHES.rules,
-            "blocked_for": max(0, int(_blocked_until - time.time())), "recent": LOG[-12:]}
+    """What Copilot knows about the trade site's search limits right now: searches free this minute and
+    in the next five, and the last calls' rate headers."""
+    now = time.time()
+    room = {}
+    for mx, period in SEARCHES.rules:
+        if period in (60, 300):
+            used = sum(1 for h in SEARCHES.hits if now - h < period)
+            room["minute" if period == 60 else "five_minutes"] = max(0, (mx - 1 if mx <= 5 else int(mx * 0.8)) - used)
+    return {"searches_left": searches_left(), **room, "search_rules": SEARCHES.rules, "fetch_rules": FETCHES.rules,
+            "blocked_for": max(0, int(_blocked_until - now)), "recent": LOG[-12:]}
 
 
 def searches_left() -> int:
@@ -255,15 +267,15 @@ DEFENCE_LABEL = {"ar": "Armour", "ev": "Evasion armour", "es": "Energy shield ar
 # how demanding each preset is: stat minimums and weapon damage scale up, and the item must have more of the stats
 TIERS = {
     "cheap": {"label": "Cheap", "stat": 1.0, "dps": 1.1, "count": 2,
-              "note": "The cheapest items with the basics. Good while levelling."},
+              "note": "Low minimums."},
     "solid": {"label": "Solid", "stat": 1.6, "dps": 1.4, "count": 3,
-              "note": "Higher rolls and more of the stats. A real upgrade for a bit more currency."},
+              "note": "Higher rolls."},
     "top": {"label": "Top tier", "stat": 2.4, "dps": 1.8, "count": 99,
-            "note": "High rolls on every stat the guide wants. For when you have currency to spend."},
+            "note": "High rolls on every stat."},
     "beat": {"label": "Better than mine", "stat": 1.0, "dps": 1.15, "count": 2,
-             "note": "A bit more of each stat than the item you wear."},
+             "note": "15% more of each stat than yours."},
     "guide": {"label": "Like the guide's item", "stat": 1.0, "dps": 1.1, "count": 3,
-              "note": "The stats on the guide's own item, with a little room for lower rolls."},
+              "note": "The guide item's stats."},
 }
 WEAPON_DPS = [("dps", "Damage per second", True), ("pdps", "Physical damage per second", False),
               ("edps", "Elemental damage per second", False)]
@@ -302,7 +314,7 @@ def plan(slot: str, cats: list[str], level: int, min_dps: float | None = None, c
                 continue
             fn = STATS[c][0][1]
             mn = max(1, round(fn(level) * t["stat"])) if fn else None
-            if c == "move" and mn:  # boots roll movement speed in steps of 5, up to 30
+            if c == "move" and mn:  # movement speed rolls in steps of 5
                 mn = min(30, 5 * round(mn / 5))
             rows.append({"cat": c, "label": LABEL[c], "min": mn, "on": True})
     # your item's and the guide item's number for each stat: {cat: {"have": n, "guide": n}}
@@ -322,20 +334,25 @@ def plan(slot: str, cats: list[str], level: int, min_dps: float | None = None, c
     for r in rows:
         v = values.get(r["cat"]) or {}
         r["have"], r["guide"] = v.get("have"), v.get("guide")
-    n_on = sum(1 for r in rows if r["on"] and r["cat"] in STATS)
     d = "ev" if "evasion" in cats else CLASS_DEFENCE.get(cls) or defence
     armour = cat in ("armour.helmet", "armour.chest", "armour.gloves", "armour.boots")
+    if armour and d == "ev":  # the evasion base filter covers it; % and flat evasion would count twice
+        rows = [r for r in rows if r["cat"] != "evasion"]
+    for r in rows:  # the guide calls movement speed on boots non-negotiable
+        r["req"] = r["cat"] == "move" and cat == "armour.boots"
+    n_on = sum(1 for r in rows if r["on"] and r["cat"] in STATS and not r["req"])
     extra = [{"cat": c, "label": LABEL[c], "have": (values.get(c) or {}).get("have"), "guide": (values.get(c) or {}).get("guide")}
              for c in EXTRA if c in STATS and c not in {r["cat"] for r in rows}]
     return {"category": cat, "tier": tier if tier in TIERS else "cheap", "tiers": TIERS, "rows": rows, "extra": extra,
-            "count": min(t["count"], n_on) if n_on else 0, "level_max": level,
+            "count": max(1, min(t["count"] - sum(1 for r in rows if r["req"] and r["on"]), n_on)) if n_on else 0, "level_max": level,
             "defence": d if armour else None, "defence_label": DEFENCE_LABEL.get(d) if armour else None}
 
 
 def query_from(category: str, rows: list[dict], count: int = 0, level_max: int | None = None, defence: str | None = None,
                price_max: float | None = None, currency: str | None = None, instant: bool = False,
                rarity: str = "nonunique", sort_by: str | None = None) -> dict:
-    """A trade search from the Gear page's filters (each row: {cat, min, on}).
+    """A trade search from the Gear page's filters (each row: {cat, min, on, req}).
+    A row with req must match; count is how many of the other ticked stats an item needs.
     sort_by: a stat key (life, move, dps...) to list the highest first instead of the cheapest.
     The site refuses weighted sums without a login, so one stat is the best it can sort by."""
     flt = {"type_filters": {"filters": {"category": {"option": category}}}}
@@ -344,7 +361,7 @@ def query_from(category: str, rows: list[dict], count: int = 0, level_max: int |
     if level_max:
         flt["req_filters"] = {"filters": {"lvl": {"max": int(level_max)}}}
     eq = {}
-    stats = []
+    stats, groups = [], []
     for r in rows:
         if not r.get("on"):
             continue
@@ -353,11 +370,11 @@ def query_from(category: str, rows: list[dict], count: int = 0, level_max: int |
             if mn:
                 eq[c] = {"min": float(mn)}
         elif c in STATS:
-            for sid, _ in STATS[c]:
-                f = {"id": sid}
-                if mn:
-                    f["value"] = {"min": float(mn)}
-                stats.append((c, f))
+            fs = [{"id": sid, **({"value": {"min": float(mn)}} if mn else {})} for sid, _ in STATS[c]]
+            if r.get("req"):  # must have: any one of the stat's ids
+                groups.append({"type": "count", "value": {"min": 1}, "filters": fs} if len(fs) > 1 else {"type": "and", "filters": fs})
+            else:
+                stats.extend((c, f) for f in fs)
     if defence in ("ar", "ev", "es"):
         eq[defence] = {"min": 1}
     if eq:
@@ -371,6 +388,7 @@ def query_from(category: str, rows: list[dict], count: int = 0, level_max: int |
         sort = {f"stat.{STATS[sort_by][0][0]}": "desc"}
     q = {"query": {"status": {"option": "securable" if instant else "available"}, "filters": flt, "stats": []},
          "sort": sort}
+    q["query"]["stats"].extend(groups)
     if stats:
         n_cats = len({c for c, _ in stats})
         q["query"]["stats"].append({"type": "count", "value": {"min": max(1, min(int(count or n_cats), n_cats))},
@@ -453,17 +471,6 @@ def item_query(category: str, item: dict) -> dict:
     return q
 
 
-def build_query(slot: str, cats: list[str], level: int, min_dps: float | None = None,
-                cls: str = "", weapon_class: str = "", defence: str = "") -> tuple[dict, list[dict]]:
-    """The cheap preset as one query, for search()."""
-    p = plan(slot, cats, level, min_dps, cls, weapon_class, defence, "cheap")
-    q = query_from(p["category"], p["rows"], p["count"], p["level_max"], p["defence"])
-    shown = [r for r in p["rows"] if r["on"]]
-    if p["defence_label"]:
-        shown.insert(0, {"cat": "evbase", "label": p["defence_label"], "min": None})
-    return q, shown
-
-
 def _clean(text: str) -> str:
     """'+22% to [Resistances|Fire Resistance]' -> '+22% to Fire Resistance'."""
     if isinstance(text, dict):  # newer listings: {"description": ..., "mods": [...]}
@@ -509,41 +516,3 @@ def _post_search(league: str, q: dict) -> dict:
             msg = None
         raise TradeError(f"The trade site said no: {msg or r.status_code}")
     return r.json()
-
-
-def search(league: str, slot: str, cats: list[str], level: int, min_dps: float | None = None,
-           cls: str = "", weapon_class: str = "", defence: str = "", count: int = 6) -> dict:
-    """{url, total, filters, items:[{name, base, ilvl, level, price, mods, icon, whisper, indexed}]}."""
-    q, shown = build_query(slot, cats, level, min_dps, cls, weapon_class, defence)
-    key = json.dumps([league, q], sort_keys=True)
-    with _lock:
-        hit = _cache.get(key)
-        if hit and time.time() - hit[0] < 600:
-            return hit[1]
-        try:
-            s = _post_search(league, q)
-            ids = s.get("result", [])[:count]
-            items = []
-            if ids:
-                r = requests.get(f"{API}/fetch/{','.join(ids)}", params={"query": s["id"]}, headers=HEADERS, timeout=20)
-                r.raise_for_status()
-                for x in r.json().get("result", []):
-                    if not x:
-                        continue
-                    it, li = x.get("item", {}), x.get("listing", {})
-                    p = li.get("price") or {}
-                    req = next((rq["values"][0][0] for rq in it.get("requirements", []) if rq.get("name") == "Level"), None)
-                    mods = [_clean(m) for m in it.get("implicitMods", [])] + [_clean(m) for m in it.get("explicitMods", [])]
-                    items.append({"name": it.get("name") or "", "base": it.get("typeLine") or it.get("baseType") or "",
-                                  "rarity": it.get("rarity") or ("Rare" if it.get("frameType") == 2 else "Magic"),
-                                  "ilvl": it.get("ilvl"), "level": int(req) if req else None,
-                                  "price": {"amount": p.get("amount"), "currency": p.get("currency"),
-                                            "name": CURRENCY.get(p.get("currency"), p.get("currency"))} if p else None,
-                                  "mods": mods, "icon": it.get("icon"), "whisper": li.get("whisper"),
-                                  "indexed": li.get("indexed"), "instant": li.get("method") == "psapi" or not li.get("whisper")})
-        except requests.RequestException as e:
-            raise TradeError(f"Couldn't reach the trade site: {e}")
-        out = {"url": f"{SITE}/{quote(league)}/{s['id']}", "total": s.get("total", 0), "filters": shown, "items": items,
-               "league": league, "at": time.strftime("%H:%M")}
-        _cache[key] = (time.time(), out)
-        return out
