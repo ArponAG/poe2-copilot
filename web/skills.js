@@ -315,14 +315,16 @@ function skTypeLine(s) {
   const from = s && s.from !== "spirit" ? ` · ${esc(skSrcLabel(s))}` : "";
   return `<span class="sk-gl-type ${s?.from || "gem"}">${t}</span>${from}`;
 }
+// faint golden runes that appear around an ascendancy skill's gem and fade, like an ascendancy trial's sigils
+const SK_RUNES = ["M5 2v16M5 6l6-3M5 10l6-3", "M4 18V2l7 5-7 5 7 6", "M8 2v16M3 6l5 4 5-4M3 14l5-4 5 4", "M3 2l10 16M13 2L3 18M8 2v16", "M4 2v16h8M4 9h6"]
+  .map((d) => `<i><svg viewBox="0 0 16 20"><path d="${d}"/></svg></i>`).join("");
 // shadow smoke that curls up from a spirit gem
 const SK_SMOKE = `<span class="sk-smoke" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>`;
 // the moving bits behind a gem, by where it comes from: a spirit gem's smoke and ghost echo, an ascendancy skill's embers
 function skFx(src, name) {
   if (src?.from === "spirit") return SK_SMOKE + `<span class="sk-echo" aria-hidden="true">${artFor("gem", name)}</span>`
     + `<span class="sk-smoke front" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;  // wisps in front, so the smoke wraps the gem
-  if (src?.from === "ascendancy") return `<span class="sk-halo" aria-hidden="true"></span>`
-    + `<span class="sk-embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>`;
+  if (src?.from === "ascendancy") return `<span class="sk-halo" aria-hidden="true"></span><span class="sk-runes" aria-hidden="true">${SK_RUNES}</span>`;
   return "";
 }
 const skSrcMark = (s) => (s ? `<i class="src-mark ${s.from}" title="${esc(skSrcTip(s))}">${SRC_SVG[s.from]}</i>` : "");
