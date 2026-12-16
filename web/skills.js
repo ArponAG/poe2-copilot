@@ -1,6 +1,5 @@
 // page markup lives here so this file owns the whole page
-$("page-skills").innerHTML = `
-      <svg class="sk-fx-defs" width="0" height="0" aria-hidden="true" focusable="false">
+document.body.insertAdjacentHTML("beforeend", `<svg class="sk-fx-defs" width="0" height="0" aria-hidden="true" focusable="false">
         <!-- spirit gems: the gem ripples like a ghost, and its smoke curls -->
         <filter id="sk-ghost" x="-20%" y="-20%" width="140%" height="140%">
           <feTurbulence type="fractalNoise" baseFrequency="0.018 0.06" numOctaves="2" seed="7" result="n">
@@ -15,7 +14,9 @@ $("page-skills").innerHTML = `
           <feDisplacementMap in="SourceGraphic" in2="n" scale="22" xChannelSelector="R" yChannelSelector="G"/>
           <feGaussianBlur stdDeviation="1.2"/>
         </filter>
-      </svg>
+      </svg>`);
+$("page-skills").innerHTML = `
+
       <div class="page-head sk-head">
         <h1>Skills</h1><span class="sk-where" id="sk-where"></span>
       </div>
@@ -103,7 +104,9 @@ const uncutLevel = (label) => +((label || "").match(/Level (\d+)/) || [])[1] || 
 
 // gem art in a hexagon, with an optional level badge
 function hexGem(name, lv, cls = "") {
-  return `<span class="sk-hex ${cls}">${artFor("gem", name)}${lv != null ? `<span class="lv">Lv ${lv}</span>` : ""}</span>`;
+  // a spirit, ascendancy or item skill brings its effect with it, wherever the gem shows
+  const src = !/\bnofx\b/.test(cls) && typeof skSrcOf === "function" ? skSrcOf(name) : null;
+  return `<span class="sk-hex ${cls} ${src ? "fx src-" + src.from : ""}">${src ? skFx(src, name) : ""}${artFor("gem", name)}${lv != null ? `<span class="lv">Lv ${lv}</span>` : ""}</span>`;
 }
 const supIco = (name, cls = "") => `<span class="sg-sup ${cls}">${artFor("support", name)}</span>`;
 
@@ -180,7 +183,7 @@ function actionRow(a) {
     }
   }
   else if (a.kind === "drop_skill") {
-    what = `<span class="sa-drop">${hexGem(a.gem, liveLv(a.gem), "old")}<i>&times;</i></span>`;
+    what = `<span class="sa-drop">${hexGem(a.gem, liveLv(a.gem), "old nofx")}</span>${ARROW}<span class="sa-bag" title="Into your bag">${HW_ICON.bag || ""}</span>`;
     title = `Remove ${esc(a.gem)}`;
     sub = `The guide uses it until act ${a.last_act} and drops it in act ${a.drop_act ?? S.act}.`;
     if (a.moves?.length) sub += ` Move its support${a.moves.length > 1 ? "s" : ""} first:`
@@ -192,7 +195,9 @@ function actionRow(a) {
     sub = esc(a.detail);
   }
   else if (a.kind === "socket_support") {
-    what = `<span class="sa-bag">${HW_ICON.bag || ""}</span>${ARROW}<span class="sa-pair">${pairArt(a.for, a.support)}</span>`;
+    // the support, then the skill it goes in with the socket it needs: gold + when there's room, dashed when it needs a Jeweller's Orb
+    what = `<span class="sa-sup">${supIco(a.support)}</span>${ARROW}<span class="sa-target">${hexGem(a.for, liveLv(a.for), "sm")}`
+      + `<i class="sa-sock ${a.ready ? "add" : "need"}" title="${a.ready ? "A free socket" : "Needs one more socket: Lesser Jeweller's Orb"}">${a.ready ? "+" : ""}</i></span>`;
     sub = esc(a.detail);
   }
   else if (a.kind === "ascendancy") {
@@ -368,7 +373,7 @@ function setupCard(g, n) {
 
   return `<div class="sk-card ${state} ${src ? "src-" + src.from : ""}">
     <div class="sc-top">
-      <button class="sc-gem" ${ownBtn("gem", g.skill, !has)} title="${has ? "You have it. Click to untick" : "Click to tick it by hand"}">${skFx(src, g.skill)}${hexGem(g.skill, lv, low ? "low" : "")}</button>
+      <button class="sc-gem" ${ownBtn("gem", g.skill, !has)} title="${has ? "You have it. Click to untick" : "Click to tick it by hand"}">${hexGem(g.skill, lv, low ? "low" : "")}</button>
       <div class="sc-id">
         <div class="sc-name">${esc(g.skill)}</div>
         <div class="sc-tags">${inf.role ? `<span class="role">${esc(inf.role)}</span>` : ""}${src ? `<span class="badge src ${src.from}" title="${esc(skSrcTip(src))}">${esc(skSrcLabel(src))}</span>` : ""}${badge ? `<span class="badge">${esc(badge)}</span>` : ""}${g.level && (g.level > 1 || keep1) ? `<span class="badge ${low ? "bad" : "gold"}" title="${g.level <= 1 ? "The guide keeps it at level 1 for now, or it costs too much mana" : `The guide's level for this gem in this act. Yours is ${lv ?? "unknown"}`}">${g.level <= 1 ? "Keep at Lv 1" : `Aim for Lv ${g.level}`}</span>` : ""}</div>
@@ -425,7 +430,7 @@ function skillListHtml(n, cards) {
     else [note, tone] = ["Ready", "good"];
     return `<div class="sk-gl-row ${has ? "" : "missing"} ${tone} ${src ? "src-" + src.from : ""}">
       <div class="sk-gl-head">
-        <span class="sk-gl-ico">${skFx(src, name)}${hexGem(name, lv, g && lv != null && g.level && lv < g.level ? "low" : "")}</span>
+        <span class="sk-gl-ico">${hexGem(name, lv, g && lv != null && g.level && lv < g.level ? "low" : "")}</span>
         <span class="sk-gl-name"><b>${esc(name)}</b><small>${[skTypeLine(src), lv != null ? `Level ${lv}` : has ? "" : "Not socketed", g?.level > 1 ? `aim for ${g.level}` : ""].filter(Boolean).join(" · ")}</small></span>
         <div class="sk-gl-socks">${socks.join("")}</div>
         <span class="sk-gl-note ${tone}">${esc(note)}</span>

@@ -88,13 +88,12 @@ details.pl-stuck summary::before { content: "›"; color: var(--muted); transiti
 details.pl-stuck[open] summary::before { transform: rotate(90deg); }
 details.pl-stuck summary .hint { font-size: 11.5px; }
 
-/* How to fight: each skill as a hexagon gem, like the Skills list */
-.rq-ico.hex { width: 46px; height: 52px; border: 0; border-radius: 0; background: none; }
-.rq-ico.hex::before { content: ""; position: absolute; inset: 0; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  background: linear-gradient(160deg, #8a7444, #2a2418 70%); }
-.rq-ico.hex img, .rq-ico.hex .ph { position: relative; width: 42px; height: 48px; border-radius: 0; object-fit: cover;
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
-.rq.big .rq-ico.hex { width: 54px; height: 60px; }
-.rq.big .rq-ico.hex img, .rq.big .rq-ico.hex .ph { width: 50px; height: 56px; }
-.rq-step.opt .rq-ico.hex::before { background: linear-gradient(160deg, #4a4232, #1c1a15 70%); }
-.rq-ico.hex .rq-x { z-index: 1; }
+/* How to fight and the level-up order: each skill is the same hexagon gem as the Skills list, effects included */
+.rq-ico.hex, .lu-ico { width: auto; height: auto; border: 0; border-radius: 0; background: none; }
+.rq-ico .sk-hex.rq { width: 46px; height: 52px; }
+.rq.big .rq-ico .sk-hex.rq { width: 54px; height: 60px; }
+.lu-ico .sk-hex.lu { width: 44px; height: 50px; }
+.rq-ico .sk-hex > img, .rq-ico .sk-hex > .ph, .lu-ico .sk-hex > img, .lu-ico .sk-hex > .ph { inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); border-radius: 0; }
+.rq-step.opt .rq-ico .sk-hex { opacity: .7; }
+.rq-ico.hex .rq-x { z-index: 5; }
+.lu-step:first-child .lu-ico .sk-hex::before { background: var(--gold); }

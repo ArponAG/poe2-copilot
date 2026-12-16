@@ -55,7 +55,7 @@ function rotSteps(steps, big = false) {
   return `<ol class="rq ${big ? "big" : ""}">${steps.map((s, i) => `${i ? '<li class="rq-arrow" aria-hidden="true"></li>' : ""}
     <li class="rq-step ${s.optional ? "opt" : ""} ${s.skill ? "" : "word"}" title="${esc([s.text, s.hint, s.optional ? "Optional" : ""].filter(Boolean).join(". "))}">
       <span class="rq-n">${i + 1}</span>
-      ${s.skill ? `<span class="rq-ico hex">${img(skillArt(s.skill) || gemArt(s.skill), s.skill, "gemph")}${s.times > 1 ? `<b class="rq-x">x${s.times}</b>` : ""}${s.spam ? `<b class="rq-x spam">spam</b>` : ""}</span>` : ""}
+      ${s.skill ? `<span class="rq-ico hex">${hexGem(s.skill, null, "rq")}${s.times > 1 ? `<b class="rq-x">x${s.times}</b>` : ""}${s.spam ? `<b class="rq-x spam">spam</b>` : ""}</span>` : ""}
       <span class="rq-name">${esc(s.text)}</span>${s.hint ? `<small>${esc(s.hint)}</small>` : ""}${s.optional ? `<small>optional</small>` : ""}
     </li>`).join("")}${last.repeat ? `<li class="rq-loop" title="Then start again"><svg viewBox="0 0 20 20"><path d="M15 7a6 6 0 10.5 5M15 3v4h-4"/></svg>Repeat</li>` : ""}</ol>`;
 }
@@ -83,7 +83,7 @@ function levelOrderHtml(n) {
   if (!order.length && !cur.length) return `<p class="empty">The guide has no level-up order for this act.</p>`;
   return `${order.length ? `<ol class="lu" title="Put each uncut skill gem you don't need for a new skill into number 1 first, then 2, and so on.">${order.map((g, i) => `${i ? '<li class="rq-arrow" aria-hidden="true"></li>' : ""}
       <li class="lu-step ${own.has(g) ? "" : "missing"}" title="${own.has(g) ? "" : "You don't have this gem yet"}">
-        <span class="lu-rank">${i + 1}</span><span class="lu-ico">${img(skillArt(g) || gemArt(g), g, "gemph")}${lv[g] != null ? `<i>Lv ${lv[g]}</i>` : ""}</span>
+        <span class="lu-rank">${i + 1}</span><span class="lu-ico">${hexGem(g, lv[g] ?? null, "lu")}</span>
         <span class="lu-name">${esc(g)}</span></li>`).join("")}</ol>` : ""}
     ${cur.length ? `<div class="lu-cur">${cur.map((c) => `<div class="lu-cur-row">
         <span class="lu-orb">${c.count > 1 ? `<b>${c.count}x</b>` : ""}${esc(c.item)}</span><span class="lu-on">on</span>
