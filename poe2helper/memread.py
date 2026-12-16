@@ -3,6 +3,7 @@
 Opens the game process with PROCESS_VM_READ only, so it can read but never write or inject.
 Offsets and patterns come from GameHelper2 (github.com/Gordin/GameHelper2, GameOffsets/),
 which keeps them up to date for each patch. When a patch moves things, update them there first.
+OFFSETS_GAME names the game version they were last checked on. memsync checks the reads on any other version.
 
 Pointer chain (PoE2 1.0, GameHelper2 3.0.2):
   pattern "Game States" -> static ptr -> GameState
@@ -74,20 +75,29 @@ OFF = {
     "skillgem_level": 0x24,        # SkillGem component: gem level (1, 2, 3...)
 }
 
+# The game version (log tag and build revision, see memsync.game_version) the offsets above last read right on.
+# Bump it when you check or fix them for a new patch.
+OFFSETS_GAME = "1.0.0b 334262"
+
 OFF_DEFAULT = dict(OFF)
 OVERRIDES_PATH = Path(__file__).resolve().parent.parent / "data" / "offsets.json"
+OVERRIDES_GAME = None  # the "game" version data/offsets.json says its offsets are for, if it says
 
 
 def load_overrides(path: Path = OVERRIDES_PATH) -> dict:
     """Merge data/offsets.json into OFF, if it exists. Returns the keys it changed.
 
-    The file holds {"offsets": {"player_level": "0x214", ...}}. Values may be ints or hex strings.
-    Unknown keys and bad values are ignored, so a broken file can't stop the app.
+    The file holds {"game": "1.0.1 335000", "offsets": {"player_level": "0x214", ...}}. "game" is optional.
+    Values may be ints or hex strings. Unknown keys and bad values are ignored, so a broken file can't stop the app.
     """
+    global OVERRIDES_GAME
+    OVERRIDES_GAME = None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+    if isinstance(data, dict) and isinstance(data.get("game"), str):
+        OVERRIDES_GAME = data["game"].strip() or None
     applied = {}
     for key, val in (data.get("offsets") or {}).items() if isinstance(data, dict) else ():
         if key not in OFF:
@@ -102,6 +112,18 @@ def load_overrides(path: Path = OVERRIDES_PATH) -> dict:
 
 
 OVERRIDES = load_overrides()
+
+
+def reload_offsets(use_overrides: bool = True) -> dict:
+    """Start again from the built-in offsets, then add data/offsets.json unless use_overrides is False."""
+    global OVERRIDES, OVERRIDES_GAME
+    OFF.clear()
+    OFF.update(OFF_DEFAULT)
+    if use_overrides:
+        OVERRIDES = load_overrides()
+    else:
+        OVERRIDES, OVERRIDES_GAME = {}, None
+    return OVERRIDES
 
 # InventoryName ids from GameHelper2 RemoteEnums/InventoryName.cs
 GEAR_SLOTS = {2: "Body Armour", 3: "Weapon 1", 4: "Offhand 1", 5: "Helmet", 6: "Amulet", 7: "Ring 1",

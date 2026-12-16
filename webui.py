@@ -90,7 +90,8 @@ class App:
         self.pobsync.start()
         # live sync from the running game's memory (read-only), every 2 seconds
         self.memsync = MemSync(self.on_mem_build, character=lambda: self.character,
-                               class_name=lambda: self.watcher.state.get("class") or "", tree=self.tree)
+                               class_name=lambda: self.watcher.state.get("class") or "", tree=self.tree,
+                               level=lambda: self.watcher.state.get("level") or 0, log_path=log_path)
         if memory_sync_on():
             self.memsync.start()
         else:

@@ -327,6 +327,11 @@ const NOTICE_SVG = {
 };
 function noticeItems() {
   const acts = S.actions || [], out = [];
+  // the game was patched and live sync stopped (poe2helper/memsync.py): shown until you open the Build page, once per version
+  const pt = S.sync?.game?.patched, ptKey = pt && `patch-seen:${pt.version || "?"}`;
+  if (pt && (location.hash || "").slice(1) === "build") localStorage.setItem(ptKey, "1");
+  if (pt && !localStorage.getItem(ptKey)) out.push({ page: "build", kind: "warn", n: 0, text: `The game was patched${pt.label ? ` (${pt.label})` : ""}`,
+    sub: pt.trying ? "Copilot can't read it yet. Your progress still comes from the game log and PoB" : "Live sync is off until Copilot is updated. Your progress still comes from the game log and PoB" });
   const pas = acts.find((a) => a.kind === "passive");
   if (pas) out.push({ page: "tree", kind: "tree", n: +(pas.title.match(/\d+/) || [1])[0], text: pas.title, sub: pas.nodes?.[0]?.name ? `Next: ${pas.nodes[0].name}` : "" });
   const uses = acts.filter((a) => ["cut_gem", "level_gem", "cut_support"].includes(a.kind) && !/^Keep /.test(a.title));

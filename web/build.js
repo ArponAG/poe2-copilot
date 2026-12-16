@@ -55,6 +55,7 @@ function drawSync() {
   const sy = S.sync || {}, gm = sy.game || {};
   const live = gm.running && !gm.error;
   $("src-game-line").innerHTML = live ? `Reading your character now. Last read ${esc(gm.read_at || "")}.`
+    : gm.patched ? esc(gm.patched.message)
     : gm.error ? `Couldn't read the game: ${esc(gm.error)}` : "The game isn't running.";
   $("src-game").classList.toggle("ok", !!live);
   $("sync-line").innerHTML = !sy.found ? "PoB2's Builds folder isn't there yet. Install PoB2 and save a build once."
