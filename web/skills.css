@@ -125,6 +125,9 @@
 .sk-card.ready .sc-gem .sk-hex::before { background: var(--good); }
 .sk-card.missing .sc-gem .sk-hex::before { background: repeating-linear-gradient(45deg, var(--gem) 0 4px, transparent 4px 8px); }
 .sk-card.missing .sc-gem .sk-hex img { opacity: .5; filter: saturate(.4); }
+.sk-card.optional { border-style: dashed; border-color: var(--line); background: var(--panel); }
+.sk-card.optional .sc-gem .sk-hex img { opacity: .55; filter: saturate(.3); }
+.sk-card.optional .sc-status { color: var(--dim); }
 .sc-name { font-size: 15px; font-weight: 600; line-height: 1.2; }
 .sc-tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px; }
 .sc-status { font-size: 12px; margin-top: 5px; color: var(--muted); }

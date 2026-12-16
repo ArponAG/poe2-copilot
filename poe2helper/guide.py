@@ -69,6 +69,16 @@ def setup_act(guide: dict, act: int) -> dict:
     return earlier[-1] if earlier else (here or acts[0])
 
 
+def optional_skills(guide: dict, act: int) -> set[str]:
+    """Skills the author calls optional by this act ("use Duplicity only once you're comfortable")."""
+    out = set()
+    for a in guide.get("acts", []):
+        sec = a.get("sections") or {}
+        if a["act"] <= act and not sec.get("draft"):
+            out |= set(sec.get("optional") or [])
+    return out
+
+
 def all_steps(guide: dict):
     """Every step in order, with its act number added.
 

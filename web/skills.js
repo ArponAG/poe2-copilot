@@ -241,7 +241,7 @@ function drawActions() {
 
   // the order to get things in: skill gems on one line, supports on the next, each as a chain
   const plan = S.gap?.gem_plan?.get_next || [];
-  const gems = plan.filter((x) => x.kind === "gem").map((x) => ({ art: img(skillArt(x.name) || gemArt(x.name), x.name, "gemph"), name: x.name, sub: x.why ? "This act" : "", tip: x.why }));
+  const gems = plan.filter((x) => x.kind === "gem").map((x) => ({ art: img(skillArt(x.name) || gemArt(x.name), x.name, "gemph"), name: x.name, sub: x.optional ? "Optional" : x.why ? "This act" : "", tip: x.why, wait: x.optional }));
   const nn = (acts.find((a) => a.kind === "level_gem" && a.next_new?.length)?.next_new || []).filter((x) => !gems.some((g) => g.name === x.name));
   nn.forEach((x) => gems.push({ art: img(skillArt(x.name) || gemArt(x.name), x.name, "gemph"), name: x.name, sub: `Level ${x.tier} uncut`, tip: `Needs a Level ${x.tier} uncut skill gem` }));
   const owned = new Set(S.owned?.gems || []);
@@ -258,7 +258,7 @@ function wishHtml(empty) {
     const tok = uncutTok(x.kind === "support" ? "support" : x.kind === "spirit" ? "spirit" : "skill", `${x.need_level}+`, 1, true);
     const art = x.kind === "support" ? `<span class="wl-pair">${pairArt(x.for, x.make)}</span>` : hexGem(x.make, null, x.kind === "level" ? "" : "new");
     const title = x.kind === "level" ? `Level up ${esc(x.make)}` : `Cut ${esc(x.make)}`;
-    const head = { skill: "Uncut skill gem", spirit: "Uncut spirit gem", level: "Uncut skill gem, no new gem fits", support: "Uncut support gem" }[x.kind];
+    const head = x.optional ? "Uncut skill gem, optional pick" : { skill: "Uncut skill gem", spirit: "Uncut spirit gem", level: "Uncut skill gem, no new gem fits", support: "Uncut support gem" }[x.kind];
     const sub = x.kind === "level" ? `Level ${x.from_level} to ${x.need_level}. Any uncut skill gem of level ${x.need_level} or higher does it.`
       : x.kind === "support" ? `Put it in ${esc(x.for)}. Needs an uncut support gem of level ${x.need_level} or higher.`
       : `Needs an uncut ${x.kind === "spirit" ? "spirit" : "skill"} gem of level ${x.need_level} or higher.`;
@@ -347,11 +347,12 @@ function setupCard(g, n) {
   const missing = g.supports.filter((sp) => !ownsSup(g.skill, sp));
   const otherAsc = !has && (S.gap?.skills || []).find((x) => x.skill === g.skill)?.other_asc;
   const inBag = !has && (S.live?.bag_gems || []).some((x) => x.name === g.skill);  // cut, not socketed yet
-  const state = otherAsc ? "other" : !has ? "missing" : wrong.length ? "wrong" : missing.length ? "partial" : "ready";
+  const opt = !has && !inBag && optionalFor(n).has(g.skill);
+  const state = otherAsc ? "other" : opt ? "optional" : !has ? "missing" : wrong.length ? "wrong" : missing.length ? "partial" : "ready";
   const src = skSrcOf(g.skill, g);
   const badge = g.set === "set2" ? "Weapon set 2" : g.set === "set1" ? "Weapon set 1" : "";
   const allMove = wrong.length && wrong.every((sp) => (S.actions || []).some((a) => a.kind === "swap_support" && a.move_to && a.for === g.skill && a.icon?.name === sp));
-  const status = { other: `From the ${otherAsc} ascendancy, not yours`, missing: inBag ? ((S.actions || []).find((x) => x.kind === "socket_gem" && x.gem === g.skill && x.locked)
+  const status = { other: `From the ${otherAsc} ascendancy, not yours`, optional: "Optional. Add it once the rest feels easy", missing: inBag ? ((S.actions || []).find((x) => x.kind === "socket_gem" && x.gem === g.skill && x.locked)
     ? `In your bag. Needs level ${(S.actions || []).find((x) => x.kind === "socket_gem" && x.gem === g.skill).req.level}` : "In your bag. Socket it") : "Get this gem", wrong: allMove ? "Move a support" : "Swap a support", partial: `${missing.length} support${missing.length > 1 ? "s" : ""} to get`, ready: "Ready" }[state];
   const low = has && g.level && lv != null && lv < g.level;
   // level 1 means "keep it at level 1", unless this act's level-up order levels it again (Shroud in act 2)
@@ -423,6 +424,7 @@ function skillListHtml(n, cards) {
     const newSpirit = src?.from === "spirit" && cards.find((c) => skSrcOf(c.skill, c)?.from === "spirit" && !order.includes(c.skill));
     if (!g && has) [note, tone] = newSpirit ? [`Keep it until ${newSpirit.skill} is socketed`, "muted"]
       : src && src.from !== "spirit" ? [`Not in the guide now. ${skSrcLabel(src)}`, "muted"] : drop.has(name) ? ["Remove it", "bad"] : ["Not in the guide now", "muted"];
+    else if (!has && !bag && optionalFor(n).has(name)) [note, tone] = ["Optional. Add it once the rest feels easy", "muted"];
     else if (!has) [note, tone] = bag ? [lock ? `In your bag. Needs level ${lock.req.level}` : "In your bag. Socket it", lock ? "warn" : "add"] : ["Get this gem", "add"];
     else if (swaps) [note, tone] = [`${swaps} support${swaps > 1 ? "s" : ""} to swap`, "bad"];
     else if (adds) [note, tone] = [`${adds} support${adds > 1 ? "s" : ""} to add`, "add"];
@@ -443,7 +445,7 @@ function skillListHtml(n, cards) {
 function drawSetup(n) {
   const a = actData(n);
   $("sk-setup-title").textContent = n === S.act ? "Your setup" : `Setup for act ${a.act}`;
-  const sa = setupData(n), cards = sa.gems;
+  const sa = setupData(n); let cards = sa.gems;
   if (sa.early) $("sk-setup-title").textContent += `, the guide's early setup (${sa.early}) until you level past it`;
   else if (sa !== a && cards.length) $("sk-setup-title").textContent += `, using act ${sa.act}'s skills`;
   const groups = [
@@ -472,6 +474,8 @@ function drawSetup(n) {
 
   // tally for a 3 second read
   let ready = 0, gems = 0, sups = 0, swaps = 0;
+  const opt = optionalFor(n);
+  cards = cards.filter((g) => ownsGem(g.skill) || !opt.has(g.skill));  // an optional gem you skip isn't missing
   cards.forEach((g) => {
     const has = ownsGem(g.skill);
     if (!has) { gems++; return; }

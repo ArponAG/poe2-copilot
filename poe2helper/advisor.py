@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 from .granted import granted_by, other_ascendancy
-from .guide import setup_act
+from .guide import optional_skills, setup_act
 
 TIERS_FILE = Path(__file__).parent / "gem_tiers.json"
 _tiers = None
@@ -86,7 +86,9 @@ def _guide_gem_order(guide: dict, act: int) -> list[tuple[str, int]]:
     still = {g["skill"] for a in guide["acts"] if a["act"] >= act for g in a["gems"]}
     if still:
         out = [x for x in out if x[0] in still]
-    return out
+    # a skill the author calls optional (Duplicity) comes after the ones you need
+    opt = optional_skills(guide, act)
+    return [x for x in out if x[0] not in opt] + [x for x in out if x[0] in opt]
 
 
 def _item_skills(live: dict) -> set[str]:
@@ -508,7 +510,8 @@ def wishlist(guide: dict, act: int, owned, gap: dict, live: dict) -> list[dict]:
         g = wanted[0]
         t = tier_of(g, "skill") or 1
         later = [{"name": x, "need_level": tier_of(x, "skill") or 1} for x in wanted[1:3]]
-        out.append({"kind": "skill", "need_level": t, "make": g, "why": _why_cut(guide, g), "then": later})
+        out.append({"kind": "skill", "need_level": t, "make": g, "why": _why_cut(guide, g), "then": later,
+                    "optional": g in optional_skills(guide, act)})
     if wanted_sp:
         g = wanted_sp[0]
         out.append({"kind": "spirit", "need_level": tier_of(g, "spirit") or 1, "make": g, "why": _why_cut(guide, g),

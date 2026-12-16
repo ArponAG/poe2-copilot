@@ -7,7 +7,7 @@ from .buildcheck import next_nodes
 from .owned import Owned
 from .pob import Tree
 from .granted import granted_by, node_taken, other_ascendancy
-from .guide import setup_act
+from .guide import optional_skills, setup_act
 
 
 def act_gap(guide: dict, guide_dir: Path, act: int, owned: Owned, tree: Tree, step_status=None) -> dict:
@@ -103,6 +103,12 @@ def make_gem_plan(guide: dict, guide_dir: Path, a: dict, owned: Owned, how_to_ge
         info = granted_by(x["name"])
         if info:
             x.update(kind="ascendancy", node=info["node"], why=f"Take {info['node']} in your ascendancy. No gem gives it.")
+    # the author calls these optional: they go last and the page doesn't count them as missing
+    opt = optional_skills(guide, a["act"])
+    for x in get_next:
+        if x["name"] in opt:
+            x.update(optional=True, why="Optional. The guide says to add it once you're comfortable with the rest.")
+    get_next.sort(key=lambda x: bool(x.get("optional")))
     # 2. supports, in the guide's support order; ones for skills you have come first
     seen = set()
     sup_items = []

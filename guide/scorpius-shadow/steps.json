@@ -1666,6 +1666,7 @@
     "Grim Bargain": "Grim Bargain a very important aura for generating Darkness which helps us with Eclipse",
     "Cloak of Darkness": "Cloak of Darkness is easily the best defense for our build but requires an additional 60 spirit."
    },
+   "optional": [],
    "gem_options": [],
    "gear": {
     "headline": "In the late endgame we need to start optimizing our build further. If you dont have the budget for it, then go back to the previous variant.",

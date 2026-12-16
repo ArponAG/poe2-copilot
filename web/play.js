@@ -24,6 +24,8 @@ function secUpTo(n, pick) {
 const levelOrderFor = (n) => secUpTo(n, (s) => s.upgrades?.level_order) || G.steps.gem_upgrade_priority || [];
 const currencyFor = (n) => secUpTo(n, (s) => s.upgrades?.currency) || [];
 const gearFocusFor = (n) => secUpTo(n, (s) => s.gear?.slots) || G.assets?.gear_priorities || [];
+// skills the author calls optional by act n (Duplicity: "only once you're comfortable with the rest")
+const optionalFor = (n) => new Set(G.steps.acts.filter((a) => a.act <= n && a.sections && !a.sections.draft).flatMap((a) => a.sections.optional || []));
 const skillNote = (n, skill) => secUpTo(n, (s) => s.skill_notes?.[skill]) || G.steps.skill_info?.[skill]?.what || "";
 
 // the pack and boss rotation: the author's text first, else the hand-written playstyle

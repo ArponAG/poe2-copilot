@@ -434,6 +434,7 @@ def game_base(name: str, level: int, item_class: str = "Dagger") -> str:
 # a dagger base with its level: "Kris Knife (49)", "Skinning Knife @ level 16", "Obsidian Dagger at level 33"
 BASE_RE = re.compile(r"([A-Z][\w' ]+?)\s*(?:\((\d+)|@\s*(?:level|lvl)?\s*(\d+)|\bat (?:level|lvl)\s*(\d+))")
 LEVEL_BASE = re.compile(r"level\s*(\d+)\s+([A-Z][\w' ]*?[A-Za-z])(?:\s*x\s*2)?(?:\s*\(.*)?$", re.I)
+OPTIONAL_RE = re.compile(r"\boptional\b|only if you (?:feel |are |'re )?comfortable|if you feel comfortable|not (?:required|needed|necessary)", re.I)
 KEEP_SLOT = re.compile(r"stat|prio|mods?\b|look for|^with$", re.I)  # "Useful stats:" under a slot stays in it
 
 
@@ -619,12 +620,22 @@ def build(act: int, notes: list[str], gem_text: list[str], eq_text: list[str], t
         s = find_skill(t, known, at_start=True)
         if s and s not in notes_by_skill and len(t) > len(s) + 15 and not chain(ln, known):
             notes_by_skill[s] = t
+    # skills the author calls optional: "use it ONLY if you feel comfortable with the rest", "(optional)"
+    optional = []
+    for s, t in notes_by_skill.items():
+        if OPTIONAL_RE.search(t) and s not in optional:
+            optional.append(s)
+    for ln in (gem_text or []) + (notes or []):
+        t = tidy(ln)
+        sk = _skills_in_order(t, known)
+        if len(sk) == 1 and re.search(r"\(optional\)|^optional\b", t, re.I) and sk[0] not in optional:
+            optional.append(sk[0])
     options = []
     for title, lines in gem_secs:
         if re.search(r"alternative|trap tech|^spirit gems|optional", title, re.I) and lines and not re.search(r"struggl", title, re.I):
             options.append({"title": title.capitalize(), "lines": [tidy(x) for x in lines]})
     out = {"entering": entering, "tips": tips, "upgrades": _upgrades(note_secs, gem_secs, known), "rotation": rot,
-           "skill_notes": notes_by_skill, "gem_options": options, "gear": _gear(sections(eq_text), known),
+           "skill_notes": notes_by_skill, "optional": optional, "gem_options": options, "gear": _gear(sections(eq_text), known),
            "tree": _tree(sections(tree_text))}
     return out
 
