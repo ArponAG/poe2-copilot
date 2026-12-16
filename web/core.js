@@ -517,3 +517,50 @@ document.addEventListener("click", async (e) => {
   const r = await post("/api/app-update/apply", {}).catch(() => ({}));
   if (!r.ok) { b.disabled = false; b.querySelector("b").textContent = "Update didn't start"; }
 });
+
+// ---------- custom dropdowns ----------
+// every <select> gets a button and a menu in the app's style; the real select stays (hidden) and gets the
+// change event, so the pages' own handlers keep working. Pages redraw their html, so new selects are caught as they appear.
+function csLabel(sel) { return sel.selectedOptions[0]?.textContent || sel.options[0]?.textContent || ""; }
+function csEnhance(sel) {
+  if (sel.dataset.cs || sel.multiple || sel.closest(".no-cs")) return;
+  sel.dataset.cs = "1";
+  const box = document.createElement("span");
+  box.className = "cs " + (sel.className || "");
+  box.innerHTML = `<button type="button" class="cs-btn"><span class="cs-val"></span><i class="cs-chev" aria-hidden="true"></i></button><div class="cs-list" role="listbox"></div>`;
+  sel.after(box);
+  sel.classList.add("cs-hidden");
+  const val = box.querySelector(".cs-val");
+  const sync = () => { val.textContent = csLabel(sel); box.title = sel.title || ""; };
+  sync();
+  sel.addEventListener("change", sync);
+  box.querySelector(".cs-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = box.classList.contains("open");
+    document.querySelectorAll(".cs.open").forEach((b) => b.classList.remove("open"));
+    if (open) return;
+    const list = box.querySelector(".cs-list");
+    list.innerHTML = [...sel.children].map((c) => c.tagName === "OPTGROUP"
+      ? `<div class="cs-group">${esc(c.label)}</div>` + [...c.children].map((o) => csOpt(sel, o)).join("")
+      : csOpt(sel, c)).join("");
+    box.classList.add("open");
+    // open upward when there's no room below
+    const r = box.getBoundingClientRect();
+    box.classList.toggle("up", window.innerHeight - r.bottom < Math.min(260, list.scrollHeight + 12) && r.top > 260);
+    list.querySelector(".on")?.scrollIntoView({ block: "nearest" });
+  });
+  box.querySelector(".cs-list").addEventListener("click", (e) => {
+    const o = e.target.closest("[data-v]");
+    if (!o || o.classList.contains("dis")) return;
+    e.stopPropagation();
+    sel.value = o.dataset.v;
+    box.classList.remove("open");
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+    sync();
+  });
+}
+const csOpt = (sel, o) => `<div class="cs-opt ${o.value === sel.value ? "on" : ""} ${o.disabled ? "dis" : ""}" data-v="${esc(o.value)}">${esc(o.textContent)}</div>`;
+document.addEventListener("click", () => document.querySelectorAll(".cs.open").forEach((b) => b.classList.remove("open")));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".cs.open").forEach((b) => b.classList.remove("open")); });
+new MutationObserver(() => document.querySelectorAll("select:not([data-cs])").forEach(csEnhance)).observe(document.body, { childList: true, subtree: true });
+document.querySelectorAll("select").forEach(csEnhance);

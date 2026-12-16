@@ -620,3 +620,23 @@ details[open] > :not(summary) { animation: fold-in .3s var(--ease); }
 .brand-up { margin-left: auto; border: 0; border-radius: 6px; padding: 3px 8px; cursor: pointer; background: rgba(201, 162, 74, .16); color: #f0d68f; font: 600 10.5px/1.2 inherit; letter-spacing: .02em; text-transform: none; }
 .brand-up:hover { background: rgba(201, 162, 74, .26); }
 .brand { width: 100%; }
+
+/* custom dropdowns (core.js): a quiet button and a menu in the app's style */
+select.cs-hidden { display: none !important; }
+.cs { position: relative; display: inline-flex; vertical-align: middle; background: none !important; padding: 0 !important; border: 0 !important; height: auto !important; width: auto; }
+.cs-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; padding: 3px 9px 3px 10px; border: 1px solid transparent; border-radius: 7px;
+  background: rgba(0, 0, 0, .25); color: var(--text); font: inherit; font-size: 13px; line-height: 20px; cursor: pointer; transition: border-color .2s ease, background .2s ease; white-space: nowrap; }
+.cs-btn:hover { background: rgba(0, 0, 0, .32); }
+.cs.open .cs-btn { border-color: rgba(201, 162, 74, .22); }
+.cs-chev { width: 6px; height: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg) translateY(-2px); transition: transform .2s ease; flex: none; }
+.cs.open .cs-chev { transform: rotate(-135deg) translateY(-1px); }
+.cs-list { position: absolute; left: 0; top: calc(100% + 4px); z-index: 60; min-width: 100%; max-height: 260px; overflow-y: auto; padding: 4px; border-radius: 9px;
+  background: rgba(20, 22, 27, .98); border: 1px solid rgba(255, 255, 255, .06); box-shadow: 0 12px 28px rgba(0, 0, 0, .5);
+  opacity: 0; transform: translateY(-3px); pointer-events: none; transition: opacity .16s ease, transform .16s ease; }
+.cs.up .cs-list { top: auto; bottom: calc(100% + 4px); transform: translateY(3px); }
+.cs.open .cs-list { opacity: 1; transform: none; pointer-events: auto; }
+.cs-opt { padding: 6px 10px; border-radius: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+.cs-opt:hover { background: rgba(255, 255, 255, .05); color: var(--text); }
+.cs-opt.on { color: #f0d68f; }
+.cs-opt.dis { opacity: .4; cursor: default; }
+.cs-group { padding: 8px 10px 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); opacity: .7; }
