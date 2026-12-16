@@ -341,6 +341,7 @@
     if (!own() || !V.guide.length) {
       $("tree-progress").innerHTML = ""; panel.innerHTML = ""; $("tree-notables").innerHTML = "";
       panel.classList.add("hidden");
+      fitPanel();
       return;
     }
     const have = V.guide.filter((id) => V._mine.has(id)).length, total = V.guide.length;
@@ -357,6 +358,9 @@
 
   // the panel ends the same 16px above the bottom strip as it starts below the top bar
   function fitPanel() {
+    // the top bar ends 14px before the act picker, whatever its label's width
+    const pick = document.querySelector("#stage-pick .sp-cur"), bar = document.querySelector("#page-tree .tov-top");
+    if (pick && bar) bar.style.right = Math.round(box.getBoundingClientRect().right - pick.getBoundingClientRect().left + 14) + "px";
     const panel = $("tree-panel"), strip = $("tree-notables").querySelector(".pp");
     const stage = box.getBoundingClientRect(), top = panel.getBoundingClientRect().top;
     const floor = strip ? strip.getBoundingClientRect().top : stage.bottom;

@@ -158,7 +158,7 @@
 #tree-svg.farther .lbl { display: none; }
 
 /* the tree's top bar: progress on one line, and a search box that looks like the other pills */
-#page-tree .tov-top { z-index: 4; right: 96px; }  /* leaves room for the act picker in the corner */
+#page-tree .tov-top { z-index: 4; right: 120px; }  /* tree.js sets the exact room for the act picker */
 #page-tree .tov-tools { margin-left: 0; }
 /* every pill in the bar the same height */
 #tree-progress, #tree-live, .tree-search, #page-tree .tov-tools { height: 40px; box-sizing: border-box; }
