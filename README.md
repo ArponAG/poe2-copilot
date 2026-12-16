@@ -15,6 +15,7 @@ Live sync reads your character from the running game, read-only. You can turn it
 ## Screenshots
 
 ![Skills](docs/screenshots/skills.jpg)
+![Your setup](docs/screenshots/skills-setup.jpg)
 ![Gear](docs/screenshots/gear.jpg)
 ![Passive tree](docs/screenshots/tree.jpg)
 ![Overview](docs/screenshots/overview.jpg)
