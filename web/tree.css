@@ -150,21 +150,17 @@
 #tree-svg.far .ics { display: none; }
 #tree-svg.farther .lbl { display: none; }
 
-/* class and ascendancy picker, top left */
-.tov-cls { top: 70px; left: 16px; width: 220px; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 14px;
-  background: rgba(14,15,19,.86); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.06); box-shadow: 0 14px 36px rgba(0,0,0,.4); }
-.tc-row { display: flex; align-items: center; gap: 10px; }
-.tc-lbl { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); }
-.tc-sel { flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; cursor: pointer; }
-.tc-ascs { display: flex; flex-direction: column; gap: 2px; }
-.tc-asc { display: flex; align-items: center; gap: 12px; padding: 6px 6px; border: 0; border-radius: 9px; background: none; font: inherit; color: var(--muted); cursor: pointer; text-align: left;
-  transition: background-color var(--t) var(--ease), color var(--t) var(--ease); }
-.tc-asc:hover { background: rgba(255,255,255,.035); color: var(--text); }
-.tc-asc.on { color: var(--gold-2); }
-.tc-asc .tp-asc-ico { width: 30px; height: 30px; }
-.tc-asc:not(.on) .tp-asc-ico img { opacity: .7; border-color: var(--line-2); }
-.tc-name { font-size: 13px; font-weight: 600; }
-.tc-back { font: inherit; font-size: 12px; color: var(--good); background: rgba(108,196,138,.08); border: 1px solid rgba(108,196,138,.2); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
-.tc-back:hover { background: rgba(108,196,138,.14); }
-@media (max-width: 900px) { .tov-cls { width: 180px; } }
+/* search, under the tools (the top bar sits over the side panel so the list shows) */
+#page-tree .tov-top { z-index: 4; }
+.tree-search { position: absolute; top: 52px; right: 0; width: 300px; display: none; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px;
+  background: rgba(14,15,19,.92); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.07); box-shadow: 0 14px 36px rgba(0,0,0,.45); }
+.tree-search.open { display: flex; }
+.tree-search input { font: inherit; font-size: 13px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+.tree-search input:focus { border-color: var(--gold-line); }
+.ts-count, .ts-none { font-size: 11px; color: var(--dim); padding: 2px 4px; }
+.ts-hit { display: flex; align-items: center; gap: 9px; padding: 5px 6px; border: 0; border-radius: 8px; background: none; font: inherit; color: var(--text); cursor: pointer; text-align: left; }
+.ts-hit:hover { background: rgba(255,255,255,.04); }
+.ts-txt { display: flex; flex-direction: column; min-width: 0; }
+.ts-txt b { font-size: 12.5px; font-weight: 600; }
+.ts-txt i { font-style: normal; font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tree-svg { transform-origin: 0 0; overflow: visible; }

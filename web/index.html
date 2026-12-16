@@ -75,6 +75,7 @@
           <div class="tov-progress" id="tree-progress"></div>
           <div class="tov-live" id="tree-live"></div>
           <div class="tov-tools">
+            <button class="icon-btn" id="tree-search-btn" title="Search the tree"><svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4.5 4.5"/></svg></button>
             <button class="icon-btn" id="show-order-btn" title="Show the guide's order on the path"><svg viewBox="0 0 20 20"><path d="M4 5h2M4 10h2M4 15h2M9 5h7M9 10h7M9 15h7"/></svg></button>
             <button class="icon-btn" id="tree-next-btn" title="Zoom to your next point"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/><circle cx="10" cy="10" r="2"/><path d="M10 1v3M10 16v3M1 10h3M16 10h3"/></svg></button>
             <button class="icon-btn" id="tree-whole" title="Show the whole tree"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="2.5"/></svg></button>
@@ -82,9 +83,9 @@
             <button class="icon-btn on" id="tree-panel-btn" title="Show or hide the side panel"><svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12 4v12"/></svg></button>
             <span id="tree-info"></span>
           </div>
+          <div class="tree-search" id="tree-search"><input id="tree-search-in" type="search" placeholder="Search nodes, like Shade or Attack Speed" autocomplete="off"><div id="tree-search-list"></div></div>
           <input type="checkbox" id="show-order" hidden>
         </div>
-        <div class="tov tov-cls" id="tree-class"></div>
         <aside class="tov tp" id="tree-panel"></aside>
         <div class="tov tov-path" id="tree-notables"></div>
       </div>

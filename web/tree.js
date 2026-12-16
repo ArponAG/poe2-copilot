@@ -11,7 +11,6 @@
     : `<span class="ph ${cls}">${initials(name)}</span>`;
   const FAR = 9000, LABELS = 14000;  // view widths where small icons, then names, stop drawing
   let V = null, MAP = null, view = null, loadedFor = null;
-  let viewCls = null, viewAsc = null;  // another class or ascendancy to look at; null is your own
 
   window.treeNeedsReload = () => {
     if (document.querySelector("#page-tree.active")) loadTree(curAct("tree"));
@@ -25,19 +24,20 @@
   }
 
   window.loadTree = async (act, force) => {
-    const key = act + "|" + (S?.owned?.updated_at || "") + "|" + (S?.owned?.nodes?.length || 0) + "|" + (viewCls || "") + "|" + (viewAsc || "");
+    const key = act + "|" + (S?.owned?.updated_at || "") + "|" + (S?.owned?.nodes?.length || 0) + "|" + (S?.class || "");
     if (!force && key === loadedFor) return;
-    const same = loadedFor && loadedFor.split("|")[0] === String(act) && loadedFor.split("|")[3] === (viewCls || "");
+    const same = loadedFor && loadedFor.split("|")[0] === String(act);
     loadedFor = key;
     V = await (await fetch("/api/tree?act=" + act)).json();
-    await getMap(viewCls || V.cls);
+    await getMap(V.cls);
     draw();
     side();
     if (!same || !view) fit(); else setView(view);  // keep your zoom when only your points changed
   };
 
-  const own = () => !viewCls || viewCls === V.cls;
-  const shownAsc = () => viewAsc || (own() ? V.asc : null);
+  // always your own character: the class and ascendancy come from the game (the guide's until it says)
+  const own = () => true;
+  const shownAsc = () => V.asc;
   const clsOf = (name) => (MAP.classes || []).find((c) => c.name === name);
   const ascInfo = (id) => { for (const c of MAP.classes || []) for (const a of c.ascendancies) if (a.id === id) return { ...a, cls: c.name }; return null; };
   // a node as the shown ascendancy has it (Abyssal Lich renames some of Lich's)
@@ -162,45 +162,46 @@
     out.push(`<g>${low.join("")}</g><g>${top.join("")}</g>`);
     svg.innerHTML = out.join("");
     if (view) setView(view);
-    drawClassPicker();
+    drawHits();
   }
 
-  // ----- class and ascendancy picker -----
-  function drawClassPicker() {
-    const host = $("tree-class");
-    if (!host || !MAP) return;
-    const mineCls = V.cls, cur = shownAsc(), cls = clsOf(MAP.cls);
-    const runes = typeof SK_RUNES !== "undefined" ? SK_RUNES : "";
-    const opts = (MAP.classes || []).map((c) => `<option value="${esc(c.name)}"${c.name === MAP.cls ? " selected" : ""}>${esc(c.name)}${c.name === mineCls ? " (you)" : ""}</option>`).join("");
-    const ascs = (cls?.ascendancies || []).map((a) => {
-      const on = a.id === cur, you = own() && a.id === V.asc_own;
-      return `<button class="tc-asc ${on ? "on" : ""}" data-asc="${esc(a.id)}" title="${esc(a.name)}${you ? " (your ascendancy)" : ""}">
-        <span class="tp-asc-ico ${on ? "taken" : ""}"><span class="sk-halo" aria-hidden="true"></span>${on ? `<span class="sk-runes" aria-hidden="true">${runes}</span>` : ""}<img src="${ART(a.art)}" alt=""></span>
-        <span class="tc-name">${esc(a.name)}</span></button>`;
-    }).join("");
-    host.innerHTML = `<div class="tc-row"><span class="tc-lbl">Class</span><select id="tree-cls" class="tc-sel">${opts}</select></div>
-      <div class="tc-ascs">${ascs}</div>
-      ${own() ? "" : `<button class="tc-back" id="tree-back">Back to your tree</button>`}`;
-  }
-  document.addEventListener("change", async (e) => {
-    if (e.target.id !== "tree-cls") return;
-    const c = e.target.value;
-    viewCls = c === V.cls ? null : c;
-    viewAsc = null;
-    await loadTree(curAct("tree"), true);
-  });
-  document.addEventListener("click", async (e) => {
-    const b = e.target.closest(".tc-asc");
-    if (b && V) {
-      const id = b.dataset.asc;
-      viewAsc = own() && id === V.asc ? null : id;
-      draw();
-      // centre on the ascendancy's nodes: its art's point is off to one side of them
-      const pts = Object.values(V.nodes).filter((n) => n.ascendancy === id);
-      if (pts.length) zoomTo(pts.reduce((s, n) => s + n.x, 0) / pts.length, pts.reduce((s, n) => s + n.y, 0) / pts.length, 3600);
-      return;
+  // ----- search: find a node by name or stat, ring the hits, jump to one -----
+  let query = "";
+  const hits = () => {
+    const q = query.trim().toLowerCase();
+    if (q.length < 2 || !V?.nodes) return [];
+    return Object.entries(V.nodes).filter(([, n]) => n.t !== "start" && ((n.name || "").toLowerCase().includes(q)
+      || (n.stats || []).some((s) => s.toLowerCase().includes(q)))).map(([id, n]) => ({ id: +id, n }));
+  };
+  const kindRank = { keystone: 0, notable: 1, jewel: 2, ascstart: 3, attribute: 5, small: 4 };
+  function drawHits() {
+    svg.querySelector(".t-hits")?.remove();
+    const list = hits();
+    if (list.length) {
+      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      g.setAttribute("class", "t-hits");
+      g.setAttribute("pointer-events", "none");
+      g.innerHTML = list.map(({ n }) => `<circle cx="${n.x}" cy="${n.y}" r="${(R[n.t] || 26) + 22}" fill="none" stroke="#7cc7ff" stroke-width="10" opacity=".9"/>`).join("");
+      svg.appendChild(g);
     }
-    if (e.target.id === "tree-back") { viewCls = null; viewAsc = null; await loadTree(curAct("tree"), true); }
+    const box = $("tree-search-list");
+    if (!box) return;
+    const top = list.slice().sort((a, b) => (kindRank[a.n.t] ?? 9) - (kindRank[b.n.t] ?? 9)).slice(0, 8);
+    box.innerHTML = query.trim().length < 2 ? "" : !list.length ? `<div class="ts-none">Nothing matches</div>`
+      : `<div class="ts-count">${list.length} ${list.length === 1 ? "node" : "nodes"}</div>` + top.map(({ id, n }) => `<button class="ts-hit" data-focus="${id}">
+          <span class="tp-ico xs">${img(n.icon, n.name)}</span><span class="ts-txt"><b>${esc(n.name)}</b><i>${esc((n.stats || [])[0] || "")}</i></span></button>`).join("");
+  }
+  $("tree-search-btn")?.addEventListener("click", () => {
+    const wrap = $("tree-search");
+    const open = wrap.classList.toggle("open");
+    $("tree-search-btn").classList.toggle("on", open);
+    if (open) $("tree-search-in").focus();
+    else { query = ""; $("tree-search-in").value = ""; drawHits(); }
+  });
+  $("tree-search-in")?.addEventListener("input", (e) => { query = e.target.value; drawHits(); });
+  $("tree-search-in")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { const f = $("tree-search-list").querySelector("[data-focus]"); if (f) centerOn(+f.dataset.focus); }
+    if (e.key === "Escape") $("tree-search-btn").click();
   });
 
   // ----- pan and zoom -----
