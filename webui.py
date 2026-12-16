@@ -587,10 +587,28 @@ class App:
         return {"slot": slot, "cats": cats, "league": league, "level": level, "dps": dps, "cls": cls,
                 "weapon_class": weapon_class, "defence": defence}
 
+    EQ_KEY = {"Weapon 1": "mainHand", "Weapon 2": "offHand", "Helmet": "helmet", "Body Armour": "body", "Gloves": "gloves",
+              "Boots": "boots", "Ring 1": "leftRing", "Ring 2": "rightRing", "Amulet": "amulet", "Belt": "belt"}
+
+    def slot_values(self, slot: str) -> dict:
+        """{trade stat: {"have": your item's number, "guide": the guide item's number}} for one slot.
+        Your item is the last one read from the game; the guide's is for your act, or the latest act before it with one."""
+        worn = ((self.memsync.live or {}).get("gear") or {}).get(slot)
+        have = gearscore.trade_values(gearscore.lines_of(worn)) if worn else {}
+        here = int(self.watcher.state.get("act") or 1)
+        acts = sorted((self.guide_data().get("assets") or {}).get("acts", []), key=lambda a: -a.get("act", 0))
+        item = next(((a.get("equipment") or {}).get(self.EQ_KEY.get(slot, "")) for a in acts
+                     if a.get("act", 0) <= here and (a.get("equipment") or {}).get(self.EQ_KEY.get(slot, ""))), None)
+        guide = gearscore.trade_values(item.get("mods") or []) if item else {}
+        return {c: {"have": have.get(c), "guide": guide.get(c)} for c in set(have) | set(guide)}, (item or {}).get("name")
+
     def trade_plan(self, body: dict) -> dict:
         """The Gear page's starting filters for a slot and preset (poe2helper/trade.py)."""
         c = self._trade_ctx(body)
-        p = trade.plan(c["slot"], c["cats"], c["level"], c["dps"], c["cls"], c["weapon_class"], c["defence"], str(body.get("tier") or "cheap"))
+        values, guide_item = self.slot_values(c["slot"])
+        p = trade.plan(c["slot"], c["cats"], c["level"], c["dps"], c["cls"], c["weapon_class"], c["defence"],
+                       str(body.get("tier") or "cheap"), values)
+        p["guide_item"] = guide_item
         p["league"], p["weapon_class"], p["your_dps"] = c["league"], c["weapon_class"], round(c["dps"] * 1.1) if c["dps"] else None
         return p
 

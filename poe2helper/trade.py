@@ -40,10 +40,36 @@ STATS = {
     "melee": [("explicit.stat_9187492", lambda lv: 1)],
     "trap": [("explicit.stat_239953100", lambda lv: 1)],
     "spirit": [("explicit.stat_3981240776", lambda lv: 10), ("explicit.stat_2704225257", lambda lv: 10)],
+    # more stats you can add on the Gear page ("Add a stat"); None means any amount until you set one
+    "fire": [("pseudo.pseudo_total_fire_resistance", lambda lv: 10 + lv // 10)],
+    "cold": [("pseudo.pseudo_total_cold_resistance", lambda lv: 10 + lv // 10)],
+    "light": [("pseudo.pseudo_total_lightning_resistance", lambda lv: 10 + lv // 10)],
+    "chaos": [("pseudo.pseudo_total_chaos_resistance", lambda lv: 7)],
+    "evasion_flat": [("explicit.stat_2144192055", lambda lv: max(10, lv))],
+    "es": [("pseudo.pseudo_total_energy_shield", None)],
+    "armour": [("explicit.stat_809229260", None)],
+    "mana": [("pseudo.pseudo_total_mana", lambda lv: max(15, lv))],
+    "crit": [("explicit.stat_587431675", lambda lv: 10)],
+    "critdmg": [("explicit.stat_3556824919", lambda lv: 10)],
+    "dex": [("pseudo.pseudo_total_dexterity", lambda lv: 5 + lv // 5)],
+    "str": [("pseudo.pseudo_total_strength", lambda lv: 5 + lv // 5)],
+    "int": [("pseudo.pseudo_total_intelligence", lambda lv: 5 + lv // 5)],
+    "rarity": [("explicit.stat_3917489142", None)],
+    "accuracy": [("explicit.stat_803737631", None)],
+    "lifereg": [("explicit.stat_3325883026", None)],
+    "stun": [("explicit.stat_915769802", None)],
 }
+# the stats "Add a stat" offers, in this order
+EXTRA = ["fire", "cold", "light", "chaos", "life", "res", "move", "aspd", "evasion", "evasion_flat", "es", "armour", "spirit",
+         "mana", "crit", "critdmg", "phys", "lightning", "coldfire", "melee", "trap", "dex", "str", "int", "rarity", "accuracy",
+         "lifereg", "stun"]
 LABEL = {"life": "Life", "res": "Resistances", "move": "Movement speed", "aspd": "Attack speed", "evasion": "Evasion",
          "phys": "Physical damage", "lightning": "Lightning damage", "coldfire": "Cold or fire damage",
-         "melee": "Melee skill levels", "trap": "Trap skill levels", "spirit": "Spirit"}
+         "melee": "Melee skill levels", "trap": "Trap skill levels", "spirit": "Spirit",
+         "fire": "Fire resistance", "cold": "Cold resistance", "light": "Lightning resistance", "chaos": "Chaos resistance",
+         "evasion_flat": "Added evasion", "es": "Energy shield", "armour": "Added armour", "mana": "Mana", "crit": "Critical hit chance",
+         "critdmg": "Critical damage", "dex": "Dexterity", "str": "Strength", "int": "Intelligence", "rarity": "Item rarity",
+         "accuracy": "Accuracy", "lifereg": "Life regeneration", "stun": "Stun threshold"}
 CURRENCY = {"alch": "Alchemy", "exalted": "Exalted", "chaos": "Chaos", "divine": "Divine", "aug": "Augmentation",
             "transmute": "Transmutation", "regal": "Regal", "vaal": "Vaal", "annul": "Annulment", "mirror": "Mirror"}
 
@@ -98,6 +124,10 @@ TIERS = {
               "note": "Higher rolls and more of the stats. A real upgrade for a bit more currency."},
     "top": {"label": "Top tier", "stat": 2.4, "dps": 1.8, "count": 99,
             "note": "High rolls on every stat the guide wants. For when you have currency to spend."},
+    "beat": {"label": "Better than mine", "stat": 1.0, "dps": 1.15, "count": 2,
+             "note": "A bit more of each stat than the item you wear."},
+    "guide": {"label": "Like the guide's item", "stat": 1.0, "dps": 1.1, "count": 3,
+              "note": "The stats on the guide's own item, with a little room for lower rolls."},
 }
 WEAPON_DPS = [("dps", "Damage per second", True), ("pdps", "Physical damage per second", False),
               ("edps", "Elemental damage per second", False)]
@@ -115,7 +145,7 @@ def _category(slot: str, weapon_class: str) -> str:
 
 
 def plan(slot: str, cats: list[str], level: int, min_dps: float | None = None, cls: str = "",
-         weapon_class: str = "", defence: str = "", tier: str = "cheap") -> dict:
+         weapon_class: str = "", defence: str = "", tier: str = "cheap", values: dict | None = None) -> dict:
     """The starting filters for a slot and preset, for the Gear page to show and let you change:
     {category, tier, rows:[{cat, label, min, on}], count, level_max, defence, defence_label}.
     Weapons filter on damage per second (which already counts their damage and speed mods)."""
@@ -139,10 +169,29 @@ def plan(slot: str, cats: list[str], level: int, min_dps: float | None = None, c
             if c == "move" and mn:  # boots roll movement speed in steps of 5, up to 30
                 mn = min(30, 5 * round(mn / 5))
             rows.append({"cat": c, "label": LABEL[c], "min": mn, "on": True})
+    # your item's and the guide item's number for each stat: {cat: {"have": n, "guide": n}}
+    values = values or {}
+    if not cat.startswith("weapon") and tier == "guide":
+        # the guide item's stats, at 80% for lower rolls; a stat its item doesn't have is switched off
+        for c in sorted({c for c, v in values.items() if v.get("guide")} - {r["cat"] for r in rows}, key=lambda c: EXTRA.index(c) if c in EXTRA else 99):
+            rows.append({"cat": c, "label": LABEL.get(c, c), "min": None, "on": True})
+        for r in rows:
+            g = (values.get(r["cat"]) or {}).get("guide")
+            r["on"], r["min"] = bool(g), max(1, int(g * 0.8)) if g else r["min"]
+    elif not cat.startswith("weapon") and tier == "beat":
+        for r in rows:  # a bit more than yours: +15%, at least the cheap minimum for a stat you lack
+            h = (values.get(r["cat"]) or {}).get("have") or 0
+            if h:
+                r["min"] = max(r["min"] or 0, int(h * 1.15) + 1)
+    for r in rows:
+        v = values.get(r["cat"]) or {}
+        r["have"], r["guide"] = v.get("have"), v.get("guide")
     n_on = sum(1 for r in rows if r["on"] and r["cat"] in STATS)
     d = "ev" if "evasion" in cats else CLASS_DEFENCE.get(cls) or defence
     armour = cat in ("armour.helmet", "armour.chest", "armour.gloves", "armour.boots")
-    return {"category": cat, "tier": tier if tier in TIERS else "cheap", "tiers": TIERS, "rows": rows,
+    extra = [{"cat": c, "label": LABEL[c], "have": (values.get(c) or {}).get("have"), "guide": (values.get(c) or {}).get("guide")}
+             for c in EXTRA if c in STATS and c not in {r["cat"] for r in rows}]
+    return {"category": cat, "tier": tier if tier in TIERS else "cheap", "tiers": TIERS, "rows": rows, "extra": extra,
             "count": min(t["count"], n_on) if n_on else 0, "level_max": level,
             "defence": d if armour else None, "defence_label": DEFENCE_LABEL.get(d) if armour else None}
 

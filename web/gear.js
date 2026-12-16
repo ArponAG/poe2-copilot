@@ -504,6 +504,15 @@ async function openTrade(p) {
   else w?.close();
   return r;
 }
+// your item's and the guide item's number next to a stat
+function trVals(r) {
+  if (r.have == null && r.guide == null) return "";
+  return `<small class="g-tr-vals">You ${r.have ?? 0}${r.guide != null ? ` · Guide ${r.guide}` : ""}</small>`;
+}
+function trAddGroup(label, list) {
+  return list.length ? `<optgroup label="${esc(label)}">${list.map((x) => `<option value="${x.cat}">${esc(x.label)}${x.have != null || x.guide != null
+    ? ` (${[x.have != null ? `you ${x.have}` : "", x.guide != null ? `guide ${x.guide}` : ""].filter(Boolean).join(", ")})` : ""}</option>`).join("")}</optgroup>` : "";
+}
 function drawTrade() {
   const box = $("g-trade");
   if (!box || !S) return;
@@ -525,11 +534,15 @@ function drawTrade() {
       <b>${esc(t.label)}</b><span>${esc(t.note)}</span></button>`).join("")}</div>
     <div class="g-tr-grid">
       <div class="g-tr-box">
-        <div class="g-k">${sl.weapon ? "Damage" : "Stats the guide wants"}</div>
+        <div class="g-k">${sl.weapon ? "Damage" : p.tier === "guide" && p.guide_item ? `Stats on the guide's ${esc(p.guide_item)}` : "Stats the guide wants"}</div>
         ${p.rows.map((r, i) => `<label class="g-tr-row ${r.on ? "" : "off"}">
           <input type="checkbox" data-tr-on="${i}" ${r.on ? "checked" : ""}>
-          <span class="g-tr-dot ${CAT_CLS[r.cat] || ""}"></span><span class="g-tr-l">${esc(r.label)}</span>
+          <span class="g-tr-dot ${CAT_CLS[r.cat] || ""}"></span><span class="g-tr-l">${esc(r.label)}${trVals(r)}</span>
           <span class="g-tr-min">at least <input type="number" min="0" step="1" data-tr-min="${i}" value="${r.min ?? ""}" placeholder="any"></span></label>`).join("")}
+        ${(p.extra || []).length ? `<select class="g-tr-add" data-tr-add title="Search for another stat too">
+          <option value="">+ Add a stat</option>
+          ${trAddGroup("On your item or the guide's", p.extra.filter((x) => x.have != null || x.guide != null))}
+          ${trAddGroup("More stats", p.extra.filter((x) => x.have == null && x.guide == null))}</select>` : ""}
         ${p.defence_label ? `<label class="g-tr-row ${p.useDefence === false ? "off" : ""}"><input type="checkbox" data-tr-def ${p.useDefence === false ? "" : "checked"}>
           <span class="g-tr-dot eva"></span><span class="g-tr-l">${esc(p.defence_label)} base</span><span class="g-tr-min hint">for your class</span></label>` : ""}
         ${statRows.length > 1 ? `<div class="g-tr-count">Must have at least <select data-tr-count>${Array.from({ length: Math.max(1, nOn) }, (_, i) => i + 1).map((n) =>
@@ -576,6 +589,12 @@ document.addEventListener("change", (e) => {
   const el = e.target, sl = trSlot(), p = trPlans[sl.pob];
   if (el.id === "g-tr-league") { tradeLeague = el.value; localStorage.setItem("tradeLeague", tradeLeague); drawTrade(); return; }
   if (!p || !el.closest("#g-trade")) return;
+  if (el.dataset.trAdd != null) {
+    const x = (p.extra || []).find((e) => e.cat === el.value);
+    if (x) { p.rows.push({ ...x, min: null, on: true }); p.extra = p.extra.filter((e) => e !== x); }
+    drawTrade();
+    return;
+  }
   if (el.dataset.trOn != null) p.rows[+el.dataset.trOn].on = el.checked;
   else if (el.dataset.trMin != null) p.rows[+el.dataset.trMin].min = el.value === "" ? null : +el.value;
   else if (el.dataset.trDef != null) p.useDefence = el.checked;

@@ -40,6 +40,16 @@ MEASURE = {
     "lightning_flat": ("Added lightning damage (average)", "", [(r"Adds (\d+) to (\d+) Lightning Damage", 0.5)]),
     "coldfire_flat": ("Added cold or fire damage (average)", "", [(r"Adds (\d+) to (\d+) (?:Cold|Fire) Damage", 0.5)]),
     "crit": ("Critical hit chance", "%", [(r"(\d+)% increased Critical Hit Chance", 1)]),
+    "critdmg": ("Critical damage", "%", [(r"(\d+)% increased Critical Damage Bonus", 1)]),
+    "mana": ("Mana", "", [(r"\+(\d+) to maximum Mana", 1)]),
+    "es": ("Energy shield", "", [(r"\+(\d+) to maximum Energy Shield", 1)]),
+    "armour_flat": ("Added armour", "", [(r"\+(\d+) to Armour", 1)]),
+    "dex": ("Dexterity", "", [(r"\+(\d+) to Dexterity", 1), (r"\+(\d+) to all Attributes", 1), (r"\+(\d+) to Strength and Dexterity", 1), (r"\+(\d+) to Dexterity and Intelligence", 1)]),
+    "str": ("Strength", "", [(r"\+(\d+) to Strength", 1), (r"\+(\d+) to all Attributes", 1), (r"\+(\d+) to Strength and \w+", 1)]),
+    "int": ("Intelligence", "", [(r"\+(\d+) to Intelligence", 1), (r"\+(\d+) to all Attributes", 1), (r"\+(\d+) to \w+ and Intelligence", 1)]),
+    "accuracy": ("Accuracy", "", [(r"\+(\d+) to Accuracy Rating", 1)]),
+    "lifereg": ("Life regeneration", "", [(r"([\d.]+) Life Regeneration per second", 1)]),
+    "stun": ("Stun threshold", "", [(r"\+(\d+) to Stun Threshold", 1)]),
     "rarity": ("Rarity of items found", "%", [(r"(\d+)% increased Rarity of Items found", 1)]),
 }
 _RX = {k: [(re.compile(rx, re.I), m) for rx, m in v[2]] for k, v in MEASURE.items()}
@@ -48,6 +58,26 @@ _RX = {k: [(re.compile(rx, re.I), m) for rx, m in v[2]] for k, v in MEASURE.item
 FAMILY = {"life": ["life"], "res": ["fire", "cold", "lightning"], "move": ["move"], "aspd": ["aspd"],
           "evasion": ["evasion_pct", "evasion_flat"], "melee": ["melee"], "trap": ["trap"], "spirit": ["spirit"],
           "phys": ["phys_flat", "phys_pct"], "lightning": ["lightning_flat"], "coldfire": ["coldfire_flat"]}
+
+
+# a trade stat (trade.STATS) -> the numbers above that make it up
+TRADE_KEYS = {"life": ["life"], "res": ["fire", "cold", "lightning"], "fire": ["fire"], "cold": ["cold"], "light": ["lightning"],
+              "chaos": ["chaos"], "move": ["move"], "aspd": ["aspd"], "evasion": ["evasion_pct"], "evasion_flat": ["evasion_flat"],
+              "es": ["es"], "armour": ["armour_flat"], "spirit": ["spirit"], "mana": ["mana"], "crit": ["crit"], "critdmg": ["critdmg"],
+              "phys": ["phys_flat"], "lightning": ["lightning_flat"], "coldfire": ["coldfire_flat"], "melee": ["melee"], "trap": ["trap"],
+              "dex": ["dex"], "str": ["str"], "int": ["int"], "rarity": ["rarity"], "accuracy": ["accuracy"], "lifereg": ["lifereg"],
+              "stun": ["stun"]}
+
+
+def trade_values(lines: list[str]) -> dict[str, float]:
+    """An item's number for each trade stat it has, from its mod lines: {"life": 49, "res": 15, ...}."""
+    nums = measure(lines)
+    out = {}
+    for cat, keys in TRADE_KEYS.items():
+        v = round(sum(nums.get(k, 0) for k in keys), 1)
+        if v:
+            out[cat] = int(v) if v == int(v) else v
+    return out
 
 
 def lines_of(item: dict) -> list[str]:
