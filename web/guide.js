@@ -116,7 +116,7 @@ async function drawRoad() {
       <span class="gd-ac-top"><b>Act ${a.act}</b>${state === "cur" ? `<span class="gd-here">You are here</span>` : state === "past" ? `<span class="gd-done">Done</span>` : ""}</span>
       <span class="gd-ac-lv">${esc(actLevels(a))}</span>
       <span class="bp-track"><i style="width:${Math.round(f * 100)}%" class="${f >= 1 ? "full" : ""}"></i></span>
-      <span class="gd-ac-meta">${empty ? "Not written yet" : `${st.length} steps · ${a.gems.length} skills`}</span>
+      <span class="gd-ac-meta">${empty ? "Not written yet" : `${st.length} step${st.length === 1 ? "" : "s"} · ${a.gems.length} skills`}</span>
     </button>`;
   }).join("");
   drawActDetail(open);

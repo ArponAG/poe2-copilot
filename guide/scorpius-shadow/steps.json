@@ -384,27 +384,6 @@
      "short": "Skinning Knives"
     },
     {
-     "id": "a2-whispers",
-     "kind": "gem",
-     "text": "Cut Whispers of the Damned with your first level 5 skill gem. It's a warcry and doesn't break Stealth",
-     "gem": "Whispers of the Damned",
-     "short": "Cut Whispers"
-    },
-    {
-     "id": "a2-shadow-extraction",
-     "kind": "gem",
-     "text": "Cut Shadow Extraction with your first level 7 skill gem",
-     "gem": "Shadow Extraction",
-     "short": "Cut Shadow Extraction"
-    },
-    {
-     "id": "a2-shadow-assault",
-     "kind": "gem",
-     "text": "Cut Shadow Assault when you have a spare skill gem",
-     "gem": "Shadow Assault",
-     "short": "Cut Shadow Assault"
-    },
-    {
      "id": "a2-ascendancy-1",
      "kind": "ascendancy",
      "text": "Do your first Assassin ascendancy as soon as it's available",
@@ -606,6 +585,13 @@
      "short": "Obsidian Daggers"
     },
     {
+     "id": "a3-shadow-assault",
+     "kind": "gem",
+     "gem": "Shadow Assault",
+     "text": "Cut Shadow Assault for bosses. It replaces Viper Strike from act 3 on",
+     "short": "Cut Shadow Assault"
+    },
+    {
      "id": "a3-grim-bargain",
      "kind": "gem",
      "text": "Cut Grim Bargain with the spirit gem from the Azak Bog boss. Crits now give Darkness",
@@ -618,7 +604,7 @@
     {
      "id": "a3-lesser-jeweller",
      "kind": "gear",
-     "text": "Use Lesser Jeweller's Orbs on Blade of Night first, then Ethereal Knives",
+     "text": "Use Lesser Jeweller's Orbs on Blade of Night first, then Ethereal Knives, then Shadow Assault",
      "short": "Lesser Jeweller's"
     },
     {
@@ -845,25 +831,9 @@
      "short": "Phantom Kris"
     },
     {
-     "id": "a4-eclipse",
-     "kind": "gem",
-     "text": "Keep an uncut skill gem ready for Eclipse (unlocks around level 52)",
-     "gem": "Eclipse",
-     "trigger": {
-      "level": 50
-     },
-     "short": "Save a gem for Eclipse"
-    },
-    {
-     "id": "a4-second-spirit",
-     "kind": "gem",
-     "text": "Cut a second spirit gem (the guide hasn't picked one yet)",
-     "short": "Second spirit gem"
-    },
-    {
      "id": "a4-greater-jeweller",
      "kind": "gear",
-     "text": "Use Greater Jeweller's Orbs on Blade of Night and Ethereal Knives",
+     "text": "Use Greater Jeweller's Orbs on Blade of Night first, then Shadow Assault",
      "short": "Greater Jeweller's"
     }
    ],
@@ -976,11 +946,43 @@
    "zones": [],
    "steps": [
     {
-     "id": "a5-auto-nightmare",
+     "id": "a5-eclipse",
+     "kind": "gem",
+     "gem": "Eclipse",
+     "trigger": {
+      "level": 52
+     },
+     "text": "Cut Eclipse at level 52. From here you can drop Duplicity and Ethereal Knives",
+     "short": "Cut Eclipse"
+    },
+    {
+     "id": "a5-nightmare",
      "kind": "gem",
      "gem": "Nightmare",
-     "text": "Get Nightmare. The guide uses it from act 5",
-     "short": "Get Nightmare"
+     "text": "Cut Nightmare. It applies Impale on bosses by itself",
+     "short": "Cut Nightmare"
+    },
+    {
+     "id": "a5-jagged-edge",
+     "kind": "gem",
+     "gem": "Jagged Edge",
+     "text": "Socket Jagged Edge again as your second spirit gem, next to Grim Bargain",
+     "short": "Jagged Edge back in"
+    },
+    {
+     "id": "a5-parrying-dagger",
+     "kind": "gear",
+     "trigger": {
+      "level": 54
+     },
+     "text": "Upgrade to Parrying Daggers around level 54",
+     "short": "Parrying Daggers"
+    },
+    {
+     "id": "a5-greater-jeweller",
+     "kind": "gear",
+     "text": "Use Greater Jeweller's Orbs on Blade of Night first, then Shadow Assault",
+     "short": "Greater Jeweller's"
     }
    ],
    "gems": [
@@ -1088,7 +1090,17 @@
     null
    ],
    "zones": [],
-   "steps": [],
+   "steps": [
+    {
+     "id": "a6-cinquedea",
+     "kind": "gear",
+     "trigger": {
+      "level": 61
+     },
+     "text": "Upgrade to Cinquedeas around level 61",
+     "short": "Cinquedeas"
+    }
+   ],
    "gems": [
     {
      "skill": "Shroud",
