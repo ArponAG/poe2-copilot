@@ -136,7 +136,8 @@ class App:
         or you hold an ascendancy node for the first ascendancy."""
         if step.get("gem"):
             from poe2helper.granted import node_taken
-            return step["gem"] in self.owned.gems or node_taken(step["gem"], self.owned.nodes, self.tree)
+            in_bag = {g["name"] for g in ((self.memsync.live or {}).get("bag_gems") or [])}  # cut, not socketed yet
+            return step["gem"] in self.owned.gems or step["gem"] in in_bag or node_taken(step["gem"], self.owned.nodes, self.tree)
         if step.get("kind") == "ascendancy" and "first" in step.get("text", "").lower():
             return any(self.tree.is_ascendancy(n) for n in self.owned.nodes)
         if step.get("kind") == "gear":

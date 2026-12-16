@@ -170,6 +170,14 @@ function actionRow(a) {
       + `<ol class="gp cut-list">${a.moves.map((m, i) => `${i ? '<li class="gp-arrow" aria-hidden="true">&rsaquo;</li>' : ""}<li class="gp-step ${i === 0 ? "next" : ""}"><span class="gp-n">${i + 1}</span><span class="alt-pair">${pairArt(m.to, m.name)}</span><span class="gp-t"><b>${esc(m.name)}</b><small>to ${esc(m.to)}</small></span></li>`).join("")}</ol>`;
     if (a.keeps?.length) sub += ` Take ${a.keeps.map((k) => `<b>${esc(k.name)}</b> out and keep it for ${esc(k.for)}`).join(", ")}. You don't have ${a.keeps.length > 1 ? "those skills" : "it"} yet.`;
   }
+  else if (a.kind === "socket_gem") {  // cut already, sitting in your bag
+    what = `<span class="sa-bag">${HW_ICON.bag || ""}</span>${ARROW}${hexGem(a.gem, null, "new")}`;
+    sub = esc(a.detail);
+  }
+  else if (a.kind === "socket_support") {
+    what = `<span class="sa-bag">${HW_ICON.bag || ""}</span>${ARROW}<span class="sa-pair">${pairArt(a.for, a.support)}</span>`;
+    sub = esc(a.detail);
+  }
   else if (a.kind === "ascendancy") {
     what = `<span class="sa-asc">${hexGem(a.icon.name, null, "")}<i>${KIND_SVG.ascendancy}</i></span>`;
     title = esc(a.title);
@@ -193,7 +201,7 @@ function actionRow(a) {
 }
 
 function drawActions() {
-  const acts = (S.actions || []).filter((a) => ["ascendancy", "cut_gem", "level_gem", "cut_support", "swap_support", "drop_skill"].includes(a.kind));
+  const acts = (S.actions || []).filter((a) => ["ascendancy", "socket_gem", "socket_support", "cut_gem", "level_gem", "cut_support", "swap_support", "drop_skill"].includes(a.kind));
   // order: what your uncut gems do first, then swaps, then old skills to remove
   const later = (a) => (a.kind === "swap_support" ? 1 : a.kind === "drop_skill" ? 2 : 0);
   acts.sort((a, b) => later(a) - later(b));

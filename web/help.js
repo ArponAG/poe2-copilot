@@ -8,6 +8,7 @@ const HW_ICON = {
   done: '<svg viewBox="0 0 20 20"><path d="M4 10l4 4 8-8"/></svg>',
   skills: '<svg viewBox="0 0 20 20"><path d="M10 2l6 4v8l-6 4-6-4V6z"/></svg>',
   town: '<svg viewBox="0 0 20 20"><path d="M3 17h14M4 17V9l6-5 6 5v8M8 17v-4h4v4"/></svg>',
+  bag: '<svg viewBox="0 0 20 20"><path d="M5 7h10l1 10H4zM7.5 7V5.5a2.5 2.5 0 015 0V7"/></svg>',
 };
 const key = (k) => `<kbd class="hw-key">${k}</kbd>`;
 
@@ -99,6 +100,11 @@ function howTo(a) {
         .concat((a.keeps || []).map((k) => drag(`Drag ${k.name} out of ${a.gem} into your bag. It goes in ${k.for} later`)));
       return [skills, ...mv, drag(`Drag ${a.gem} out of its slot and into your bag`), done("Its button on your skill bar is free for a new skill")];
     }
+    case "socket_gem":
+      return [{ ico: key("I"), text: "Open your bag" }, skills, drag(`Drag ${a.gem} from your bag into a free skill slot`), done("Put it on your skill bar")];
+    case "socket_support":
+      if (!a.ready) return [];
+      return [{ ico: key("I"), text: "Open your bag" }, skills, drag(`Drag ${a.support} from your bag onto ${a.for}`), done(`It sits in ${a.for}'s free socket`)];
     case "ascendancy": {
       const sk = a.icon?.name;
       if (/^Socket /.test(a.title)) return [skills, drag(`Drag ${sk} from your skills list into a free slot`), done("Put it on your skill bar")];

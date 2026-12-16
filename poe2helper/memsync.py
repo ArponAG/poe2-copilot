@@ -90,6 +90,9 @@ class MemSync:
                 "flasks": [x.get("base") for x in gear.get("Flasks", [])] if isinstance(gear.get("Flasks"), list) else [],
                 # gear you carry but don't wear, for the "equip or sell" check (poe2helper/bagcheck.py)
                 "bag_gear": [it for it in bag if GEAR_PATH.search(it["path"])],
+                # cut gems you carry but haven't socketed (a Grim Bargain you cut, a support you took out)
+                "bag_gems": [{"name": it["base"], "kind": "support" if "/SupportGem" in it["path"] else "skill"}
+                             for it in bag if re.search(r"/(SkillGem|SupportGem)", it["path"]) and "Uncut" not in it["path"]],
                 # gear in stash tabs you've opened (remembered across restarts in data/stash_seen.json)
                 "stash_gear": [dict(it, tab=iid, seen_at=t["seen_at"]) for iid, t in self.stash.items() for it in t["items"] if not it.get("uncut")],
                 "stash_uncut": self._stash_uncut(),
@@ -173,7 +176,7 @@ class MemSync:
             return False
         self.live = {**self._live, "read_at": self.status["read_at"]}
         sig = json.dumps([b.level, sorted(b.nodes), [(s.actives, s.supports) for s in b.skills], b.items,
-                          self._live["uncut"], self._live["gem_levels"], self._live.get("gem_sockets"), self._live["bag_gear"]], sort_keys=True)
+                          self._live["uncut"], self._live["gem_levels"], self._live.get("gem_sockets"), self._live["bag_gear"], self._live.get("bag_gems")], sort_keys=True)
         if not force and sig == self.last_sig:
             return False
         first = self.last_sig is None

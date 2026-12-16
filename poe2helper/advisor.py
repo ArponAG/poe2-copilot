@@ -153,6 +153,22 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
                         "icon": {"type": "skill", "name": g["skill"]}, "node": info["node"],
                         "why": _why_cut(guide, g["skill"]), "unsure": False})
 
+    # ---- cut gems in your bag: socket them instead of cutting another
+    bag_skills = {g["name"] for g in live.get("bag_gems") or [] if g["kind"] == "skill"}
+    bag_sups = [g["name"] for g in live.get("bag_gems") or [] if g["kind"] == "support"]
+    spirit_all = set(tiers().get("spirit", {}))
+    for g in cur["gems"]:
+        sk = g["skill"]
+        if sk in bag_skills and sk not in owned.gems:
+            detail = f"{sk} is in your bag, already cut. Put it on a free skill button."
+            if sk in spirit_all:  # a spirit gem: the one the guide stopped using makes room
+                old = [x for x in sorted(owned.gems) if x in spirit_all and x not in {y["skill"] for y in cur["gems"]}]
+                if old:
+                    detail += f" If you're short on spirit, take out {old[0]}. The guide swaps it for {sk} here."
+            out.append({"id": f"socket-{sk.lower().replace(' ', '-')}", "kind": "socket_gem", "title": f"Socket {sk}",
+                        "detail": detail, "icon": {"type": "skill", "name": sk}, "gem": sk, "spirit": sk in spirit_all,
+                        "why": _why_cut(guide, sk), "unsure": False})
+
     # ---- uncut skill gems in your bag: a new guide gem if one fits, else level up a gem you have
     order = _guide_gem_order(guide, act)
     levels = dict(live.get("gem_levels") or {})
@@ -170,7 +186,7 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
         lv = u["level"] or 1
         spirit = u["kind"] == "spirit"
         same = lambda g: (g in tiers().get("spirit", {})) == spirit
-        wanted = [(g, a) for g, a in order if g not in owned.gems and g not in taken_new and same(g)]
+        wanted = [(g, a) for g, a in order if g not in owned.gems and g not in bag_skills and g not in taken_new and same(g)]
         fits = [(g, a) for g, a in wanted if (tier_of(g, "skill") or 99) <= lv]
         blocked = [(g, a) for g, a in wanted if (tier_of(g, "skill") or 0) > lv]
         count = f"{u['count']} x " if u["count"] > 1 else ""
@@ -244,9 +260,29 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
         if homes:
             moves[key] = homes[0]
 
+    # ---- cut supports in your bag: where the guide wants them, if that skill has a free socket
+    placed = set()
+    for sup in bag_sups:
+        homes = [s for s, gg in act_gems.items() if sup in gg["supports"] and f"{s}/{sup}" not in owned.supports and (s, sup) not in placed]
+        homes.sort(key=lambda s: (s not in owned.gems, open_slots(s) <= 0))
+        if not homes:
+            continue
+        h = homes[0]
+        placed.add((h, sup))
+        if h in owned.gems and open_slots(h) > 0:
+            title, detail = f"Put {sup} in {h}", f"{sup} is in your bag. {h} has a free socket for it."
+        elif h in owned.gems:
+            title, detail = f"Keep {sup} for {h}", f"{sup} is in your bag. Every socket on {h} is full, so add one with a Lesser Jeweller's Orb first."
+        else:
+            title, detail = f"Keep {sup} for {h}", f"{sup} is in your bag. It goes in {h}, which you don't have yet."
+        out.append({"id": f"bag-sup-{sup.lower().replace(' ', '-')}", "kind": "socket_support", "title": title, "detail": detail,
+                    "icon": {"type": "support", "name": sup}, "for": h, "support": sup,
+                    "ready": h in owned.gems and open_slots(h) > 0, "unsure": False})
+
     # ---- uncut support gems
     sup_next = [x for x in gap["gem_plan"]["get_next"] if x["kind"] == "support"
-                and not any(k.split("/", 1)[1] == x["name"] and h == x["for"] for k, h in moves.items())]
+                and not any(k.split("/", 1)[1] == x["name"] and h == x["for"] for k, h in moves.items())
+                and (x["for"], x["name"]) not in placed]
     # lowest level first, so higher uncut gems stay free for supports that need them;
     # each uncut gem takes its own support, so two gems never point at the same one
     taken = set()
@@ -419,8 +455,9 @@ def wishlist(guide: dict, act: int, owned, gap: dict, live: dict) -> list[dict]:
     order = _guide_gem_order(guide, act)
     levels = dict(live.get("gem_levels") or {})
     spirit_names = tiers().get("spirit", {})
-    wanted = [g for g, _ in order if g not in owned.gems and g not in spirit_names]
-    wanted_sp = [g for g, _ in order if g not in owned.gems and g in spirit_names]
+    in_bag = {g["name"] for g in live.get("bag_gems") or []}  # cut already, just not socketed
+    wanted = [g for g, _ in order if g not in owned.gems and g not in in_bag and g not in spirit_names]
+    wanted_sp = [g for g, _ in order if g not in owned.gems and g not in in_bag and g in spirit_names]
     # skill: the next new guide gem; spirit gems come from uncut spirit gems, so they get their own row
     if wanted:
         g = wanted[0]
