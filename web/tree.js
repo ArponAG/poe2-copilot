@@ -352,7 +352,17 @@
     $("tree-panel-btn").classList.toggle("on", localStorage.getItem("treePanel") !== "off");
     panel.innerHTML = drawTop(have, total) + drawNext() + drawAsc() + drawGoal() + drawWarn() + drawLater() + drawFoot();
     drawJourney();
+    fitPanel();
   }
+
+  // the panel ends the same 16px above the bottom strip as it starts below the top bar
+  function fitPanel() {
+    const panel = $("tree-panel"), strip = $("tree-notables").querySelector(".pp");
+    const stage = box.getBoundingClientRect(), top = panel.getBoundingClientRect().top;
+    const floor = strip ? strip.getBoundingClientRect().top : stage.bottom;
+    panel.style.maxHeight = Math.max(160, floor - 16 - top) + "px";
+  }
+  window.addEventListener("resize", () => { if (V && document.querySelector("#page-tree.active")) fitPanel(); });
 
   // numbers in a stat line in gold, so "16% increased Damage" reads at a glance
   const statHtml = (t) => String(t).split(/([+-]?\d+(?:\.\d+)?%?)/).map((p, i) => i % 2 ? `<em>${esc(p)}</em>` : esc(p)).join("");

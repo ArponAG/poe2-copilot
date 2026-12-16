@@ -169,11 +169,11 @@ p.line { margin: 0 0 6px; }
 
 /* ---------- thin custom scrollbars ---------- */
 /* Chrome and Edge ignore the ::-webkit-scrollbar rules once scrollbar-width is set, so that's only for Firefox */
-@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.12) transparent; } }
-::-webkit-scrollbar { width: 4px; height: 4px; }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.06) transparent; } }
+::-webkit-scrollbar { width: 3px; height: 3px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,.08); border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.18); }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,.045); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.12); }
 ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-button { display: none; }
 .miss-row img, .miss-row .ph { width: 30px; height: 30px; border-radius: 6px; }
