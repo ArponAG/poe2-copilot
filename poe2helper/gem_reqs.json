@@ -1,0 +1,3553 @@
+{
+"level_req": [
+0,
+3,
+6,
+10,
+14,
+18,
+22,
+26,
+31,
+36,
+41,
+46,
+52,
+58,
+64,
+66,
+72,
+78,
+84,
+90
+],
+"gems": {
+"Abiding Hex": {
+"int": 100
+},
+"Abundant Remnants I": {
+"int": 100
+},
+"Abundant Remnants II": {
+"int": 100
+},
+"Abyssal Apparition": {},
+"Accelerated Growth": {
+"int": 100
+},
+"Acidic Concoction": {},
+"Acrimony": {
+"int": 100
+},
+"Acute Affliction": {
+"dex": 100
+},
+"Adhesive Grenades I": {
+"dex": 100
+},
+"Adhesive Grenades II": {
+"dex": 100
+},
+"Admixture": {
+"dex": 100
+},
+"Advancing Storm": {
+"int": 100
+},
+"Aftershock I": {
+"str": 100
+},
+"Aftershock II": {
+"str": 100
+},
+"Ahn's Citadel": {
+"int": 100
+},
+"Ahuana's Aid": {
+"str": 100
+},
+"Ailith's Chimes": {
+"dex": 100
+},
+"Alchemist's Boon": {
+"dex": 100
+},
+"Align Fate": {},
+"Alignment I": {
+"dex": 100
+},
+"Alignment II": {
+"dex": 100
+},
+"Alignment III": {
+"dex": 100
+},
+"Amanamu's Tithe": {
+"str": 100
+},
+"Ambrosia I": {
+"int": 100
+},
+"Ambrosia II": {
+"int": 100
+},
+"Ammo Conservation I": {
+"dex": 100
+},
+"Ammo Conservation II": {
+"dex": 100
+},
+"Amplification": {
+"dex": 100
+},
+"Ancestral Advantage": {
+"str": 100
+},
+"Ancestral Aid": {
+"str": 100
+},
+"Ancestral Call I": {
+"str": 100
+},
+"Ancestral Call II": {
+"str": 100
+},
+"Ancestral Crescendo": {
+"int": 100
+},
+"Ancestral Cry": {
+"str": 100
+},
+"Ancestral Inferno": {
+"str": 100
+},
+"Ancestral Spirits": {},
+"Ancestral Warrior Totem": {
+"str": 100
+},
+"Anchor Drop": {
+"str": 100
+},
+"Animus Exchange": {},
+"Animus Splinters": {},
+"Apocalypse": {},
+"Arakaali's Lust": {
+"dex": 100
+},
+"Arbiter's Ignition": {
+"int": 100
+},
+"Arbiter's Reach": {
+"levels": [
+0
+]
+},
+"Arc": {
+"int": 100
+},
+"Arcane Parry": {
+"str": 50,
+"dex": 50
+},
+"Arcane Surge": {
+"int": 100
+},
+"Archmage": {
+"int": 100
+},
+"Archon of Chayula": {},
+"Arctic Armour": {
+"int": 100
+},
+"Arctic Cyclone": {
+"str": 50,
+"dex": 50
+},
+"Arctic Howl": {
+"str": 50,
+"int": 50
+},
+"Arctic Tomb": {},
+"Arjun's Medal": {
+"dex": 100
+},
+"Armour Break": {
+"str": 100
+},
+"Armour Break II": {
+"str": 100
+},
+"Armour Break III": {
+"str": 100
+},
+"Armour Breaker": {
+"str": 100
+},
+"Armour Demolisher I": {
+"str": 100
+},
+"Armour Demolisher II": {
+"str": 100
+},
+"Armour Explosion": {
+"str": 100
+},
+"Armour Implosion": {
+"str": 100
+},
+"Armour Piercing Rounds": {
+"str": 50,
+"dex": 50
+},
+"Arms Length": {
+"str": 100
+},
+"Arohongui's Bloodmoon": {
+"int": 100
+},
+"Artillery Ballista": {
+"str": 50,
+"dex": 50
+},
+"Assassin's Mark": {},
+"Astral Projection": {
+"int": 100
+},
+"Atalui's Bloodletting": {
+"str": 100
+},
+"Atmospheric Mana": {
+"int": 100
+},
+"Attrition": {
+"str": 50,
+"dex": 50
+},
+"Atziri's Allure": {
+"int": 100
+},
+"Atziri's Communion": {
+"int": 100
+},
+"Atziri's Impatience": {
+"dex": 100
+},
+"Auto Reload": {
+"str": 100
+},
+"Avowed Inexorable Critical": {
+"int": 100
+},
+"Azmerian Swarms": {},
+"Azmerian Wolf": {},
+"Ball Lightning": {
+"int": 100
+},
+"Ballistics": {
+"dex": 100
+},
+"Barbs I": {
+"str": 100
+},
+"Barbs II": {
+"str": 100
+},
+"Barbs III": {
+"str": 100
+},
+"Barkskin": {
+"str": 50,
+"int": 50
+},
+"Barrage": {
+"dex": 100
+},
+"Barrier Invocation": {
+"dex": 50,
+"int": 50
+},
+"Bastion of Light": {},
+"Battershout": {
+"str": 100
+},
+"Batwing Brume": {},
+"Beetle Swarm": {},
+"Beguiling Shades": {
+"int": 100
+},
+"Behead I": {
+"str": 100
+},
+"Behead II": {
+"str": 100
+},
+"Berserk": {
+"str": 100
+},
+"Bhatair's Vengeance": {
+"int": 100
+},
+"Bidding I": {
+"int": 100
+},
+"Bidding II": {
+"int": 100
+},
+"Biting Frost I": {
+"int": 100
+},
+"Biting Frost II": {
+"int": 100
+},
+"Bitter Dead": {},
+"Black Powder Blitz": {},
+"Blade Conduit": {
+"str": 50,
+"dex": 50
+},
+"Blade Eruption": {
+"dex": 100
+},
+"Blade Plunge": {
+"str": 50,
+"dex": 50
+},
+"Blade Vortex": {
+"dex": 50,
+"int": 50
+},
+"Blade of Night": {
+"dex": 50,
+"int": 50
+},
+"Blades of the Blackguard": {},
+"Blasphemy": {
+"int": 100
+},
+"Blazing Critical": {
+"int": 100
+},
+"Blazing Glare": {},
+"Blazing Vortex": {
+"dex": 100
+},
+"Bleed I": {
+"str": 100
+},
+"Bleed II": {
+"str": 100
+},
+"Bleed III": {
+"str": 100
+},
+"Bleed IV": {
+"str": 100
+},
+"Bleeding Concoction": {},
+"Blessing of Lunaris": {
+"str": 50,
+"int": 50
+},
+"Blinding Potency": {
+"dex": 100
+},
+"Blindside": {
+"dex": 100
+},
+"Blink": {
+"int": 100
+},
+"Blood Boil": {},
+"Blood Hunt": {
+"dex": 100
+},
+"Blood Nova": {},
+"Blood Pool": {},
+"Blood Rage": {
+"str": 50,
+"dex": 50
+},
+"Blood Reave": {
+"dex": 100
+},
+"Blood Reservoir": {},
+"Blood Sacrifice": {},
+"Blood of the Arena": {},
+"Bloodhound's Mark": {
+"dex": 100
+},
+"Bloodied Blade": {
+"str": 50,
+"dex": 50
+},
+"Bloodlust": {
+"str": 100
+},
+"Bloodmoon Crystals": {},
+"Bloodstalker": {},
+"Bloodthirst": {
+"str": 100
+},
+"Bolstered Bulwark": {},
+"Bone Blast": {
+"int": 100
+},
+"Bone Cage": {
+"int": 100
+},
+"Bone Offering": {
+"int": 100
+},
+"Bone Shrapnel": {
+"int": 100
+},
+"Boneshatter": {
+"str": 100
+},
+"Bonespear Field": {
+"dex": 100
+},
+"Bonestorm": {
+"int": 100
+},
+"Boundless Energy I": {
+"int": 100
+},
+"Boundless Energy II": {
+"int": 100
+},
+"Bounty": {
+"dex": 100
+},
+"Bounty II": {
+"dex": 100
+},
+"Bow Shot": {
+"levels": [
+0
+]
+},
+"Brambleslam": {
+"str": 100
+},
+"Branching Fissures I": {
+"str": 100
+},
+"Branching Fissures II": {
+"str": 100
+},
+"Breachlord's Amalgam": {},
+"Breachlord's Rift": {
+"levels": [
+0
+]
+},
+"Breaking Pin": {
+"str": 100
+},
+"Briarpatch": {
+"str": 50,
+"int": 50
+},
+"Brink I": {
+"str": 100
+},
+"Brink II": {
+"str": 100
+},
+"Brittle Armour": {
+"int": 100
+},
+"Brutality I": {
+"str": 100
+},
+"Brutality II": {
+"str": 100
+},
+"Brutus' Brain": {
+"str": 100
+},
+"Bunkerbuster": {},
+"Burgeon I": {
+"int": 100
+},
+"Burgeon II": {
+"int": 100
+},
+"Buried Blade": {},
+"Burning Effigy": {
+"int": 100
+},
+"Burning Inscription": {
+"int": 100
+},
+"Burst Nova": {
+"dex": 100
+},
+"Bursting Fen Toad": {},
+"Bursting Plague": {
+"dex": 100
+},
+"Cackling Companions": {},
+"Cadence": {
+"dex": 100
+},
+"Cadigan's Masterwork": {},
+"Calculated Traps": {
+"int": 100
+},
+"Called Shots": {},
+"Caltrops": {
+"dex": 100
+},
+"Candlemaker's Incinerate": {
+"int": 100
+},
+"Cannibalism I": {
+"str": 100
+},
+"Cannibalism II": {
+"str": 100
+},
+"Cast on Block": {},
+"Cast on Charm Use": {},
+"Cast on Critical": {
+"int": 100
+},
+"Cast on Dodge": {
+"dex": 50,
+"int": 50
+},
+"Cast on Elemental Ailment": {
+"int": 100
+},
+"Cast on Melee Kill": {
+"str": 50,
+"int": 50,
+"levels": [
+26
+]
+},
+"Cast on Melee Stun": {
+"str": 100,
+"levels": [
+26
+]
+},
+"Cast on Minion Death": {
+"int": 100
+},
+"Catalysing Elements": {
+"int": 100
+},
+"Catha's Brilliance": {
+"levels": [
+0
+]
+},
+"Chain I": {
+"dex": 100
+},
+"Chain II": {
+"dex": 100
+},
+"Chain III": {
+"dex": 100
+},
+"Chain Reaction": {
+"dex": 100
+},
+"Chaos Attunement": {
+"int": 100
+},
+"Chaos Bolt": {
+"int": 100
+},
+"Chaos Mastery": {
+"int": 100
+},
+"Chaotic Freeze": {
+"int": 100
+},
+"Chaotic Surge": {
+"levels": [
+22
+]
+},
+"Charge Inhibitor": {
+"dex": 100
+},
+"Charge Profusion I": {
+"dex": 100
+},
+"Charge Profusion II": {
+"dex": 100
+},
+"Charge Regulation": {
+"dex": 50,
+"int": 50
+},
+"Charged Mark": {
+"dex": 100
+},
+"Charged Shots I": {
+"dex": 100
+},
+"Charged Shots II": {
+"dex": 100
+},
+"Charged Slash": {
+"str": 50,
+"dex": 50,
+"levels": [
+18
+]
+},
+"Charged Sparks": {
+"int": 100
+},
+"Charged Staff": {
+"dex": 50,
+"int": 50
+},
+"Chargedflame": {},
+"Charm Bounty": {
+"dex": 100
+},
+"Chayula's Grasp": {},
+"Cirel's Cultivation": {
+"str": 100
+},
+"Clarity I": {
+"int": 100
+},
+"Clarity II": {
+"int": 100
+},
+"Clash": {
+"str": 100
+},
+"Cleaving Stance": {
+"dex": 100
+},
+"Cloak of Darkness": {
+"dex": 50,
+"int": 50
+},
+"Close Combat I": {
+"dex": 100
+},
+"Close Combat II": {
+"dex": 100
+},
+"Cloud Of Vipers": {
+"dex": 100
+},
+"Cluster Grenade": {
+"str": 50,
+"dex": 50
+},
+"Cluster Trap": {
+"dex": 50,
+"int": 50
+},
+"Cobra Lash": {
+"dex": 50,
+"int": 50,
+"levels": [
+18
+]
+},
+"Coiling Bolts": {
+"int": 100
+},
+"Cold Attunement": {
+"int": 100
+},
+"Cold Exposure": {
+"int": 100
+},
+"Cold Inhibitor": {
+"int": 100
+},
+"Cold Mastery": {
+"int": 100
+},
+"Combat Frenzy": {
+"dex": 100
+},
+"Combo Finisher I": {
+"dex": 100
+},
+"Combo Finisher II": {
+"dex": 100
+},
+"Combustion": {
+"str": 100
+},
+"Comet": {
+"int": 100
+},
+"Commandment": {
+"int": 100
+},
+"Commiserate": {
+"dex": 100
+},
+"Companion: {0}": {
+"dex": 100
+},
+"Compound Fracture": {
+"str": 100
+},
+"Compressed Duration I": {
+"str": 100
+},
+"Compressed Duration II": {
+"str": 100
+},
+"Conceal": {
+"dex": 100
+},
+"Concentrated Area": {
+"int": 100
+},
+"Concoct I": {
+"str": 100
+},
+"Concoct II": {
+"str": 100
+},
+"Concussive Runes": {
+"levels": [
+0
+]
+},
+"Concussive Spells": {
+"int": 100
+},
+"Concussive Trap": {
+"dex": 50,
+"int": 50
+},
+"Conductive Runes": {},
+"Conduit": {},
+"Conduit of the Stormy Seas": {},
+"Consecrate": {
+"str": 50,
+"int": 50
+},
+"Considered Casting": {
+"int": 100
+},
+"Contagion": {
+"int": 100
+},
+"Contingency Plan": {
+"dex": 50,
+"int": 50
+},
+"Controlled Destruction": {
+"int": 100
+},
+"Controlled Hazard": {
+"dex": 100
+},
+"Convalescence": {
+"int": 100
+},
+"Cool Headed": {
+"str": 100
+},
+"Cooldown Recovery I": {
+"dex": 100
+},
+"Cooldown Recovery II": {
+"dex": 100
+},
+"Corpse Conservation": {
+"int": 100
+},
+"Corrosion": {
+"dex": 100
+},
+"Corrupting Cry I": {
+"str": 100
+},
+"Corrupting Cry II": {
+"str": 100
+},
+"Coursing Current": {
+"int": 100
+},
+"Covenant of Beidat": {},
+"Covenant of Ghorr": {},
+"Covenant of K'Tash": {},
+"Crackling Barrier": {
+"int": 100
+},
+"Crackling Palm": {},
+"Crater": {
+"str": 100
+},
+"Crazed Minions": {
+"int": 100
+},
+"Creeping Chill": {
+"int": 100
+},
+"Crescendo I": {
+"int": 100
+},
+"Crescendo II": {
+"int": 100
+},
+"Cross Slash": {
+"str": 50,
+"int": 50
+},
+"Crossbow Shot": {
+"levels": [
+0
+]
+},
+"Crushing Earth": {
+"int": 100
+},
+"Crushing Fear": {},
+"Crystalline Shards": {
+"int": 100
+},
+"Cull The Weak": {
+"dex": 100
+},
+"Culling Strike I": {
+"dex": 100
+},
+"Culling Strike II": {
+"dex": 100
+},
+"Culmination I": {
+"dex": 100
+},
+"Culmination II": {
+"dex": 100
+},
+"Curse on Block": {
+"dex": 50,
+"int": 50
+},
+"Cursed Ground": {
+"int": 100
+},
+"Curtain Call": {},
+"Cyclone": {
+"str": 50,
+"dex": 50
+},
+"Dagger Stab": {
+"levels": [
+0
+]
+},
+"Dancing Mirages": {},
+"Danse Macabre": {
+"int": 100
+},
+"Daresso's Passion": {
+"str": 100
+},
+"Dark Effigy": {
+"int": 100
+},
+"Dark Torture": {
+"dex": 100
+},
+"Darktongue's Reproach": {
+"int": 100
+},
+"Dart Traps": {},
+"Dauntless": {
+"str": 100
+},
+"Daze": {
+"dex": 100
+},
+"Dead Ringer": {
+"int": 100
+},
+"Deadly Herald": {
+"dex": 100
+},
+"Deadly Poison I": {
+"dex": 100
+},
+"Deadly Poison II": {
+"dex": 100
+},
+"Deadly Resolve": {
+"str": 100
+},
+"Deatheater": {
+"dex": 100
+},
+"Deathmarch": {
+"int": 100
+},
+"Decay": {
+"int": 100
+},
+"Decaying Hex": {
+"int": 100
+},
+"Decompose": {
+"int": 100
+},
+"Deep Cuts I": {
+"str": 100
+},
+"Deep Cuts II": {
+"str": 100
+},
+"Deep Freeze": {
+"int": 100
+},
+"Defensive Stance": {
+"str": 100
+},
+"Defiance Banner": {
+"str": 50,
+"dex": 50
+},
+"Defy I": {
+"str": 100
+},
+"Defy II": {
+"str": 100
+},
+"Delayed Gratification": {
+"dex": 100
+},
+"Delayed Reaction": {
+"dex": 100
+},
+"Deliberation": {
+"dex": 100
+},
+"Demon Form": {},
+"Demon Magus": {},
+"Derange": {
+"int": 100
+},
+"Despair": {
+"int": 100
+},
+"Detonate": {
+"dex": 50,
+"int": 50
+},
+"Detonate Dead": {
+"int": 100
+},
+"Detonate Living": {},
+"Detonate Minion": {
+"dex": 100
+},
+"Detonating Arrow": {
+"dex": 100
+},
+"Devour": {
+"str": 50,
+"int": 50
+},
+"Dialla's Desire": {
+"int": 100
+},
+"Direstrike I": {
+"str": 100
+},
+"Direstrike II": {
+"str": 100
+},
+"Discipline": {
+"str": 25,
+"int": 75
+},
+"Disengage": {
+"dex": 100
+},
+"Dismember I": {
+"dex": 100
+},
+"Dismember II": {
+"dex": 100
+},
+"Doedre's Undoing": {
+"int": 100
+},
+"Dominate": {},
+"Dominus' Grasp": {
+"dex": 100
+},
+"Double Barrel I": {
+"str": 100
+},
+"Double Barrel II": {
+"str": 100
+},
+"Double Barrel III": {
+"str": 100
+},
+"Drain Ailments": {
+"int": 100
+},
+"Dread Banner": {
+"str": 50,
+"dex": 50
+},
+"Dreamer's Path": {},
+"Duplicity": {
+"dex": 50,
+"int": 50
+},
+"Durability I": {
+"dex": 100
+},
+"Durability II": {
+"dex": 100
+},
+"Earthquake": {
+"str": 100
+},
+"Earthrend": {
+"str": 50,
+"dex": 50
+},
+"Earthshatter": {
+"str": 100
+},
+"Echoing Cry": {
+"str": 100
+},
+"Echoing Strikes": {
+"str": 50,
+"dex": 50
+},
+"Eclipse": {
+"dex": 50,
+"int": 50
+},
+"Efficiency I": {
+"str": 100
+},
+"Efficiency II": {
+"str": 100
+},
+"Einhar's Beastrite": {
+"str": 100
+},
+"Electrocute": {
+"dex": 100
+},
+"Electrocuting Arrow": {
+"dex": 100
+},
+"Electrocution Trap": {
+"dex": 50,
+"int": 50
+},
+"Electromagnetism": {
+"int": 100
+},
+"Elemental Armament I": {
+"str": 100
+},
+"Elemental Armament II": {
+"str": 100
+},
+"Elemental Army": {
+"int": 100
+},
+"Elemental Confluence": {
+"str": 100
+},
+"Elemental Conflux": {
+"int": 100
+},
+"Elemental Discharge": {
+"int": 100
+},
+"Elemental Expression": {},
+"Elemental Focus": {
+"int": 100
+},
+"Elemental Invocation": {
+"dex": 50,
+"int": 50
+},
+"Elemental Penetration": {
+"int": 100
+},
+"Elemental Storm": {},
+"Elemental Sundering": {
+"dex": 100
+},
+"Elemental Surge": {
+"levels": [
+22
+]
+},
+"Elemental Weakness": {
+"int": 100
+},
+"Ember Fusillade": {
+"int": 100
+},
+"Embitter": {
+"int": 100
+},
+"Emergency Reload": {
+"str": 50,
+"dex": 50
+},
+"Empower Medallion": {},
+"Encase in Jade": {},
+"Encroaching Ground": {
+"int": 100
+},
+"Enduring Impact I": {
+"str": 100
+},
+"Enduring Impact II": {
+"str": 100
+},
+"Enduring Legacy": {},
+"Energy Capacitor": {
+"int": 100
+},
+"Energy Retention": {
+"int": 100
+},
+"Enervating Nova": {
+"int": 100
+},
+"Enfeeble": {
+"int": 100
+},
+"Engage": {
+"str": 50,
+"dex": 50
+},
+"Engulf in Darkness": {},
+"Enraged Warcry I": {
+"str": 100
+},
+"Enraged Warcry II": {
+"str": 100
+},
+"Entangle": {
+"str": 50,
+"int": 50
+},
+"Eonyr's Thunder": {
+"dex": 100
+},
+"Eroding Sands": {
+"str": 100
+},
+"Escalating Poison": {
+"dex": 100
+},
+"Escalating Totems": {
+"str": 100
+},
+"Escape Shot": {
+"dex": 100
+},
+"Esh's Prowess": {
+"levels": [
+0
+]
+},
+"Esh's Radiance": {
+"int": 100
+},
+"Essence Drain": {
+"int": 100
+},
+"Essence Harvest": {
+"int": 100
+},
+"Eternal Flame I": {
+"str": 100
+},
+"Eternal Flame II": {
+"str": 100
+},
+"Eternal March": {},
+"Eternal Mark": {
+"int": 100
+},
+"Eternal Rage": {
+"str": 100
+},
+"Eternal Screams": {},
+"Ethereal Knives": {
+"dex": 50,
+"int": 50
+},
+"Eviscerate": {
+"str": 50,
+"dex": 50
+},
+"Excise": {
+"int": 100
+},
+"Excision": {
+"dex": 100
+},
+"Execrate": {
+"int": 100
+},
+"Execute I": {
+"str": 100
+},
+"Execute II": {
+"str": 100
+},
+"Execute III": {
+"str": 100
+},
+"Expand": {
+"int": 100
+},
+"Expanse": {
+"int": 100
+},
+"Exploit Weakness": {
+"str": 100
+},
+"Explosive Concoction": {},
+"Explosive Grenade": {
+"str": 50,
+"dex": 50
+},
+"Explosive Retreat": {
+"dex": 100
+},
+"Explosive Shot": {
+"str": 50,
+"dex": 50
+},
+"Explosive Spear": {
+"dex": 100
+},
+"Explosive Transmutation": {},
+"Exposing Cry": {
+"str": 100
+},
+"Exsanguinate": {
+"int": 100
+},
+"Extraction": {
+"int": 100
+},
+"Eye of Winter": {
+"int": 100
+},
+"Ezomyte Standard": {},
+"Falling Thunder": {
+"dex": 50,
+"int": 50
+},
+"Fan The Flames I": {
+"str": 100
+},
+"Fan The Flames II": {
+"str": 100
+},
+"Fangs of Agnar": {
+"str": 50,
+"dex": 50
+},
+"Fangs of Frost": {
+"dex": 100
+},
+"Feast of Flesh": {
+"int": 100
+},
+"Feasting Blade": {},
+"Feeding Frenzy I": {
+"int": 100
+},
+"Feeding Frenzy II": {
+"int": 100
+},
+"Feral Invocation": {
+"str": 50,
+"int": 50
+},
+"Ferocious Roar": {
+"str": 50,
+"int": 50
+},
+"Ferocity": {
+"dex": 100
+},
+"Fervent Cry": {},
+"Fiery Death": {
+"int": 100
+},
+"Find Weakness": {
+"int": 100
+},
+"Fire Attunement": {
+"str": 100
+},
+"Fire Exposure": {
+"str": 100
+},
+"Fire Inhibitor": {
+"str": 100
+},
+"Fire Mastery": {
+"int": 100
+},
+"Fire Penetration II": {
+"str": 100
+},
+"Fire Spell on Hit": {},
+"Fire Trap": {
+"dex": 50,
+"int": 50
+},
+"Fireball": {
+"int": 100
+},
+"Firebolt": {
+"int": 100
+},
+"Firestorm": {
+"int": 100
+},
+"Fist Of Kalguur": {
+"levels": [
+0
+]
+},
+"Fist of War I": {
+"str": 100
+},
+"Fist of War II": {
+"str": 100
+},
+"Fist of War III": {
+"str": 100
+},
+"Flame Breath": {
+"str": 50,
+"int": 50
+},
+"Flame Pillar": {
+"str": 100
+},
+"Flame Wall": {
+"int": 100
+},
+"Flameblast": {
+"int": 100
+},
+"Flamewalker": {},
+"Flash Grenade": {
+"str": 50,
+"dex": 50
+},
+"Flesh Chunks": {},
+"Flicker Strike": {
+"dex": 50,
+"int": 50
+},
+"Fluke": {
+"int": 100
+},
+"Focused Curse": {
+"int": 100
+},
+"Font of Anger": {
+"str": 100
+},
+"Font of Blood": {
+"str": 100
+},
+"Font of Mana": {
+"int": 100
+},
+"Forge Hammer": {
+"str": 100
+},
+"Forge of the Molten One": {},
+"Fork": {
+"dex": 100
+},
+"Fortifying Cry": {
+"str": 100
+},
+"Fortress I": {
+"int": 100
+},
+"Fortress II": {
+"int": 100
+},
+"Fragmentation Rounds": {
+"str": 50,
+"dex": 50
+},
+"Fragments Of The Past": {},
+"Frantic Rapid Attacks": {
+"dex": 100
+},
+"Freeze": {
+"int": 100
+},
+"Freezing Mark": {
+"dex": 50,
+"int": 50
+},
+"Freezing Salvo": {
+"dex": 100
+},
+"Freezing Shards": {
+"int": 100
+},
+"Freezing Trap": {
+"dex": 50,
+"int": 50
+},
+"Frenzied Riposte": {
+"dex": 100
+},
+"Frenzied Slicing": {
+"dex": 100
+},
+"Fresh Clip": {
+"str": 100
+},
+"From the Icy Brink": {
+"int": 100
+},
+"Frost Bomb": {
+"int": 100
+},
+"Frost Darts": {
+"int": 100
+},
+"Frost Nexus": {
+"int": 100
+},
+"Frost Wall": {
+"int": 100
+},
+"Frostbolt": {
+"int": 100
+},
+"Frostfire": {
+"int": 100
+},
+"Frostflame": {},
+"Frostflame Nova": {},
+"Frozen Locus": {
+"dex": 50,
+"int": 50
+},
+"Frozen Spite": {
+"dex": 100
+},
+"Fulminating Concoction": {},
+"Fulmination": {
+"int": 100
+},
+"Fungal Terrain": {
+"int": 100
+},
+"Furious Slam": {
+"str": 50,
+"int": 50
+},
+"Fury of the Mountain": {
+"str": 50,
+"int": 50
+},
+"Future-Past": {},
+"Galvanic Field": {
+"int": 100
+},
+"Galvanic Rounds": {
+"str": 50,
+"dex": 50
+},
+"Galvanising Blades I": {
+"dex": 100
+},
+"Galvanising Blades II": {
+"dex": 100
+},
+"Gambleshot": {
+"int": 100
+},
+"Garukhan's Resolve": {
+"dex": 100
+},
+"Gas Arrow": {
+"dex": 100
+},
+"Gas Grenade": {
+"str": 50,
+"dex": 50
+},
+"Gathering Storm": {
+"dex": 50,
+"int": 50
+},
+"Gelid Palm": {},
+"Gemini Surge": {
+"levels": [
+22
+]
+},
+"Geyser": {
+"int": 100
+},
+"Ghost Dance": {
+"dex": 50,
+"int": 50
+},
+"Glacial Bolt": {
+"str": 50,
+"dex": 50
+},
+"Glacial Cascade": {
+"dex": 50,
+"int": 50
+},
+"Glacial Lance": {
+"dex": 100
+},
+"Glacier": {
+"int": 100
+},
+"Gladiator's Prowess": {
+"str": 50,
+"dex": 50
+},
+"Glorious Carnage": {
+"str": 100
+},
+"Gorge": {
+"int": 100
+},
+"Gouge": {
+"str": 100
+},
+"Graven Stakes": {},
+"Greatwolf's Bane": {
+"str": 50
+},
+"Grenade": {},
+"Grim Bargain": {
+"dex": 50,
+"int": 50
+},
+"Grim Feast": {
+"int": 100
+},
+"Grim Pillars": {},
+"Grounding Rod": {
+"int": 100
+},
+"Growing Storm": {
+"int": 100
+},
+"Guatelitzi's Ablation": {
+"int": 100
+},
+"Guillotine": {
+"str": 100
+},
+"Haemocrystals": {
+"str": 100
+},
+"Haemorrhage": {
+"str": 50,
+"dex": 50
+},
+"Hailstorm Rounds": {
+"str": 50,
+"dex": 50
+},
+"Hammer of the Gods": {
+"str": 100
+},
+"Hand of Chayula": {
+"dex": 50,
+"int": 50
+},
+"Harbinger of Madness": {},
+"Hardy Totems I": {
+"str": 100
+},
+"Hardy Totems II": {
+"str": 100
+},
+"Harmonic Remnants I": {
+"int": 100
+},
+"Harmonic Remnants II": {
+"int": 100
+},
+"Hayoxi's Fulmination": {
+"int": 100
+},
+"Healing Runes": {
+"levels": [
+0
+]
+},
+"Heart of Ice": {
+"int": 100
+},
+"Heavy Projectiles I": {
+"dex": 100
+},
+"Heavy Projectiles II": {
+"dex": 100
+},
+"Heavy Swing": {
+"str": 100
+},
+"Heft": {
+"str": 100
+},
+"Heightened Accuracy I": {
+"dex": 100
+},
+"Heightened Accuracy II": {
+"dex": 100
+},
+"Heightened Charges": {
+"dex": 100
+},
+"Heightened Curse": {
+"int": 100
+},
+"Helbrym's Hide": {
+"str": 100
+},
+"Her Declaration": {
+"levels": [
+0
+]
+},
+"Herald of Ash": {
+"str": 100
+},
+"Herald of Blood": {
+"str": 50,
+"dex": 50
+},
+"Herald of Chayula": {},
+"Herald of Ice": {
+"dex": 50,
+"int": 50
+},
+"Herald of Plague": {
+"dex": 100
+},
+"Herald of Thunder": {
+"dex": 100
+},
+"Herald of the Royal Queen": {},
+"Herbalism I": {
+"str": 100
+},
+"Herbalism II": {
+"str": 100
+},
+"Hex Bloom": {
+"int": 100
+},
+"Hexblast": {
+"int": 100
+},
+"High Velocity Rounds": {
+"str": 50,
+"dex": 50
+},
+"His Foul Emergence": {
+"int": 100
+},
+"His Scattering Calamity": {
+"int": 100
+},
+"His Vile Intrusion": {
+"int": 100
+},
+"His Winnowing Flame": {
+"int": 100
+},
+"Hit and Run": {
+"dex": 100
+},
+"Hollow Focus": {},
+"Hollow Form": {},
+"Hollow Resonance": {},
+"Hollow Shell": {},
+"Holy Descent": {
+"str": 100
+},
+"Holyflame Link": {},
+"Honourbound Blade": {},
+"Hourglass": {
+"int": 100
+},
+"Hulking Minions": {
+"int": 100
+},
+"Hyrri's Draw": {
+"dex": 100
+},
+"Ice Bite I": {
+"int": 100
+},
+"Ice Bite II": {
+"int": 100
+},
+"Ice Fragments": {
+"levels": [
+52
+]
+},
+"Ice Nova": {
+"int": 100
+},
+"Ice Shards": {
+"str": 50,
+"dex": 50
+},
+"Ice Shot": {
+"dex": 100
+},
+"Ice Strike": {
+"dex": 50,
+"int": 50
+},
+"Ice-Tipped Arrows": {
+"dex": 100
+},
+"Icestorm": {
+"int": 100
+},
+"Icicle": {
+"int": 100
+},
+"Idle Hands": {},
+"Ignite I": {
+"str": 100
+},
+"Ignite II": {
+"str": 100
+},
+"Ignite III": {
+"str": 100
+},
+"Imminent Doom": {
+"int": 100
+},
+"Immolate": {
+"str": 100
+},
+"Impact Shockwave": {
+"str": 100
+},
+"Impale": {
+"dex": 100
+},
+"Impaling Blade": {},
+"Impaling Blade I": {
+"dex": 100
+},
+"Impaling Blade II": {
+"dex": 100
+},
+"Impaling Blade III": {
+"dex": 100
+},
+"Impending Doom": {
+"int": 100
+},
+"Impurity": {
+"str": 25,
+"int": 75
+},
+"Incendiary Shot": {
+"str": 50,
+"dex": 50
+},
+"Incinerate": {
+"int": 100
+},
+"Incision": {
+"str": 100
+},
+"Inevitable Agony": {},
+"Inexorable Critical": {
+"int": 100
+},
+"Infernal Cry": {
+"str": 100
+},
+"Infernal Empowerment": {
+"str": 100
+},
+"Infernal Legion I": {
+"str": 100
+},
+"Infernal Legion II": {
+"str": 100
+},
+"Infernal Legion III": {
+"str": 100
+},
+"Infernal Step": {},
+"Inferno": {
+"str": 100
+},
+"Infusion Inhibitor": {
+"int": 100
+},
+"Inner Rage": {
+"str": 100
+},
+"Innervate": {
+"dex": 100
+},
+"Innocence's Ambition": {
+"str": 100
+},
+"Intense Agony": {
+"int": 100
+},
+"Intimidate": {
+"str": 50,
+"dex": 50
+},
+"Into The Shadows": {},
+"Into the Breach": {},
+"Iron Ward": {
+"str": 100
+},
+"Ixchel's Torment": {
+"int": 100
+},
+"Izaro's Prototype": {},
+"Jagged Edge": {
+"dex": 50,
+"int": 50
+},
+"Jagged Ground": {
+"str": 100
+},
+"Kalguuran Standard": {},
+"Kalisa's Crescendo": {
+"int": 100
+},
+"Kaom's Madness": {
+"str": 100
+},
+"Karui Standard": {},
+"Keeper of the Flame": {},
+"Kelari's Malediction": {},
+"Kelari, the Tainted Sands": {},
+"Khatal's Rejuvenation": {
+"int": 100
+},
+"Killing Palm": {
+"dex": 50,
+"int": 50
+},
+"Kinetic Overload": {
+"levels": [
+0
+]
+},
+"Knockback": {
+"str": 100
+},
+"Kulemak's Dominion": {
+"int": 100
+},
+"Kurgal's Leash": {
+"int": 100
+},
+"Last Gasp": {
+"int": 100
+},
+"Lasting Ground": {
+"str": 100
+},
+"Lasting Shock": {
+"dex": 100
+},
+"Leap Slam": {
+"str": 100
+},
+"Leylines": {},
+"Liberator's Chariot": {},
+"Life Bounty": {
+"dex": 100
+},
+"Life Drain": {
+"dex": 100
+},
+"Life Leech I": {
+"str": 100
+},
+"Life Leech II": {
+"str": 100
+},
+"Life Leech III": {
+"str": 100
+},
+"Life Remnants": {},
+"Lifetap": {
+"str": 100
+},
+"Lightless Stalker": {},
+"Lightning Arrow": {
+"dex": 100
+},
+"Lightning Attunement": {
+"dex": 100
+},
+"Lightning Bolt": {
+"int": 100
+},
+"Lightning Conduit": {
+"int": 100
+},
+"Lightning Exposure": {
+"dex": 100
+},
+"Lightning Inhibitor": {
+"dex": 100
+},
+"Lightning Mastery": {
+"int": 100
+},
+"Lightning Rod": {
+"dex": 100
+},
+"Lightning Spear": {
+"dex": 100
+},
+"Lightning Warp": {
+"int": 100
+},
+"Lingering Illusion": {
+"dex": 50,
+"int": 50
+},
+"Living Bomb": {
+"int": 100
+},
+"Living Lightning I": {
+"int": 100
+},
+"Living Lightning II": {
+"int": 100
+},
+"Lockdown": {
+"dex": 100
+},
+"Long Fuse I": {
+"str": 100
+},
+"Long Fuse II": {
+"str": 100
+},
+"Longshot I": {
+"dex": 100
+},
+"Longshot II": {
+"dex": 100
+},
+"Loyalty": {
+"int": 100
+},
+"Lunar Assault": {
+"str": 50,
+"int": 50
+},
+"Lunar Blessing": {
+"str": 50,
+"int": 50
+},
+"Lunar Bombardment": {
+"int": 100
+},
+"Lundara's Gale": {
+"int": 100
+},
+"Mace Strike": {
+"levels": [
+0
+]
+},
+"Magma Barrier": {
+"str": 100
+},
+"Magnetic Remnants": {
+"int": 100
+},
+"Magnetic Salvo": {
+"dex": 100
+},
+"Magnified Area I": {
+"int": 100
+},
+"Magnified Area II": {
+"int": 100
+},
+"Maim": {
+"dex": 100
+},
+"Malady": {
+"dex": 100
+},
+"Malice": {
+"str": 25,
+"int": 75
+},
+"Maligaro's Extraction": {},
+"Malignant Growth": {
+"int": 100
+},
+"Mana Battery": {
+"int": 100
+},
+"Mana Bounty": {
+"dex": 100
+},
+"Mana Burst": {
+"int": 100
+},
+"Mana Drain": {
+"int": 100
+},
+"Mana Flare": {
+"int": 100
+},
+"Mana Leech": {
+"int": 100
+},
+"Mana Remnants": {
+"int": 100
+},
+"Mana Tempest": {
+"int": 100
+},
+"Manifest Weapon": {},
+"Mantra of Destruction": {
+"dex": 50,
+"int": 50
+},
+"Maraketh Standard": {},
+"Mark for Death I": {
+"str": 100
+},
+"Mark for Death II": {
+"str": 100
+},
+"Mark of Siphoning I": {
+"int": 100
+},
+"Mark of Siphoning II": {
+"int": 100
+},
+"Master's Will": {
+"int": 100
+},
+"Maul": {},
+"Measured Ammo Conservation": {
+"dex": 100
+},
+"Meat Shield I": {
+"str": 100
+},
+"Meat Shield II": {
+"str": 100
+},
+"Meditate": {},
+"Medved's Felling": {
+"levels": [
+0
+]
+},
+"Meginord's Pride": {
+"str": 100
+},
+"Midnight Zenith": {},
+"Minion Instability": {
+"int": 100
+},
+"Minion Mastery": {
+"int": 100
+},
+"Minion Pact I": {
+"int": 100
+},
+"Minion Pact II": {
+"int": 100
+},
+"Minion Splash I": {
+"str": 100
+},
+"Minion Splash II": {
+"str": 100
+},
+"Mirage Deadeye": {},
+"Mirror of Refraction": {
+"int": 100
+},
+"Mist Raven": {},
+"Mobility": {
+"dex": 100
+},
+"Molten Blast": {
+"str": 100
+},
+"Molten Crash": {},
+"Molten Forge": {
+"str": 100
+},
+"Molten Shower": {},
+"Moment of Vulnerability": {},
+"Momentum": {
+"dex": 100
+},
+"Moonbeams": {},
+"Morgana's Tempest": {
+"int": 100
+},
+"Morrigan's Insight": {
+"levels": [
+0
+]
+},
+"Mortar Cannon": {
+"str": 50,
+"dex": 50
+},
+"Mountain's Wake": {},
+"Multishot I": {
+"dex": 100
+},
+"Multishot II": {
+"dex": 100
+},
+"Multitrap": {
+"dex": 100
+},
+"Murderous Intent": {
+"dex": 100
+},
+"Muster": {
+"int": 100
+},
+"Mysticism I": {
+"int": 100
+},
+"Mysticism II": {
+"int": 100
+},
+"Navira, the Last Mirage": {},
+"Neural Overload": {
+"dex": 100
+},
+"Ngamahu's Fire": {
+"str": 100
+},
+"Nightmare": {
+"dex": 50,
+"int": 50
+},
+"Nimble Reload": {
+"dex": 100
+},
+"Nova Projectiles": {
+"dex": 100
+},
+"Null Trap": {
+"dex": 50,
+"int": 50
+},
+"Oaksworn Flame": {},
+"Oil Barrage": {
+"str": 50,
+"int": 50
+},
+"Oil Grenade": {
+"str": 50,
+"dex": 50
+},
+"Oisin's Oath": {
+"int": 100
+},
+"Olroth's Conviction": {
+"levels": [
+0
+]
+},
+"Olroth's Hubris": {
+"levels": [
+0
+]
+},
+"Open Wound": {
+"str": 100
+},
+"Open Wound II": {
+"str": 100
+},
+"Opening Move": {
+"str": 100
+},
+"Orb of Storms": {
+"int": 100
+},
+"Overabundance I": {
+"dex": 100
+},
+"Overabundance II": {
+"dex": 100
+},
+"Overamplification": {
+"dex": 100
+},
+"Overchannel": {
+"dex": 100
+},
+"Overextend": {
+"dex": 100
+},
+"Overpowering Fury": {
+"str": 100
+},
+"Overreach": {
+"dex": 100
+},
+"Overwhelming Presence": {
+"str": 100
+},
+"Pain Offering": {
+"int": 100
+},
+"Paquate's Pact": {
+"str": 100
+},
+"Parry": {},
+"Payload": {
+"dex": 100
+},
+"Perfect Draw": {},
+"Perfect Squall": {},
+"Perfect Strike": {
+"str": 100
+},
+"Perfected Endurance": {
+"dex": 100
+},
+"Perfection": {
+"dex": 100
+},
+"Perforate": {
+"str": 50,
+"dex": 50
+},
+"Permafrost Bolts": {
+"str": 50,
+"dex": 50
+},
+"Perpetual Charge": {
+"int": 100
+},
+"Persistent Ground I": {
+"str": 100
+},
+"Persistent Ground II": {
+"str": 100
+},
+"Persistent Ground III": {
+"str": 100
+},
+"Pervasive Profanity": {
+"int": 100
+},
+"Pestilent Volley": {
+"dex": 50,
+"int": 50
+},
+"Phantasmal Arrow": {},
+"Phasing": {
+"dex": 100
+},
+"Physical Mastery": {
+"int": 100
+},
+"Pierce I": {
+"dex": 100
+},
+"Pierce II": {
+"dex": 100
+},
+"Pierce III": {
+"dex": 100
+},
+"Pin": {
+"dex": 100
+},
+"Pin II": {
+"dex": 100
+},
+"Pin III": {
+"dex": 100
+},
+"Pinnacle of Power": {},
+"Pinned": {
+"int": 100
+},
+"Pinpoint Critical": {
+"int": 100
+},
+"Plague Bearer": {
+"dex": 100
+},
+"Planned Fuse": {
+"str": 100
+},
+"Plasma Blast": {
+"str": 50,
+"dex": 50
+},
+"Poison I": {
+"dex": 100
+},
+"Poison II": {
+"dex": 100
+},
+"Poison III": {
+"dex": 100
+},
+"Poison Spores": {
+"dex": 100
+},
+"Poison Trap": {
+"dex": 50,
+"int": 50
+},
+"Poisonburst Arrow": {
+"dex": 100
+},
+"Polar Sparks": {
+"int": 100
+},
+"Potent Exposure": {
+"int": 100
+},
+"Pounce": {
+"str": 50,
+"int": 50
+},
+"Power Leylines": {},
+"Power Siphon": {
+"int": 100
+},
+"Powered by Verisium": {},
+"Practical Magic": {
+"int": 100
+},
+"Practical Magic II": {
+"int": 100
+},
+"Practiced Combo": {
+"dex": 100
+},
+"Precision I": {
+"dex": 100
+},
+"Precision II": {
+"dex": 100
+},
+"Primal Bounty": {},
+"Primal Strikes": {
+"dex": 100
+},
+"Profane Ritual": {
+"int": 100
+},
+"Profanity": {
+"int": 100
+},
+"Projected Mirage": {
+"dex": 100
+},
+"Projectile Acceleration": {
+"dex": 100
+},
+"Prolonged Duration I": {
+"str": 100
+},
+"Prolonged Duration II": {
+"str": 100
+},
+"Prolonged Electrocution": {
+"int": 100
+},
+"Prototype Seventeen": {
+"levels": [
+0
+]
+},
+"Punch Through": {
+"dex": 100
+},
+"Puppet Master I": {
+"int": 100
+},
+"Puppet Master II": {
+"int": 100
+},
+"Pure Brutality": {
+"str": 100
+},
+"Purity of Fire": {
+"str": 25,
+"int": 75
+},
+"Purity of Ice": {
+"str": 25,
+"int": 75
+},
+"Purity of Lightning": {
+"str": 25,
+"int": 75
+},
+"Pursuit I": {
+"dex": 100
+},
+"Pursuit II": {
+"dex": 100
+},
+"Pursuit III": {
+"dex": 100
+},
+"Pyromantic Pact": {},
+"Quarterstaff Strike": {
+"levels": [
+0
+]
+},
+"Quench": {
+"dex": 100
+},
+"Quill Burst": {
+"str": 100
+},
+"Radiance": {},
+"Rage I": {
+"str": 100
+},
+"Rage II": {
+"str": 100
+},
+"Rage III": {
+"str": 100
+},
+"Rageforged I": {
+"str": 100
+},
+"Rageforged II": {
+"str": 100
+},
+"Raging Cry": {
+"str": 100
+},
+"Raging Spirits": {
+"int": 100
+},
+"Rain of Arrows": {
+"dex": 100
+},
+"Rain of Blades": {},
+"Rain of Steel": {
+"str": 50,
+"dex": 50
+},
+"Raise Husk": {
+"int": 100
+},
+"Raise Shield": {},
+"Raise Zombie": {
+"int": 100
+},
+"Rake": {
+"dex": 100
+},
+"Rakiata's Flow": {
+"dex": 100
+},
+"Rampage": {
+"str": 50,
+"int": 50
+},
+"Rapid Assault": {
+"dex": 100
+},
+"Rapid Attacks I": {
+"dex": 100
+},
+"Rapid Attacks II": {
+"dex": 100
+},
+"Rapid Casting I": {
+"int": 100
+},
+"Rapid Casting II": {
+"int": 100
+},
+"Rapid Clip": {
+"str": 100
+},
+"Rapid Reposition": {},
+"Rapid Shot": {
+"str": 50,
+"dex": 50
+},
+"Ratha's Assault": {
+"dex": 100
+},
+"Ravenous Swarm": {
+"int": 100
+},
+"Reap": {
+"int": 100
+},
+"Reaper's Invocation": {
+"dex": 50,
+"int": 50
+},
+"Rearm I": {
+"dex": 100
+},
+"Rearm II": {
+"dex": 100
+},
+"Redirection": {},
+"Reflection": {},
+"Refraction I": {
+"str": 100
+},
+"Refraction II": {
+"str": 100
+},
+"Refutation": {},
+"Reinforced Totems I": {
+"str": 100
+},
+"Reinforced Totems II": {
+"str": 100
+},
+"Release Toxins": {},
+"Relentless Rage": {
+"str": 100
+},
+"Relentless Stun": {
+"str": 100
+},
+"Remnant Potency": {
+"str": 100
+},
+"Remnant Potency III": {
+"str": 100
+},
+"Remnant Resonance": {
+"str": 100
+},
+"Remnants of Kalguur": {},
+"Rend": {},
+"Rending Apex": {
+"str": 100
+},
+"Rending Dash": {
+"str": 50,
+"dex": 50
+},
+"Reprieve": {
+"int": 100
+},
+"Repulsion": {},
+"Requiem": {},
+"Resilient Shades I": {
+"int": 100
+},
+"Resilient Shades II": {
+"int": 100
+},
+"Resonating Shield": {
+"str": 100
+},
+"Retaliate I": {
+"str": 100
+},
+"Retaliate II": {
+"str": 100
+},
+"Retreat I": {
+"dex": 100
+},
+"Retreat II": {
+"dex": 100
+},
+"Retreat III": {
+"dex": 100
+},
+"Reverberate": {
+"str": 100
+},
+"Rhoa Mount": {
+"dex": 100
+},
+"Ricochet I": {
+"dex": 100
+},
+"Ricochet II": {
+"dex": 100
+},
+"Righteous Descent": {},
+"Rigwald's Ferocity": {
+"dex": 100
+},
+"Rip": {
+"str": 100
+},
+"Rising Tempest": {
+"int": 100
+},
+"Rite of Restoration": {},
+"Ritual Sacrifice": {},
+"Ritualistic Curse": {
+"int": 100
+},
+"Rolling Magma": {
+"str": 50,
+"int": 50,
+"levels": [
+14
+]
+},
+"Rolling Slam": {
+"str": 100
+},
+"Romira's Requital": {
+"int": 100
+},
+"Runeforged Blades": {
+"levels": [
+0
+]
+},
+"Runic Extraction": {
+"levels": [
+0
+]
+},
+"Runic Infusion": {
+"levels": [
+0
+]
+},
+"Runic Reprieve": {},
+"Runic Tempering": {},
+"Rusted Spikes": {
+"str": 100
+},
+"Ruthless": {
+"str": 100
+},
+"Ruzhan, the Blazing Sword": {},
+"Sacrifice": {
+"int": 100
+},
+"Sacrificial Lamb I": {
+"int": 100
+},
+"Sacrificial Lamb II": {
+"int": 100
+},
+"Sacrificial Offering": {
+"int": 100
+},
+"Salvo": {
+"dex": 100
+},
+"Sand Blink": {},
+"Sand Scour": {
+"str": 50,
+"dex": 50
+},
+"Sand and Death": {
+"dex": 100
+},
+"Sand of the Dunes": {},
+"Sandblast": {
+"str": 50,
+"dex": 50
+},
+"Sandstorm": {
+"dex": 100
+},
+"Sanguine Revelry": {},
+"Savage Fury": {
+"str": 50,
+"int": 50
+},
+"Scapegoat": {},
+"Scavenged Plating": {
+"str": 100
+},
+"Scouring Flame": {
+"levels": [
+0
+]
+},
+"Scrap Collector": {
+"dex": 50,
+"int": 50
+},
+"Searing Flame I": {
+"str": 100
+},
+"Searing Flame II": {
+"str": 100
+},
+"Searing Flame III": {
+"str": 100
+},
+"Second Wind I": {
+"dex": 100
+},
+"Second Wind II": {
+"dex": 100
+},
+"Second Wind III": {
+"dex": 100
+},
+"Seething Metal": {
+"str": 50,
+"dex": 50
+},
+"Seismic Cry": {
+"str": 100
+},
+"Seismic Upheaval": {
+"str": 100
+},
+"Self Sacrifice": {},
+"Selfless Remnants": {
+"str": 100
+},
+"Seraph's Heart": {
+"levels": [
+0
+]
+},
+"Serpent Bearer": {
+"dex": 100
+},
+"Sevira's Devotion": {
+"str": 100
+},
+"Sevira's Malice": {
+"int": 100
+},
+"Shadow Assault": {
+"dex": 50,
+"int": 50
+},
+"Shadow Extraction": {
+"dex": 50,
+"int": 50
+},
+"Shadow Illusion": {},
+"Shadowstep": {},
+"Shard Scavenger": {
+"str": 50,
+"dex": 50
+},
+"Shard of Winter": {
+"int": 100
+},
+"Sharpened Blades": {
+"dex": 100
+},
+"Shattering Concoction": {},
+"Shattering Palm": {
+"dex": 50,
+"int": 50
+},
+"Shattering Parry": {
+"dex": 100
+},
+"Shattering Spite": {},
+"Shield Charge": {
+"str": 100
+},
+"Shield Throw": {
+"str": 50,
+"dex": 50
+},
+"Shield Wall": {
+"str": 100
+},
+"Shifting Rapid Casting": {
+"int": 100
+},
+"Shock": {
+"dex": 100
+},
+"Shock Conduction I": {
+"int": 100
+},
+"Shock Conduction II": {
+"int": 100
+},
+"Shock Siphon": {
+"int": 100
+},
+"Shock and Awe": {
+"str": 50,
+"dex": 50
+},
+"Shockburst Shards": {
+"str": 50,
+"dex": 50
+},
+"Shockchain Arrow": {
+"dex": 100
+},
+"Shocking Leap": {
+"dex": 100
+},
+"Shockwave Totem": {
+"str": 100
+},
+"Short Fuse I": {
+"str": 100
+},
+"Short Fuse II": {
+"str": 100
+},
+"Shrapnel Trap": {},
+"Shred": {},
+"Shroud": {
+"dex": 50,
+"int": 50
+},
+"Siege Ballista": {
+"str": 50,
+"dex": 50
+},
+"Siege Cascade": {
+"str": 50,
+"dex": 50
+},
+"Siege of Sands": {},
+"Siege of Time": {},
+"Sigil of Power": {
+"int": 100
+},
+"Silas' Hunger": {
+"dex": 100
+},
+"Sin's Lament": {
+"int": 100
+},
+"Sione's Temper": {
+"int": 100
+},
+"Siphon Elements": {
+"int": 100
+},
+"Siphoning Strike": {
+"dex": 50,
+"int": 50
+},
+"Siren's Scales": {},
+"Sitting Duck": {
+"dex": 100
+},
+"Skeletal Arsonist": {
+"int": 100
+},
+"Skeletal Brute": {
+"int": 100
+},
+"Skeletal Cleric": {
+"int": 100
+},
+"Skeletal Frost Mage": {
+"int": 100
+},
+"Skeletal Reaver": {
+"int": 100
+},
+"Skeletal Sniper": {
+"int": 100
+},
+"Skeletal Storm Mage": {
+"int": 100
+},
+"Skeletal Warrior": {
+"int": 100
+},
+"Skewer": {
+"str": 50,
+"dex": 50
+},
+"Skitterbots": {
+"int": 100
+},
+"Skittering Stone": {},
+"Skittering Stone I": {
+"str": 100
+},
+"Skittering Stone II": {
+"str": 100
+},
+"Skyfall": {},
+"Slicing Winds": {
+"str": 50,
+"dex": 50
+},
+"Slow Potency": {
+"dex": 100
+},
+"Smash to Smithereens": {},
+"Snap": {
+"int": 100
+},
+"Snipe": {
+"dex": 100
+},
+"Sniper's Mark": {
+"dex": 100
+},
+"Soaring Midnight": {},
+"Solar Orb": {
+"int": 100
+},
+"Solerai's Spite": {
+"levels": [
+0
+]
+},
+"Sorcery Ward": {},
+"Soul Crystal: {0}": {
+"int": 100
+},
+"Soul Drain": {
+"dex": 100
+},
+"Soul Extraction": {
+"int": 100
+},
+"Soul Offering": {
+"int": 100
+},
+"Soulrend": {
+"int": 100
+},
+"Spar": {
+"str": 100
+},
+"Spark": {
+"int": 100
+},
+"Spear Stab": {
+"levels": [
+0
+]
+},
+"Spear Throw": {},
+"Spear of Solaris": {
+"dex": 100
+},
+"Spearfield": {
+"dex": 100
+},
+"Spectral Staggershot": {
+"dex": 100
+},
+"Spectral Twinshot": {
+"dex": 100
+},
+"Spectral Volley": {
+"dex": 100
+},
+"Spectre: {0}": {
+"int": 100
+},
+"Spell Cascade": {
+"int": 100
+},
+"Spell Echo": {
+"int": 100
+},
+"Spell Totem": {
+"str": 50,
+"int": 50
+},
+"Spellslinger": {
+"int": 100
+},
+"Spiral Volley": {
+"dex": 100
+},
+"Spiralling Conspiracy": {
+"int": 100
+},
+"Spirit Vessel": {},
+"Spirit of Ngamahu": {},
+"Spirits of Solerai": {
+"int": 100
+},
+"Splinter Totem I": {
+"str": 100
+},
+"Splinter Totem II": {
+"str": 100
+},
+"Splintering Ice": {
+"int": 100
+},
+"Staggering Palm": {
+"dex": 50,
+"int": 50
+},
+"Stampede": {
+"str": 100
+},
+"Starborn Onslaught": {},
+"Static Shocks": {
+"int": 100
+},
+"Steadfast I": {
+"str": 100
+},
+"Steadfast II": {
+"str": 100
+},
+"Stoicism I": {
+"str": 100
+},
+"Stoicism II": {
+"str": 100
+},
+"Stomping Ground": {
+"str": 100
+},
+"Stone Ward": {},
+"Storm Caster": {},
+"Storm Lance": {
+"dex": 100
+},
+"Storm Wave": {
+"dex": 50,
+"int": 50
+},
+"Stormblast Bolts": {
+"str": 50,
+"dex": 50
+},
+"Stormcaller Arrow": {
+"dex": 100
+},
+"Stormchain": {
+"dex": 100
+},
+"Stormfire": {
+"int": 100
+},
+"Stormhunt": {},
+"Streamlined Rounds": {
+"dex": 100
+},
+"Strong Hearted": {
+"int": 100
+},
+"Stun I": {
+"str": 100
+},
+"Stun II": {
+"str": 100
+},
+"Stunforged": {
+"str": 100
+},
+"Styrn's Ferocity": {
+"levels": [
+0
+]
+},
+"Styrn's Mountain": {
+"levels": [
+0
+]
+},
+"Subjugation": {
+"str": 100
+},
+"Sulphite Grenade": {
+"str": 50,
+"dex": 50
+},
+"Summon Infernal Hound": {},
+"Summon Squire": {},
+"Sunder": {
+"str": 100
+},
+"Supercharged Slam": {
+"str": 100
+},
+"Supercritical": {
+"int": 100
+},
+"Supporting Fire": {},
+"Surprise Attack": {
+"dex": 100
+},
+"Suspend in Time": {},
+"Swift Affliction I": {
+"dex": 100
+},
+"Swift Affliction II": {
+"dex": 100
+},
+"Sword Slash": {
+"levels": [
+0
+]
+},
+"Syzygy": {
+"str": 100
+},
+"Tacati's Ire": {
+"dex": 100
+},
+"Tame Beast": {
+"dex": 100
+},
+"Tangmazu's Thurible": {
+"levels": [
+0
+]
+},
+"Tasalio's Charge": {},
+"Tasalio's Rhythm": {
+"dex": 100
+},
+"Tawhoa's Tending": {
+"str": 100
+},
+"Tear": {
+"str": 100
+},
+"Tear Through Reality": {},
+"Tecrod's Revenge": {
+"int": 100
+},
+"Tectonic Ground": {
+"str": 100
+},
+"Tectonic Slams": {
+"str": 100
+},
+"Temper Weapon": {},
+"Tempest Bell": {
+"dex": 50,
+"int": 50
+},
+"Tempest Flurry": {
+"dex": 50,
+"int": 50
+},
+"Tempest of the Snowy Peaks": {},
+"Temporal Chains": {
+"int": 100
+},
+"Temporal Rift": {},
+"The Stars Answer": {},
+"Thornskin I": {
+"str": 100
+},
+"Thornskin II": {
+"str": 100
+},
+"Thrashing Vines": {
+"str": 50,
+"int": 50
+},
+"Thrill of the Kill I": {
+"int": 100
+},
+"Thrill of the Kill II": {
+"int": 100
+},
+"Thundergod's Wrath": {},
+"Thunderous Impact": {},
+"Thunderous Leap": {
+"dex": 100
+},
+"Thunderstorm": {
+"str": 50,
+"int": 50
+},
+"Time Freeze": {},
+"Time Snap": {},
+"Time of Need": {
+"str": 75,
+"int": 25
+},
+"Tireless": {
+"str": 100
+},
+"Tornado": {
+"str": 50,
+"int": 50
+},
+"Tornado Shot": {
+"dex": 100
+},
+"Toxic Domain": {
+"dex": 100
+},
+"Toxic Growth": {
+"dex": 100
+},
+"Toxic Pustules": {},
+"Trail of Caltrops": {
+"dex": 100
+},
+"Transience": {
+"str": 25,
+"int": 75
+},
+"Trickster's Shard": {
+"levels": [
+0
+]
+},
+"Trinity": {
+"dex": 50,
+"int": 50
+},
+"Triskelion Cascade": {},
+"Tul's Avalanche": {
+"levels": [
+0
+]
+},
+"Tul's Stillness": {
+"dex": 100
+},
+"Twister": {
+"dex": 100
+},
+"Uhtred's Augury": {
+"str": 100
+},
+"Uhtred's Constellation": {
+"levels": [
+0
+]
+},
+"Uhtred's Exodus": {
+"str": 100
+},
+"Uhtred's Omen": {
+"str": 100
+},
+"Uhtred's Rite": {
+"levels": [
+0
+]
+},
+"Unbound Avatar": {},
+"Undermine": {
+"str": 100
+},
+"Unearth": {
+"int": 100
+},
+"Unerring Power": {
+"dex": 100
+},
+"Unleash": {
+"int": 100
+},
+"Unstable Ground": {
+"str": 100
+},
+"Untouchable": {
+"dex": 100
+},
+"Upheaval": {
+"str": 100
+},
+"Upwelling I": {
+"int": 100
+},
+"Upwelling II": {
+"int": 100
+},
+"Urgent Totems I": {
+"str": 100
+},
+"Urgent Totems II": {
+"str": 100
+},
+"Urgent Totems III": {
+"str": 100
+},
+"Uruk's Smelting": {
+"str": 100
+},
+"Uul-Netol's Embrace": {
+"str": 100
+},
+"Vaal Standard": {},
+"Valako's Charge": {},
+"Vampirism": {
+"dex": 100
+},
+"Vanguard I": {
+"str": 100
+},
+"Vanguard II": {
+"str": 100
+},
+"Varashta's Blessing": {
+"int": 100
+},
+"Vaulting Impact": {
+"dex": 50,
+"int": 50
+},
+"Verglas": {
+"int": 100
+},
+"Verisium Manifestations": {},
+"Vilenta's Propulsion": {
+"int": 100
+},
+"Vine Arrow": {
+"dex": 100,
+"levels": [
+14
+]
+},
+"Viper Strike": {
+"dex": 50,
+"int": 50
+},
+"Viper's Bite": {
+"dex": 50,
+"int": 50
+},
+"Viridi's Lead": {
+"dex": 100
+},
+"Virtuous Barrier": {},
+"Vitality I": {
+"str": 100
+},
+"Vitality II": {
+"str": 100
+},
+"Vivid Stampede": {},
+"Void Illusion": {},
+"Volatile Dead": {
+"int": 100
+},
+"Volatile Shades": {
+"int": 100
+},
+"Volatility": {
+"int": 100
+},
+"Volcanic Eruption": {
+"str": 100
+},
+"Volcanic Fissure": {
+"str": 100
+},
+"Volcano": {
+"str": 50,
+"int": 50
+},
+"Volt": {
+"dex": 100
+},
+"Voltaic Barrier": {},
+"Voltaic Grenade": {
+"str": 50,
+"dex": 50
+},
+"Voltaic Mark": {
+"dex": 100
+},
+"Vorana's Siege": {
+"levels": [
+0
+]
+},
+"Vruun's Aftermath": {
+"levels": [
+0
+]
+},
+"Vruun's Inevitability": {
+"str": 100
+},
+"Vulnerability": {
+"int": 100
+},
+"Walking Calamity": {
+"str": 50,
+"int": 50
+},
+"War Banner": {
+"str": 50,
+"dex": 50
+},
+"Wardbound Minions": {},
+"Warm Blooded": {
+"dex": 100
+},
+"Warmth": {},
+"Wasting Hex": {
+"int": 100
+},
+"Wave of Frost": {
+"dex": 50,
+"int": 50
+},
+"Weaver's Trap": {
+"dex": 50,
+"int": 50
+},
+"Werewolf Pack": {},
+"Whirling Assault": {
+"dex": 50,
+"int": 50
+},
+"Whirling Blades": {
+"dex": 50,
+"int": 50
+},
+"Whirling Slash": {
+"dex": 100
+},
+"Whirlwind Lance": {
+"dex": 100
+},
+"Whispers of the Damned": {
+"dex": 50,
+"int": 50
+},
+"Wild Protector": {},
+"Wildfire": {
+"int": 100
+},
+"Wildshards I": {
+"int": 100
+},
+"Wildshards II": {
+"int": 100
+},
+"Wildwood's Gifts": {},
+"Wind Blades": {
+"dex": 100
+},
+"Wind Blast": {
+"dex": 50,
+"int": 50
+},
+"Wind Dancer": {
+"dex": 100
+},
+"Wind Serpent's Fury": {
+"dex": 100
+},
+"Wind Wave": {
+"dex": 100
+},
+"Window of Opportunity I": {
+"dex": 100
+},
+"Window of Opportunity II": {
+"dex": 100
+},
+"Wing Blast": {
+"str": 50,
+"int": 50
+},
+"Wither": {
+"int": 100
+},
+"Withering Presence": {
+"int": 100
+},
+"Withering Touch": {
+"int": 100
+},
+"Wolf Pack": {
+"str": 50,
+"int": 50
+},
+"Worldcutter": {
+"str": 50,
+"dex": 50
+},
+"Xibaqua's Rending": {
+"int": 100
+},
+"Xoph's Pyre": {
+"str": 100
+},
+"Zarokh's Refrain": {
+"int": 100
+},
+"Zarokh's Revolt": {
+"int": 100
+},
+"Zenith I": {
+"int": 100
+},
+"Zenith II": {
+"int": 100
+},
+"Zerphi's Infamy": {
+"str": 100
+}
+}
+}

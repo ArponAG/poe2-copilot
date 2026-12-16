@@ -349,3 +349,5 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
 .badge.src.item { background: rgba(95, 195, 180, .12); color: #7fd6c9; }
 .sk-alt[class*="src-"] { position: relative; }
 .sk-alt .src-mark { position: static; width: 16px; height: 16px; margin-right: 2px; }
+.sa-req { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 99px; margin-left: 6px; background: rgba(224, 106, 95, .12); color: var(--bad); vertical-align: 2px; }
+.sk-act.socket_gem.locked .sa-what { opacity: .6; }

@@ -440,8 +440,16 @@ class Game:
             except MemError:
                 continue
             m = re.search(r"\(Level (\d+)\)", it.get("base") or "")
+            lv = int(m.group(1)) if m else None
+            if lv is None and "/SkillGem" in it["path"]:  # a cut gem: its level sits on the gem
+                try:
+                    sg = self.components(ent).get("SkillGem")
+                    v = self.i32(sg + OFF["skillgem_level"]) if sg else 0
+                    lv = v if 0 < v <= 40 else None
+                except MemError:
+                    pass
             row = {"base": it.get("base") or it["path"].rsplit("/", 1)[-1], "path": it["path"],
-                   "rarity": it.get("rarity", "Normal"), "level": int(m.group(1)) if m else None,
+                   "rarity": it.get("rarity", "Normal"), "level": lv,
                    "pos": places.get(ent), "grid": grid}
             row.update({k: it[k] for k in ("implicit", "explicit", "enchant") if k in it})
             out.append(row)

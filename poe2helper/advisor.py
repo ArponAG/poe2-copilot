@@ -17,6 +17,41 @@ TIERS_FILE = Path(__file__).parent / "gem_tiers.json"
 _tiers = None
 
 
+_REQS = None
+
+
+def gem_req(name: str, gem_level: int | None) -> dict | None:
+    """What a skill or spirit gem at a gem level needs: {"level": character level, "str", "dex", "int"}.
+    From poe2helper/gem_reqs.json (tools/make_gem_reqs.py); the attribute formula is Path of Building's.
+    Support gems need nothing, so they give None."""
+    global _REQS
+    if _REQS is None:
+        try:
+            _REQS = json.loads((Path(__file__).parent / "gem_reqs.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            _REQS = {"level_req": [], "gems": {}}
+    g = _REQS["gems"].get(name)
+    if g is None or not gem_level:
+        return None
+    table = g.get("levels") or _REQS["level_req"]
+    lv = table[min(gem_level, len(table)) - 1] if table else 0
+    out = {"level": lv}
+    for k in ("str", "dex", "int"):
+        w = g.get(k, 0)
+        if w:
+            r = round((5 + (lv - 3) * 1.7) * (w / 100) ** 0.9) + 4
+            if r >= 8:
+                out[k] = r
+    return out
+
+
+def _req_note(req: dict | None, level: int) -> str:
+    """" It needs character level 36 (you're 31)." when you're too low, else ""."""
+    if not req or not req.get("level") or level >= req["level"]:
+        return ""
+    return f" At this gem level it needs character level {req['level']}, and you're {level}. It won't work until then."
+
+
 def tiers() -> dict:
     global _tiers
     if _tiers is None:
@@ -155,6 +190,7 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
 
     # ---- cut gems in your bag: socket them instead of cutting another
     bag_skills = {g["name"] for g in live.get("bag_gems") or [] if g["kind"] == "skill"}
+    bag_level = {g["name"]: g.get("level") for g in live.get("bag_gems") or []}
     bag_sups = [g["name"] for g in live.get("bag_gems") or [] if g["kind"] == "support"]
     spirit_all = set(tiers().get("spirit", {}))
     for g in cur["gems"]:
@@ -165,9 +201,15 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
                 old = [x for x in sorted(owned.gems) if x in spirit_all and x not in {y["skill"] for y in cur["gems"]}]
                 if old:
                     detail += f" If you're short on spirit, take out {old[0]}. The guide swaps it for {sk} here."
-            out.append({"id": f"socket-{sk.lower().replace(' ', '-')}", "kind": "socket_gem", "title": f"Socket {sk}",
+            req = gem_req(sk, bag_level.get(sk))
+            locked = bool(req and req.get("level") and level < req["level"])
+            if locked:  # you can't use it yet: say when
+                detail = (f"{sk} is in your bag, already cut. At gem level {bag_level.get(sk)} it needs character level "
+                          f"{req['level']}, and you're {level}. Socket it then.")
+            out.append({"id": f"socket-{sk.lower().replace(' ', '-')}", "kind": "socket_gem",
+                        "title": f"Keep {sk} until level {req['level']}" if locked else f"Socket {sk}",
                         "detail": detail, "icon": {"type": "skill", "name": sk}, "gem": sk, "spirit": sk in spirit_all,
-                        "why": _why_cut(guide, sk), "unsure": False})
+                        "req": req, "locked": locked, "why": _why_cut(guide, sk), "unsure": False})
 
     # ---- uncut skill gems in your bag: a new guide gem if one fits, else level up a gem you have
     order = _guide_gem_order(guide, act)
@@ -195,12 +237,13 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
         if fits:
             g, a = fits[0]
             taken_new.add(g)
-            detail = f"You have {label}. The guide wants {g}" + (f" for act {a}" if a != act else "") + "."
+            req = gem_req(g, lv)
+            detail = f"You have {label}. The guide wants {g}" + (f" for act {a}" if a != act else "") + "." + _req_note(req, level)
             if blocked and blocked[0][0] != g and order.index(blocked[0]) < order.index(fits[0]):
                 b = blocked[0][0]
                 detail += f" {b} comes first in the guide, but it needs a Level {tier_of(b, 'skill')} uncut gem."
             out.append({"id": f"cut-gem-{lv}", "kind": "cut_gem", "title": f"Cut {g}", "detail": detail,
-                        "icon": {"type": "skill", "name": g}, "uncut": label,
+                        "icon": {"type": "skill", "name": g}, "uncut": label, "req": req,
                         "choices": [{"name": x, "tier": tier_of(x, "skill"), "act": ac} for x, ac in fits[:4]],
                         "why": _why_cut(guide, g), "unsure": False})
         elif level_up:
@@ -209,7 +252,7 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
                         "detail": (f"Use one of your {u['count']} Level {lv} uncut {u['kind']} gems" + (" in your stash" if u.get("where") == "stash" else "")
                                    if u["count"] > 1 else f"Use your {label}") + f" on {level_up} (level {levels[level_up]} now)."
                                   + (f" No new guide gem fits it. Next: {need}." if need else ""),
-                        "icon": {"type": "skill", "name": level_up}, "uncut": label, "gem": level_up,
+                        "icon": {"type": "skill", "name": level_up}, "uncut": label, "gem": level_up, "req": gem_req(level_up, lv),
                         "from_level": levels[level_up], "to_level": lv,
                         "next_new": [{"name": g, "tier": tier_of(g, "skill")} for g, _ in blocked[:3]],
                         "choices": [{"name": g, "level": levels[g]} for g in priority if same(g) and levels.get(g) and levels[g] < lv][:4],

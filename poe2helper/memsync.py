@@ -91,7 +91,7 @@ class MemSync:
                 # gear you carry but don't wear, for the "equip or sell" check (poe2helper/bagcheck.py)
                 "bag_gear": [it for it in bag if GEAR_PATH.search(it["path"])],
                 # cut gems you carry but haven't socketed (a Grim Bargain you cut, a support you took out)
-                "bag_gems": [{"name": it["base"], "kind": "support" if "/SupportGem" in it["path"] else "skill"}
+                "bag_gems": [{"name": it["base"], "kind": "support" if "/SupportGem" in it["path"] else "skill", "level": it.get("level")}
                              for it in bag if re.search(r"/(SkillGem|SupportGem)", it["path"]) and "Uncut" not in it["path"]],
                 # gear in stash tabs you've opened (remembered across restarts in data/stash_seen.json)
                 "stash_gear": [dict(it, tab=iid, seen_at=t["seen_at"]) for iid, t in self.stash.items() for it in t["items"] if not it.get("uncut")],

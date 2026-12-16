@@ -4,16 +4,6 @@ $("page-skills").innerHTML = `
         <h1>Skills</h1><span class="sk-where" id="sk-where"></span>
       </div>
 
-      <section class="card sk-todo">
-        <div class="card-head">
-          <h2>What to do with your gems</h2>
-          <span class="sk-head-info">${infoBtn("Your bag and sockets are read from the game every 2 seconds. Ask Claude copies a question you can paste into Claude. The helper's MCP server lets Claude read your live build with poe2_status and poe2_next_actions.", "How this works")}</span>
-        </div>
-        <div class="sk-bag" id="sk-bag"></div>
-        <div class="sk-acts" id="sk-acts"></div>
-        <div class="sk-lookout" id="sk-lookout"></div>
-      </section>
-
       <section class="sk-play">
         <div class="card sk-rot">
           <div class="card-head"><h2 id="sk-rot-title">How to fight</h2><span class="hint">Press your skills in this order</span></div>
@@ -23,6 +13,16 @@ $("page-skills").innerHTML = `
           <div class="card-head"><h2 id="sk-lvl-title">Level-up order</h2><span class="hint">Spare uncut gems go to number 1 first</span></div>
           <div id="sk-lvl"></div>
         </div>
+      </section>
+
+      <section class="card sk-todo">
+        <div class="card-head">
+          <h2>What to do with your gems</h2>
+          <span class="sk-head-info">${infoBtn("Your bag and sockets are read from the game every 2 seconds. Ask Claude copies a question you can paste into Claude. The helper's MCP server lets Claude read your live build with poe2_status and poe2_next_actions.", "How this works")}</span>
+        </div>
+        <div class="sk-bag" id="sk-bag"></div>
+        <div class="sk-acts" id="sk-acts"></div>
+        <div class="sk-lookout" id="sk-lookout"></div>
       </section>
 
       <section class="sk-setup">
@@ -184,13 +184,17 @@ function actionRow(a) {
     sub = esc(a.detail);
   }
   if (a.gem_where === "stash") title += ` <span class="from-stash">${HW_ICON.town}In your stash</span>`;
+  if (a.req?.level && (S.level || 0) < a.req.level) {  // the gem won't work at your level yet
+    const at = ["str", "dex", "int"].filter((k) => a.req[k]).map((k) => `${a.req[k]} ${{ str: "Str", dex: "Dex", int: "Int" }[k]}`).join(", ");
+    title += ` <span class="sa-req" title="This gem level needs character level ${a.req.level}${at ? ` and ${at}` : ""}. You're level ${S.level}">Needs Lv ${a.req.level}</span>`;
+  }
   const unsure = a.unsure || a.ask;
   if (unsure) title += ` <span class="sa-call" title="The guide doesn't settle this one. Open the panel to ask Claude">Your call</span>`;
   const open = !!howOpen[a.id];
   // one control per row: How? opens the picture steps, and Ask sits at the end of them when the guide is unsure
   const steps = howToHtml(a, true);
   const more = steps || unsure ? `<div class="sa-more ${open ? "" : "closed"}"><div>${steps}${unsure ? `<div class="sa-askrow"><span>The guide doesn't settle this one.</span>${skAskBtn(a)}</div>` : ""}</div></div>` : "";
-  return `<div class="sk-act ${a.kind} ${a.move_to ? "move" : ""} ${unsure ? "unsure" : ""}" data-how-id="${esc(a.id)}">
+  return `<div class="sk-act ${a.kind} ${a.move_to ? "move" : ""} ${unsure ? "unsure" : ""} ${a.locked ? "locked" : ""}" data-how-id="${esc(a.id)}">
     <div class="sa-what">${what}</div>
     <div class="sa-text"><div class="sa-title">${title}</div><div class="sa-sub">${sub}</div>
       ${a.why ? `<div class="sa-why"><span>Why</span>${esc(a.why)}</div>` : ""}
@@ -299,7 +303,8 @@ function setupCard(g, n) {
   const src = skSrcOf(g.skill, g);
   const badge = g.set === "set2" ? "Weapon set 2" : g.set === "set1" ? "Weapon set 1" : "";
   const allMove = wrong.length && wrong.every((sp) => (S.actions || []).some((a) => a.kind === "swap_support" && a.move_to && a.for === g.skill && a.icon?.name === sp));
-  const status = { other: `From the ${otherAsc} ascendancy, not yours`, missing: inBag ? "In your bag. Socket it" : "Get this gem", wrong: allMove ? "Move a support" : "Swap a support", partial: `${missing.length} support${missing.length > 1 ? "s" : ""} to get`, ready: "Ready" }[state];
+  const status = { other: `From the ${otherAsc} ascendancy, not yours`, missing: inBag ? ((S.actions || []).find((x) => x.kind === "socket_gem" && x.gem === g.skill && x.locked)
+    ? `In your bag. Needs level ${(S.actions || []).find((x) => x.kind === "socket_gem" && x.gem === g.skill).req.level}` : "In your bag. Socket it") : "Get this gem", wrong: allMove ? "Move a support" : "Swap a support", partial: `${missing.length} support${missing.length > 1 ? "s" : ""} to get`, ready: "Ready" }[state];
   const low = has && g.level && lv != null && lv < g.level;
   // level 1 means "keep it at level 1", unless this act's level-up order levels it again (Shroud in act 2)
   const keep1 = g.level <= 1 && !levelOrderFor(n).includes(g.skill);
