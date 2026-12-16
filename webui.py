@@ -928,7 +928,9 @@ class App:
                 notes.append(f"No item links for the rest: {e}")
                 break
         compact = bool(body.get("compact"))
-        self.last_picks = {x["id"]: {**x, "category": p["category"], "league": c["league"]} for x in picks[:30] if x.get("id")}
+        mine = {x["id"]: {**x, "category": p["category"], "league": c["league"]} for x in picks[:30] if x.get("id")}
+        # a scan keeps every slot's listings, so Find works for each of them
+        self.last_picks = {**(getattr(self, "last_picks", {}) or {}), **mine} if body.get("keep_picks") else mine
         out = {"slot": slot, "league": c["league"], "tier": tier, "budget_ex": budget, "sort": sort,
                "filters": [{"stat": r["cat"], "min": r["min"]} for r in rows if r["on"]] if compact else [r for r in rows if r["on"]],
                "defence": p["defence_label"], "searches": searches, "trade_url": searches[0]["trade_url"],
@@ -969,7 +971,7 @@ class App:
             sort_by = "dps" if slot.startswith("Weapon") else first
             try:
                 r = self.trade_pick({"slot": slot, "budget": budget, "bands": [[None, budget]], "count": int(body.get("count") or 10),
-                                     "top": 2, "compact": True, "sort": "score", "sort_by": sort_by, "league": league,
+                                     "top": int(body.get("per_slot") or 2), "compact": True, "ids": bool(body.get("ids")), "keep_picks": True, "sort": "score", "sort_by": sort_by, "league": league,
                                      "res_other": body.get("res_other"), "instant": body.get("instant")})
             except (trade.TradeError, ValueError) as e:
                 notes.append(f"{slot}: {e}")
@@ -985,6 +987,36 @@ class App:
                 "searches_left": trade.searches_left(),
                 "how": ("One search per slot with the price capped at the budget, sorted by the stat the guide ranks first "
                         "(damage per second for weapons). per_ex is upgrade_score per exalted orb.")}
+
+    def trade_spend(self, body: dict) -> dict:
+        """Spend a budget across the whole build: the set of upgrades, at most one per slot (rings and daggers once),
+        that adds the most upgrade score for a total price within the budget. One search per slot, like the scan,
+        then the best mix of each slot's top few upgrades."""
+        league = str(body.get("league") or "") or trade.leagues()[0]
+        budget = self._budget_ex(body.get("budget"), body.get("budget_currency"), league) or 0
+        if budget <= 0:
+            raise ValueError("Give a budget in exalted orbs.")
+        scan = self.trade_scan({**body, "league": league, "budget": budget, "budget_currency": "exalted",
+                                "per_slot": int(body.get("per_slot") or 4), "top": 99})
+        # each slot's upgrades with a known price; a 0.1 ex grid keeps the mix exact enough
+        opts = [[{**x, "slot": s["slot"]} for x in s["best"] if x.get("ex") is not None and x["score"] > 0] for s in scan["slots"]]
+        best = {0: (0, [])}  # total cost in tenths of an exalt -> (total score, picks)
+        cap = int(round(budget * 10))
+        for slot_opts in opts:
+            nxt = dict(best)
+            for cost, (score, picks) in best.items():
+                for x in slot_opts:
+                    c = cost + int(round(x["ex"] * 10))
+                    if c <= cap and (c not in nxt or nxt[c][0] < score + x["score"]):
+                        nxt[c] = (score + x["score"], picks + [x])
+            best = nxt
+        cost, (score, picks) = max(best.items(), key=lambda kv: (kv[1][0], -kv[0]))
+        picks.sort(key=lambda x: -x["score"])
+        spent = round(sum(x["ex"] for x in picks), 2)
+        return {"budget_ex": budget, "spent_ex": spent, "left_ex": round(budget - spent, 2), "total_score": score,
+                "buy": picks, "slots": scan["slots"], "notes": scan["notes"], "searches_left": trade.searches_left(),
+                "how": ("One search per slot with the price capped at the budget, then the mix of upgrades (one per slot, "
+                        "rings and daggers once) with the highest total upgrade_score whose prices add up to the budget or less.")}
 
     def trade_compare(self, body: dict) -> dict:
         """Score an item the user pasted (copied with Ctrl+C) against what they wear in that slot."""
@@ -1223,9 +1255,9 @@ def make_handler(app: App):
                     return self.send_json(app.guide_import(body.get("data")))
                 if self.path == "/api/guide-import/apply":
                     return self.send_json(app.guide_import_apply(use=body.get("use", True) is not False))
-                if self.path in ("/api/trade/pick", "/api/trade/scan", "/api/trade/compare", "/api/trade/find"):
+                if self.path in ("/api/trade/pick", "/api/trade/scan", "/api/trade/compare", "/api/trade/find", "/api/trade/spend"):
                     fn = {"/api/trade/pick": app.trade_pick, "/api/trade/scan": app.trade_scan, "/api/trade/compare": app.trade_compare,
-                          "/api/trade/find": app.trade_find}[self.path]
+                          "/api/trade/find": app.trade_find, "/api/trade/spend": app.trade_spend}[self.path]
                     try:
                         return self.send_json(fn(body))
                     except (trade.TradeError, ValueError) as e:

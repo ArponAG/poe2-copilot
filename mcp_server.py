@@ -238,18 +238,24 @@ def poe2_trade_search(slot: str, budget: float | None = None, budget_currency: s
 
 @trade_tool
 def poe2_gear_scan(budget: float, budget_currency: str = "exalted", slots: list[str] | None = None, count: int = 10,
-                   top: int = 6, res_other: float = 0, instant: bool = False) -> dict:
-    """Scan every gear slot for the best upgrade the user can buy within a budget, ranked by score per exalt.
-    Use it for "what's the best upgrade I can buy for 10 ex".
+                   top: int = 6, res_other: float = 0, instant: bool = False, mode: str = "best") -> dict:
+    """Scan every gear slot for upgrades the user can buy within a budget.
 
-    budget: most to spend on one item, in budget_currency (exalted by default). slots: limit the scan (default
-    all; rings and daggers are searched once). One search per slot, sorted by the stat the guide ranks first there (damage per second
-    for weapons), so it takes 20 to 40 seconds. Returns best_per_exalt (the top picks across slots, each with
-    slot, score, price, ex, per_ex, gains, losses) and per slot the best two with that slot's trade_url.
-    Follow up on at most one slot with poe2_trade_search (bands=false, item_links=2). Call it once per question."""
-    return post("/api/trade/scan", {"budget": budget, "budget_currency": budget_currency, "slots": slots or [],
-                                    "count": count, "top": top,
-                                    "res_other": res_other, "instant": instant}, timeout=180)
+    mode "best" (default): the best upgrade per slot, ranked by score per exalt. Use it for "what's the best
+    upgrade I can buy for 10 ex". budget is the most to spend on one item. Returns best_per_exalt (the top picks
+    across slots, each with slot, score, price, ex, per_ex, gains, losses) and per slot the best two with that
+    slot's trade_url.
+    mode "spend": spread the budget over the whole build. Use it for "spend my 20 ex on gear". budget is the
+    total. Returns buy (the mix of upgrades, at most one per slot, with the highest total score whose prices add
+    up to the budget or less), spent_ex, left_ex, total_score, and per slot its top four with the trade_url.
+
+    budget_currency: exalted by default. slots: limit the scan (default all; rings and daggers are searched once).
+    One search per slot, sorted by the stat the guide ranks first there (damage per second for weapons), so it
+    takes 20 to 40 seconds. Follow up on at most one slot with poe2_trade_search (bands=false, item_links=2).
+    Call it once per question."""
+    body = {"budget": budget, "budget_currency": budget_currency, "slots": slots or [], "count": count, "top": top,
+            "res_other": res_other, "instant": instant}
+    return post("/api/trade/spend" if mode == "spend" else "/api/trade/scan", body, timeout=180)
 
 
 @mcp.tool()

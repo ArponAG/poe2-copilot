@@ -10,6 +10,7 @@ $("page-gear").innerHTML = `
         <div class="card g-cmp" id="g-cmp"></div>
       </div>
       <section class="card g-trade" id="g-trade"></section>
+      <section class="card g-spend" id="g-spend"></section>
       <section class="card g-focus">
         <div class="card-head"><h2 id="g-focus-title">What to look for</h2></div>
         <div class="g-headline" id="g-headline"></div>
@@ -624,7 +625,40 @@ function drawTrade() {
     </div>
     ${drawPicks(trPicks[sl.pob], sl)}
     ${drawCheck()}`;
+  drawSpend();
 }
+
+// spend one budget across every slot: the mix of upgrades with the most gain for the money (webui.py trade_spend)
+let spendRes = null, spendBudget = +(localStorage.getItem("spendBudget") || 0) || null;
+const SLOT_LABEL = { "Weapon 1": "Dagger", "Ring 1": "Ring", "Body Armour": "Body armour" };
+function drawSpend() {
+  const box = $("g-spend");
+  if (!box) return;
+  const r = spendRes;
+  const rows = r && !r.error ? (r.buy || []).map((x, i) => pickRow({ ...x, item: `${SLOT_LABEL[x.slot] || x.slot}: ${x.item}` }, `spend:${x.id || i}`)).join("") : "";
+  box.innerHTML = `<div class="card-head"><h2>Spend on your whole build</h2>
+      ${infoBtn("Copilot searches each slot once with your budget as the price cap, then picks the mix of upgrades that helps the most and fits the budget together. One item per slot; rings and daggers count once.", "How it picks")}</div>
+    <div class="g-tr-go-row">
+      <label class="g-spend-in">Budget <input type="number" min="1" step="1" id="g-spend-budget" value="${spendBudget ?? ""}" placeholder="10"> ex</label>
+      <button class="btn primary" id="g-spend-go" ${trBusy ? "disabled" : ""}>${trBusy === "spend" ? "Searching every slot..." : "Plan my buys"}</button>
+      <span class="hint">Uses about 8 searches and takes up to a minute</span>
+    </div>
+    ${r?.error ? `<p class="error">${esc(r.error)}</p>` : r ? `<div class="g-picks">
+      <div class="g-picks-head"><b>${r.buy?.length ? `Buy ${r.buy.length === 1 ? "this" : `these ${r.buy.length}`} for ${r.spent_ex} ex` : "Nothing in budget beats what you wear"}</b>
+        ${r.buy?.length ? `<span class="hint">${r.left_ex} ex left of ${r.budget_ex}</span>` : ""}</div>
+      ${rows ? `<table class="g-pk"><tr><th></th><th>Item</th><th>Price</th><th></th></tr>${rows}</table>` : ""}
+      <div class="g-picks-foot">${(r.slots || []).map((s) => `<a href="${esc(s.trade_url)}" target="_blank" rel="noopener">${esc(SLOT_LABEL[s.slot] || s.slot)}</a>`).join("")}
+        ${(r.notes || []).map((n) => `<span class="error">${esc(n)}</span>`).join("")}</div></div>` : ""}`;
+}
+document.addEventListener("click", async (e) => {
+  if (e.target.id !== "g-spend-go") return;
+  spendBudget = +$("g-spend-budget").value || null;
+  if (!spendBudget) { spendRes = { error: "Type a budget in exalted orbs first." }; drawSpend(); return; }
+  localStorage.setItem("spendBudget", spendBudget);
+  trBusy = "spend"; drawTrade();
+  spendRes = await post("/api/trade/spend", { budget: spendBudget, league: tradeLeague, ids: true, count: 10 }).catch((err) => ({ error: String(err) }));
+  trBusy = ""; loadLimits(); drawTrade();
+});
 document.addEventListener("click", async (e) => {
   const sl = trSlot(), p = trPlans[sl.pob];
   const tier = e.target.closest("[data-tr-tier]");
