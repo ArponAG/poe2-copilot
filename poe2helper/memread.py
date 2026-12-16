@@ -73,7 +73,14 @@ OFF = {
     # 3 after a Lesser Jeweller's Orb...). Found 2026-12-13.
     "sockets_vec": 0x60,
     "skillgem_level": 0x24,        # SkillGem component: gem level (1, 2, 3...)
+    # Stats component (GameHelper2 StatsOffsets): two pointers to a struct with a StdVector of (int key, int value)
+    "stats_by_items": 0x160,       # only the stats your gear changes, with their total
+    "stats_by_buffs": 0x1C8,       # every other stat (and the same ones without the weapon's)
+    "stats_vec": 0xF8,
 }
+
+# Stat keys: the Stats.dat row plus one, as in GameHelper2 RemoteEnums/GameStats.cs
+STAT_KEYS = {"str": 562, "int": 565, "dex": 568}
 
 # The game version (log tag and build revision, see memsync.game_version) the offsets above last read right on.
 # Bump it when you check or fix them for a new patch.
@@ -318,6 +325,24 @@ class Game:
         return {"name": self.wstring(p + OFF["player_name"]), "level": self.u8(p + OFF["player_level"]),
                 "xp": self.i32(p + OFF["player_xp"]), "area_level": self.u8(self.area() + OFF["area_level"]),
                 "components": sorted(comps)}
+
+    def stats(self, entity: int | None = None) -> dict[int, int]:
+        """{stat key: value} for an entity (the player by default). A stat your gear changes takes the
+        gear list's value, which counts the gear."""
+        st = self.components(entity or self.player_entity()).get("Stats")
+        if not st:
+            raise MemError("stats component not found")
+        out = {}
+        for off in ("stats_by_buffs", "stats_by_items"):
+            sp = self.ptr(st + OFF[off])
+            if sp:
+                out.update(struct.unpack("<ii", r) for r in self.vector(sp + OFF["stats_vec"], 8, 8192))
+        return out
+
+    def attributes(self) -> dict[str, int]:
+        """{"str": n, "dex": n, "int": n}, the totals the character panel shows."""
+        st = self.stats()
+        return {k: st.get(STAT_KEYS[k], 0) for k in ("str", "dex", "int")}
 
     def skills(self) -> list[str]:
         actor = self.components(self.player_entity()).get("Actor")
@@ -576,6 +601,7 @@ if __name__ == "__main__":
     g = Game()
     print(f"{g.exe} pid {g.pid}, base {g.base:#x}, GameStates static {g.game_states_static:#x}")
     print(g.player())
+    print("attributes", g.attributes())
     for name, info in g.skills():
         print(f"  skill {name!r} info {info:#x}")
     import json

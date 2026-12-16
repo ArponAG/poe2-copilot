@@ -278,6 +278,12 @@ class MemSync:
                 if want and player["name"] == want:
                     self._remember_version()
             b.skills = [SkillGroup([x["name"]], x["supports"]) for x in gems]
+            try:
+                attrs = g.attributes()
+                # a level 1 character has 7 or more of each, and no one has thousands
+                attrs = attrs if all(0 < v < 2000 for v in attrs.values()) else None
+            except MemError:
+                attrs = None
             gear = g.gear()
             b.items = {POB_SLOTS[s]: _item(it) for s, it in gear.items() if s in POB_SLOTS}
             bag = g.bag()
@@ -313,6 +319,10 @@ class MemSync:
                 "area_level": player["area_level"],
                 "unknown_nodes": [n for n in b.nodes if self.tree and n not in self.tree.nodes],
             }
+            # strength, dexterity and intelligence, for gem and gear requirement checks: {"str": n, "dex": n, "int": n}
+            attrs = attrs or (self.live or {}).get("attributes")
+            if attrs:
+                self._live["attributes"] = attrs
         except MemError as e:
             # loading screen, or the game closed: try again next time, reopen if it's gone
             if "isn't running" in str(e) or "can't open" in str(e) or not _alive(g):
