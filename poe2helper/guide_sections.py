@@ -195,11 +195,25 @@ def _rotation(note_secs, gem_secs, play_secs, known):
         return False
 
     # 1. the Skill Gems text: PACK ROTATION / BOSS with EXPLANATION lines under each
-    last = None
+    last, own = None, set()
     for title, lines in gem_secs:
         k = None if re.search(r"struggl|alternative", title, re.I) else kind_of(title) if re.search(r"rotation|boss|pack|clear", title, re.I) else None
         if re.search(r"struggl", title, re.I):
             rot["if_stuck"] += [tidy(x) for x in lines]
+            continue
+        if k:
+            own.add(k)
+        if not k and last and re.match(r"if\b", title, re.I):
+            # "BOSS:" then "IF YOU DONT HAVE Eclipse READY THEN:" with a chain under it: one variant each
+            alt = rot.setdefault(last + "_alt", [])
+            for ln in lines:
+                c = chain(ln, known)
+                if c and sum(1 for s in c[1] if s.get("skill")) >= 2:
+                    alt.append({"when": _when(title), "steps": c[1]})
+                elif tidy(ln):
+                    rot[last + "_tips"].append(tidy(ln))
+            if alt and not rot[last]:
+                rot[last] = alt[0]["steps"]
             continue
         if k:
             last = k
@@ -243,10 +257,20 @@ def _rotation(note_secs, gem_secs, play_secs, known):
     flat = [x for title, lines in note_secs for x in ([title] if title else []) + lines]
     for kind, steps in _vertical(flat, known):
         take(kind, steps)
-    # 3. the guide's "How it Plays" text, which covers ranges of acts
+    # 3. the guide's "How it Plays" text, which covers ranges of acts, only for what the act doesn't say itself
     for kind, steps in play_secs:
-        take(kind, steps)
+        if kind not in own:
+            take(kind, steps)
+    rot["own"] = sorted(own)
     return rot
+
+
+def _when(title: str) -> str:
+    """"IF YOU DONT HAVE Eclipse READY THEN" reads as "If you don't have Eclipse ready"."""
+    t = re.sub(r"\s*(then|:)\s*$", "", title.strip(), flags=re.I)
+    words = [w if not w.isupper() or len(w) < 2 else w.lower() for w in t.split()]
+    t = " ".join(words).replace("dont ", "don't ").replace("doesnt ", "doesn't ")
+    return t[:1].upper() + t[1:]
 
 
 def _vertical(lines, known):
@@ -578,6 +602,8 @@ def build(act: int, notes: list[str], gem_text: list[str], eq_text: list[str], t
     if not rot["if_stuck"]:
         rot["if_stuck"] = stuck.get(act, []) or stuck.get(0, [])
     for k, t in prose.get(act, []):  # the author's own words for this act, under the rotation
+        if k in rot["own"] or (not k and {"pack", "boss"} <= set(rot["own"])):
+            continue  # the act has its own rotation text, so the older How it Plays words would contradict it
         key = f"{k}_tips" if k in ("pack", "boss") and rot[k] else "tips"
         if t not in rot[key]:
             rot[key].append(t)

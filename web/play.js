@@ -66,8 +66,12 @@ const tipList = (lines, cls = "") => lines?.length ? `<ul class="pl-tips ${cls}"
 function rotationHtml(n, { tips = true, big = false } = {}) {
   const r = rotationFor(n);
   if (!r) return `<p class="empty">The guide has no rotation for this act yet.</p>`;
+  // "if Eclipse is ready / isn't": one line of gems per case, each under its own label
+  const alts = (key) => (r[key + "_alt"] || []).length > 1
+    ? r[key + "_alt"].map((v) => `<div class="pl-alt"><span class="pl-when">${esc(calm(v.when))}</span>${rotSteps(v.steps, big)}</div>`).join("")
+    : rotSteps(r[key], big);
   const row = (key, label, sub) => r[key]?.length ? `<div class="pl-rot">
-      <div class="pl-rot-h"><b>${label}</b><span>${sub}</span></div>${rotSteps(r[key], big)}
+      <div class="pl-rot-h"><b>${label}</b><span>${sub}</span></div>${alts(key)}
       ${tips && r[key + "_tips"]?.length ? `<details class="pl-why"><summary>Why this order</summary>${tipList(r[key + "_tips"])}</details>` : ""}</div>` : "";
   return row("pack", "Packs", "Clearing groups of monsters")
     + row("boss", "Bosses", "Rares and bosses")

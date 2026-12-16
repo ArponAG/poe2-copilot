@@ -6,7 +6,7 @@
   "class": "Shadow",
   "ascendancy": "Assassin",
   "guide_updated_at": "2026-12-16T15:32:40Z",
-  "copied_on": "2026-12-16",
+  "copied_on": "2026-12-17",
   "status_note": "The author updates the guide live through launch. Act 5 and 6 are empty, the tree is not final, and quest rewards are not picked yet.",
   "loot_filter": "https://www.pathofexile.com/account/view-profile/Scorpius-4591/item-filters"
  },
@@ -1652,7 +1652,8 @@
     "pack_tips": [],
     "boss_tips": [],
     "if_stuck": [],
-    "tips": []
+    "tips": [],
+    "own": []
    },
    "skill_notes": {
     "Shroud": "Shroud gets Conceal for extra Darkness, Beguiling Shades + Resilient Shades II to help our shades survive longer and our stealth detection, Cooldown Recovery II to help with that awkward moment when you cant stealth.",

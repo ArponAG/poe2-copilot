@@ -4,6 +4,8 @@
 .pl-rot-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 .pl-rot-h b { font-size: 13px; font-weight: 600; }
 .pl-rot-h span { font-size: 12px; color: var(--dim); }
+.pl-alt + .pl-alt { margin-top: 10px; }
+.pl-when { display: block; font-size: 12px; color: var(--dim); margin: 0 0 6px; }
 
 .rq { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 4px; }
 .rq-step { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 78px; text-align: center; position: relative; }
