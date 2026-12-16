@@ -610,3 +610,21 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
   font-style: normal; font-size: 13px; font-weight: 700; line-height: 1; z-index: 5; background: #141418; }
 .sa-sock.add { border: 2px dashed var(--gold); color: var(--gold-2); box-shadow: 0 0 10px rgba(201, 162, 74, .35); }
 .sa-sock.need { border: 2px dashed var(--warn); }
+/* gem advice cards: the same slow, soft hover */
+.sk-act { transition: border-color .55s cubic-bezier(.16, 1, .3, 1), transform .55s cubic-bezier(.16, 1, .3, 1), box-shadow .55s cubic-bezier(.16, 1, .3, 1), background-color .55s cubic-bezier(.16, 1, .3, 1); }
+.sk-act:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0, 0, 0, .22); }
+/* How to fight sits first now: no gap above it, and the gem advice gets the gap */
+.sk-play { margin-top: 0; }
+.sk-play + .sk-todo { margin-top: 26px; }
+/* How to fight and Level-up order fold away */
+.sk-foldhead { width: 100%; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+.sk-foldhead h2 { margin: 0; }
+.sk-foldhead .hint { margin-left: auto; }
+.sk-chev { width: 18px; height: 18px; flex: none; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; transition: transform .45s cubic-bezier(.16, 1, .3, 1), background-color .3s; }
+.sk-chev::before { content: ""; width: 7px; height: 7px; border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: rotate(45deg) translate(-1px, -1px); }
+.sk-foldhead:hover .sk-chev { background: var(--panel-3); }
+.sk-foldcard.folded .sk-chev { transform: rotate(-90deg); }
+.sk-foldbody { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .5s cubic-bezier(.16, 1, .3, 1), opacity .35s ease; }
+.sk-foldbody > div { overflow: hidden; min-height: 0; }
+.sk-foldcard.folded .sk-foldbody { grid-template-rows: 0fr; opacity: 0; }
+.sk-foldcard.folded .card-head { margin-bottom: 0; }

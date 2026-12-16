@@ -51,6 +51,7 @@ WEB = ROOT / "web"
 DATA = Path(os.getenv("POE2_DATA_DIR") or ROOT / "data")  # POE2_DATA_DIR is for testing
 UI_SETTINGS = DATA / "ui_settings.json"
 LAST_BUILD = DATA / "last_build.json"
+LAST_LIVE = DATA / "last_live.json"  # your gear and skills from the last game read, for when the game is closed
 GUIDE_CHECKS = DATA / "guide_checks.json"
 ICON_CACHE = DATA / "icon_cache"
 ICON_BASE = "https://cdn.mobalytics.gg/assets/poe-2/images/game/"
@@ -223,6 +224,31 @@ class App:
                 out[k] = step[k]
         return out
 
+    # with the game closed, what stays true until you play again: your gear and skills. Not the bag or stash.
+    OFFLINE_KEYS = ("gear", "gem_from", "gem_order", "gem_supports", "gem_sockets", "gem_levels")
+
+    def live_view(self) -> dict:
+        live = self.memsync.live or {}
+        keep = {k: live[k] for k in self.OFFLINE_KEYS if k in live}
+        if self.memsync.status.get("running"):
+            if keep and keep != getattr(self, "_last_live_saved", None):  # remembered for when the game is closed
+                self._last_live_saved = keep
+                try:
+                    LAST_LIVE.write_text(json.dumps({**keep, "read_at": live.get("read_at"),
+                                                     "day": time.strftime("%Y-%m-%d")}), encoding="utf-8")
+                except OSError:
+                    pass
+            return live
+        if not keep:
+            try:
+                saved = json.loads(LAST_LIVE.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return {}
+            keep, read = {k: saved[k] for k in self.OFFLINE_KEYS if k in saved}, f"{saved.get('day', '')} {saved.get('read_at') or ''}".strip()
+        else:
+            read = live.get("read_at")
+        return {**keep, "offline": True, "last_read": read} if keep else {}
+
     def skill_sources(self) -> dict:
         """{skill: {"from": "spirit" | "ascendancy" | "item", "what": node or item name}} for skills that
         aren't a plain skill gem, so the Skills page can mark them."""
@@ -282,7 +308,7 @@ class App:
                 "gap": self.gap(),
                 "owned": self.owned.as_json(),
                 "sync": self.sync_status(),
-                "live": self.memsync.live if self.memsync.status.get("running") else {},
+                "live": self.live_view(),
             }
             try:
                 lg = self.level_guide(out["act"])

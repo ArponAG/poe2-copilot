@@ -101,6 +101,8 @@ def _item_skills(live: dict) -> set[str]:
             if hit:
                 out.add(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", hit.group(1)))
     out.discard("Raise Shield")
+    # and any skill the game said comes from an item (Release Toxins from the Urn Trap has no display implicit)
+    out |= {k for k, v in ((live or {}).get("gem_from") or {}).items() if v == "item"}
     return out
 
 

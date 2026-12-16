@@ -22,13 +22,13 @@ $("page-skills").innerHTML = `
       </div>
 
       <section class="sk-play">
-        <div class="card sk-rot">
-          <div class="card-head"><h2 id="sk-rot-title">How to fight</h2><span class="hint">Press your skills in this order</span></div>
-          <div id="sk-rot"></div>
+        <div class="card sk-rot sk-foldcard" data-fold="rot">
+          <button class="card-head sk-foldhead" data-fold-btn="rot" aria-expanded="true"><h2 id="sk-rot-title">How to fight</h2><span class="hint">Press your skills in this order</span><i class="sk-chev" aria-hidden="true"></i></button>
+          <div class="sk-foldbody"><div><div id="sk-rot"></div></div></div>
         </div>
-        <div class="card sk-lvl">
-          <div class="card-head"><h2 id="sk-lvl-title">Level-up order</h2><span class="hint">Spare uncut gems go to number 1 first</span></div>
-          <div id="sk-lvl"></div>
+        <div class="card sk-lvl sk-foldcard" data-fold="lvl">
+          <button class="card-head sk-foldhead" data-fold-btn="lvl" aria-expanded="true"><h2 id="sk-lvl-title">Level-up order</h2><span class="hint">Spare uncut gems go to number 1 first</span><i class="sk-chev" aria-hidden="true"></i></button>
+          <div class="sk-foldbody"><div><div id="sk-lvl"></div></div></div>
         </div>
       </section>
 
@@ -610,3 +610,21 @@ window.addEventListener("hashchange", () => {
   p.classList.remove("entering"); void p.offsetWidth; p.classList.add("entering");
   setTimeout(() => p.classList.remove("entering"), 1200);
 });
+
+// fold How to fight and Level-up order; the choice is kept between visits
+const skFolds = JSON.parse(localStorage.getItem("skFolds") || "{}");
+function skApplyFolds() {
+  document.querySelectorAll("[data-fold]").forEach((c) => {
+    const f = !!skFolds[c.dataset.fold];
+    c.classList.toggle("folded", f);
+    c.querySelector("[data-fold-btn]")?.setAttribute("aria-expanded", String(!f));
+  });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-fold-btn]");
+  if (!b || e.target.closest(".info")) return;
+  skFolds[b.dataset.foldBtn] = !skFolds[b.dataset.foldBtn];
+  localStorage.setItem("skFolds", JSON.stringify(skFolds));
+  skApplyFolds();
+});
+skApplyFolds();

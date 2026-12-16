@@ -246,7 +246,8 @@ function drawGear() {
   if (!gearSel) gearSel = ups[0]?.sl.key || "mainHand";
 
   $("gear-info").innerHTML = infoBtn(G.assets?.gear_tip || "", "Gear tip");
-  $("g-src").innerHTML = src === "live" ? `<i class="dot ok"></i>Live from the game${S.live.read_at ? `, ${esc(S.live.read_at)}` : ""}`
+  $("g-src").innerHTML = src === "live" && S.live.offline ? `<i class="dot"></i>From the game when you last played${S.live.last_read ? `, ${esc(S.live.last_read)}` : ""}`
+    : src === "live" ? `<i class="dot ok"></i>Live from the game${S.live.read_at ? `, ${esc(S.live.read_at)}` : ""}`
     : src === "pob" ? `<i class="dot"></i>From your last PoB sync. Start the game for live gear` : `<i class="dot off"></i>No gear yet. Start the game or sync PoB`;
 
   // upgrade next
