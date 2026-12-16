@@ -265,6 +265,28 @@ document.addEventListener("click", (e) => {
 });
 
 // ---------- section 2: your setup ----------
+// where a skill comes from, when it isn't a plain skill gem: a spirit gem, an ascendancy node or a worn item
+const SRC_SVG = {
+  spirit: '<svg viewBox="0 0 20 20"><path d="M10 3c3 3 4 5 4 8a4 4 0 01-8 0c0-3 1-5 4-8z"/></svg>',
+  ascendancy: '<svg viewBox="0 0 20 20"><path d="M10 3l2 4.5 5 .5-3.8 3.3 1.2 4.9L10 13.6 5.6 16.2l1.2-4.9L3 8l5-.5z"/></svg>',
+  item: '<svg viewBox="0 0 20 20"><path d="M13 3l4 4-8 8-3 1 1-3zM5 15l-2 2"/></svg>',
+};
+function skSrcOf(name, g) {
+  const s = (S.skill_sources || {})[name];
+  if (s) return s;
+  return g?.spirit ? { from: "spirit" } : null;
+}
+function skSrcLabel(s) {
+  if (!s) return "";
+  return s.from === "spirit" ? "Spirit gem" : s.from === "ascendancy" ? (s.what ? `From ${s.what}` : "From your ascendancy") : s.what ? `From your ${s.what}` : "From an item";
+}
+function skSrcTip(s) {
+  return s.from === "spirit" ? "A spirit gem: a buff that reserves spirit instead of a skill you press"
+    : s.from === "ascendancy" ? "Comes from a node in your ascendancy, not a gem you cut"
+    : "Comes from an item you wear. Take the item off to lose it";
+}
+const skSrcMark = (s) => (s ? `<i class="src-mark ${s.from}" title="${esc(skSrcTip(s))}">${SRC_SVG[s.from]}</i>` : "");
+
 function setupCard(g, n) {
   const has = ownsGem(g.skill), inf = info(g.skill), st = stepFor(g.skill);
   const lv = has ? liveLv(g.skill) : null;
@@ -272,10 +294,12 @@ function setupCard(g, n) {
   const wrong = sock.filter((s) => !g.supports.includes(s));
   const missing = g.supports.filter((sp) => !ownsSup(g.skill, sp));
   const otherAsc = !has && (S.gap?.skills || []).find((x) => x.skill === g.skill)?.other_asc;
+  const inBag = !has && (S.live?.bag_gems || []).some((x) => x.name === g.skill);  // cut, not socketed yet
   const state = otherAsc ? "other" : !has ? "missing" : wrong.length ? "wrong" : missing.length ? "partial" : "ready";
-  const badge = g.set === "set2" ? "Weapon set 2" : g.spirit ? (g.spirit === true ? "Spirit" : `Spirit ${g.spirit}`) : g.set === "set1" ? "Weapon set 1" : "";
+  const src = skSrcOf(g.skill, g);
+  const badge = g.set === "set2" ? "Weapon set 2" : g.set === "set1" ? "Weapon set 1" : "";
   const allMove = wrong.length && wrong.every((sp) => (S.actions || []).some((a) => a.kind === "swap_support" && a.move_to && a.for === g.skill && a.icon?.name === sp));
-  const status = { other: `From the ${otherAsc} ascendancy, not yours`, missing: "Get this gem", wrong: allMove ? "Move a support" : "Swap a support", partial: `${missing.length} support${missing.length > 1 ? "s" : ""} to get`, ready: "Ready" }[state];
+  const status = { other: `From the ${otherAsc} ascendancy, not yours`, missing: inBag ? "In your bag. Socket it" : "Get this gem", wrong: allMove ? "Move a support" : "Swap a support", partial: `${missing.length} support${missing.length > 1 ? "s" : ""} to get`, ready: "Ready" }[state];
   const low = has && g.level && lv != null && lv < g.level;
   // level 1 means "keep it at level 1", unless this act's level-up order levels it again (Shroud in act 2)
   const keep1 = g.level <= 1 && !levelOrderFor(n).includes(g.skill);
@@ -294,18 +318,18 @@ function setupCard(g, n) {
       ${supIco(sp)}<span class="ss-name">${esc(sp)}</span><span class="ss-state">${mv ? `Move to ${esc(mv.move_to)}` : "Swap out"}</span></div>`;
   }));
 
-  return `<div class="sk-card ${state}">
+  return `<div class="sk-card ${state} ${src ? "src-" + src.from : ""}">
     <div class="sc-top">
-      <button class="sc-gem" ${ownBtn("gem", g.skill, !has)} title="${has ? "You have it. Click to untick" : "Click to tick it by hand"}">${hexGem(g.skill, lv, low ? "low" : "")}</button>
+      <button class="sc-gem" ${ownBtn("gem", g.skill, !has)} title="${has ? "You have it. Click to untick" : "Click to tick it by hand"}">${hexGem(g.skill, lv, low ? "low" : "")}${skSrcMark(src)}</button>
       <div class="sc-id">
         <div class="sc-name">${esc(g.skill)}</div>
-        <div class="sc-tags">${inf.role ? `<span class="role">${esc(inf.role)}</span>` : ""}${badge ? `<span class="badge">${esc(badge)}</span>` : ""}${g.level && (g.level > 1 || keep1) ? `<span class="badge ${low ? "bad" : "gold"}" title="${g.level <= 1 ? "The guide keeps it at level 1 for now, or it costs too much mana" : `The guide's level for this gem in this act. Yours is ${lv ?? "unknown"}`}">${g.level <= 1 ? "Keep at Lv 1" : `Aim for Lv ${g.level}`}</span>` : ""}</div>
+        <div class="sc-tags">${inf.role ? `<span class="role">${esc(inf.role)}</span>` : ""}${src ? `<span class="badge src ${src.from}" title="${esc(skSrcTip(src))}">${esc(skSrcLabel(src))}</span>` : ""}${badge ? `<span class="badge">${esc(badge)}</span>` : ""}${g.level && (g.level > 1 || keep1) ? `<span class="badge ${low ? "bad" : "gold"}" title="${g.level <= 1 ? "The guide keeps it at level 1 for now, or it costs too much mana" : `The guide's level for this gem in this act. Yours is ${lv ?? "unknown"}`}">${g.level <= 1 ? "Keep at Lv 1" : `Aim for Lv ${g.level}`}</span>` : ""}</div>
         <div class="sc-status">${status}${g.supports.length && has ? `<span class="sc-pips" title="${g.supports.length - missing.length} of ${g.supports.length} supports in">${g.supports.map((sp) => `<i class="${ownsSup(g.skill, sp) ? "on" : ""}"></i>`).join("")}</span>` : ""}</div>
       </div>
       <span class="sc-info">${infoBtn(skillNote(n, g.skill), g.skill)}</span>
     </div>
     ${rows.length ? `<div class="sc-socks">${rows.join("")}</div>` : has ? `<div class="sc-nosup">No supports in this setup</div>` : ""}
-    ${!has && st ? `<div class="sc-how">${KIND_SVG.gem}<span>${esc(/-auto-/.test(st.id || "") ? st.short || st.text : st.text)}${st.act !== n ? ` <span class="hint">(act ${st.act})</span>` : ""}</span></div>` : ""}
+    ${!has && st && !inBag ? `<div class="sc-how">${KIND_SVG.gem}<span>${esc(/-auto-/.test(st.id || "") ? st.short || st.text : st.text)}${st.act !== n ? ` <span class="hint">(act ${st.act})</span>` : ""}</span></div>` : ""}
   </div>`;
 }
 
@@ -321,7 +345,11 @@ function drawSetup(n) {
     { key: "set2", title: "Weapon set 2", sub: "Boss tools", test: (g) => g.set === "set2" },
   ];
   const left = cards.filter((g) => !groups.some((x) => x.test(g)));
-  if (left.length) groups.push({ key: "other", title: "Other", sub: "", test: (g) => left.includes(g) });
+  // skills with no weapon set: your main skills, so they come first unless the guide splits them by set
+  if (left.length) {
+    const grp = { key: "other", title: cards.some((g) => g.set === "set1") ? "Other" : "Your skills", sub: "", test: (g) => left.includes(g) };
+    if (cards.some((g) => g.set === "set1")) groups.push(grp); else groups.unshift(grp);
+  }
   let i = 0;
   const used = groups.filter((gr) => cards.some(gr.test)).length;  // one group only: its header would repeat the tally
   $("skill-cards").innerHTML = cards.length ? groups.map((gr) => {
@@ -354,7 +382,10 @@ function drawSetup(n) {
 
   // gems you have that this act's setup doesn't use
   const extra = S.owned.gems.filter((x) => !cards.some((g) => g.skill === x));
-  $("sk-extra").innerHTML = extra.length ? `<span class="hint">Not in this setup</span>${extra.map((x) => `<span class="sk-alt">${img(skillArt(x), x, "gemph")}${esc(x)}${liveLv(x) != null ? `<small>Lv ${liveLv(x)}</small>` : ""}</span>`).join("")}` : "";
+  $("sk-extra").innerHTML = extra.length ? `<span class="hint">Not in this setup</span>${extra.map((x) => {
+    const s = skSrcOf(x);
+    return `<span class="sk-alt ${s ? "src-" + s.from : ""}" ${s ? `title="${esc(skSrcTip(s))}"` : ""}>${s ? skSrcMark(s) : ""}${img(skillArt(x), x, "gemph")}${esc(x)}${liveLv(x) != null ? `<small>Lv ${liveLv(x)}</small>` : ""}${s && s.from !== "spirit" ? `<small>${esc(skSrcLabel(s).replace(/^From (your )?/, "from "))}</small>` : ""}</span>`;
+  }).join("")}` : "";
 }
 
 // ---------- section 3: later ----------

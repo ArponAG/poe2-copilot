@@ -223,6 +223,29 @@ class App:
                 out[k] = step[k]
         return out
 
+    def skill_sources(self) -> dict:
+        """{skill: {"from": "spirit" | "ascendancy" | "item", "what": node or item name}} for skills that
+        aren't a plain skill gem, so the Skills page can mark them."""
+        from poe2helper.advisor import tiers
+        from poe2helper.granted import granted_by
+        live = self.memsync.live or {}
+        gear = live.get("gear") or {}
+        names = set(self.owned.gems) | {g["skill"] for a in self.guide.get("acts", []) for g in a.get("gems", [])}
+        spirit = set(tiers().get("spirit", {}))
+        out = {}
+        for nm in names:
+            info, src = granted_by(nm), (live.get("gem_from") or {}).get(nm)
+            if info or src == "ascendancy":
+                out[nm] = {"from": "ascendancy", "what": (info or {}).get("node")}
+            elif src == "item":
+                # the worn item that shows "Grants Skill: <name>", else any weapon on set 2
+                key = "ImplicitDisplay" + nm.replace(" ", "").replace("'", "")
+                item = next((it.get("base") for it in gear.values() if any(key in (m.get("id") or "") for m in it.get("implicit") or [])), None)
+                out[nm] = {"from": "item", "what": item or (gear.get("Weapon 1 Swap") or {}).get("base")}
+            elif nm in spirit:
+                out[nm] = {"from": "spirit"}
+        return out
+
     def state(self) -> dict:
         with self.lock:
             asc = self.update_ascendancy()
@@ -236,6 +259,7 @@ class App:
                 "character": self.character,
                 "class": st.get("class"),
                 "ascendancy": asc,
+                "skill_sources": self.skill_sources(),
                 # the act's earlier setup the advice follows at your level ("lvl 1-5"), if any
                 "early_setup": (lambda e: e and {"title": e["title"].strip(), "level_range": e["level_range"]})(
                     early_stage(self.guide, act["act"], level)),

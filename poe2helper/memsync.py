@@ -98,6 +98,8 @@ class MemSync:
                 "stash_uncut": self._stash_uncut(),
                 "gem_levels": {x["name"]: x["level"] for x in gems if x["level"]},
                 "gem_sockets": {x["name"]: x["sockets"] for x in gems if x.get("sockets")},
+                # where a skill comes from: a gem, an ascendancy node (Bloodstalker) or a worn item (Shrapnel Trap)
+                "gem_from": {x["name"]: "ascendancy" if x["granted"] == "ascendancy" else "item" if x["granted"] else "gem" for x in gems},
                 "xp": player["xp"],
                 "area_level": player["area_level"],
                 "unknown_nodes": [n for n in b.nodes if self.tree and n not in self.tree.nodes],

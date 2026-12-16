@@ -331,3 +331,21 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
 /* a cut gem waiting in your bag */
 .sa-bag { width: 34px; height: 34px; border-radius: 10px; background: var(--panel-3); display: inline-flex; align-items: center; justify-content: center; color: var(--muted); flex: none; }
 .sa-bag svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+/* where a skill comes from: spirit gem (purple), ascendancy node (gold), worn item (teal) */
+.sk-card { --src: transparent; }
+.sk-card.src-spirit { --src: rgba(179, 156, 255, .55); }
+.sk-card.src-ascendancy { --src: rgba(201, 162, 74, .6); }
+.sk-card.src-item { --src: rgba(95, 195, 180, .55); }
+.sk-card[class*="src-"] { box-shadow: inset 3px 0 0 var(--src); }
+.sc-gem { position: relative; }
+.src-mark { position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--panel); border: 1px solid var(--line); }
+.src-mark svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.src-mark.spirit { color: #b39cff; }
+.src-mark.ascendancy { color: var(--gold-2); }
+.src-mark.item { color: #5fc3b4; }
+.badge.src.spirit { background: rgba(179, 156, 255, .12); color: #c7b6ff; }
+.badge.src.ascendancy { background: var(--gold-soft); color: var(--gold-2); }
+.badge.src.item { background: rgba(95, 195, 180, .12); color: #7fd6c9; }
+.sk-alt[class*="src-"] { position: relative; }
+.sk-alt .src-mark { position: static; width: 16px; height: 16px; margin-right: 2px; }
