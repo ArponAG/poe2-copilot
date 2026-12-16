@@ -32,6 +32,7 @@ from poe2helper.guide import GUIDE_DIR, GuideError, available_guides, early_stag
 from poe2helper.logparse import LevelUp
 from poe2helper import mobalytics
 from poe2helper import gearscore
+from poe2helper import guidecheck
 from poe2helper.owned import Owned
 from poe2helper.pob import TREE_PATH, PobError, Tree, decode_code, parse_build
 from poe2helper.pobsync import PobSync
@@ -529,9 +530,13 @@ class App:
         payload = maxroll.fetch(url)
         return maxroll.parse(payload), payload
 
-    def update_guide(self, name: str | None = None) -> dict:
-        """Download the guide again and apply it when the author changed it. Old files go to data/guide_backups."""
+    def update_guide(self, name: str | None = None, check: bool = True) -> dict:
+        """Download the guide again and apply it when the author changed it. Old files go to data/guide_backups.
+        The new read is compared with the saved guide first (poe2helper/guidecheck.py): an update that would lose
+        an act's gems, a rotation or the level-up order isn't applied, and the Guides page shows why.
+        check=False (the hourly rounds between checks) keeps the last check's result instead of a new one."""
         name = name or self.guide_name
+        prev = self.guide_checks.get(name) or {}
         with self.update_lock:
             try:
                 g = load_guide(name)["guide"]
@@ -545,7 +550,12 @@ class App:
                     new, payload = self._fetch_guide(url)
                     d = mobalytics.diff(GUIDE_DIR / name, new)
                     changed = [a["act"] for a in d.get("acts", []) if a.get("changed")]
-                    if changed or d.get("changed"):
+                    saved = json.loads((GUIDE_DIR / name / "steps.json").read_text(encoding="utf-8"))
+                    chk = guidecheck.compare(saved.get("acts", []), new.get("acts", []), new.get("endgame"))
+                    if (changed or d.get("changed")) and chk["problems"]:
+                        # applying would lose part of the guide: keep the saved one and say what's wrong
+                        res = {"folder": name, "updated": False, "held": True, "updated_at": new.get("updated_at")}
+                    elif changed or d.get("changed"):
                         stamp = time.strftime("%Y%m%d-%H%M%S")
                         back = DATA / "guide_backups" / name / stamp
                         back.mkdir(parents=True, exist_ok=True)
@@ -560,8 +570,15 @@ class App:
                             self.use_guide(name)
                     else:
                         res = {"folder": name, "updated": False, "updated_at": new.get("updated_at")}
+                    if check or res.get("held") or res.get("updated"):
+                        res["import"] = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "problems": chk["problems"],
+                                         "changes": len(chk["changes"])}
                 except Exception as e:
                     res = {"folder": name, "error": f"Couldn't download the guide: {e}"}
+                    if check:
+                        res["import"] = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "problems": [f"the import failed: {e}"], "changes": 0}
+            if "import" not in res and prev.get("import"):
+                res["import"] = prev["import"]  # between checks, the last check's result stays on the Guides page
             res["checked_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
             self.guide_checks[name] = res
             self.guide_status_cache.clear()
@@ -569,17 +586,28 @@ class App:
             GUIDE_CHECKS.write_text(json.dumps(self.guide_checks, indent=1), encoding="utf-8")
             return res
 
+    CHECK_EVERY = 6 * 3600
+
     def _update_loop(self):
-        """Every hour, update each saved guide that has a link."""
+        """Every hour, update each saved guide that has a link. At start and every 6 hours the round is also an
+        import check: the new read is compared with what's saved, and problems show on the Guides page."""
         time.sleep(60)
+        last_check = 0.0
         while True:
+            check = time.time() - last_check >= self.CHECK_EVERY
             for name in available_guides():
-                res = self.update_guide(name)
+                res = self.update_guide(name, check=check)
                 if res.get("updated"):
                     acts = ", ".join(str(a) for a in res.get("acts", []))
                     with self.lock:
                         what = f"Guide {name} updated by its author" if res.get("by_author") else f"Guide {name} read again with changes"
                         self.add_alert("guide", what + (f" (act {acts})" if acts else ""))
+                probs = (res.get("import") or {}).get("problems") if check else None
+                if probs:
+                    with self.lock:
+                        self.add_alert("guide", f"Guide {name} has import problems: {probs[0]}" + (f" and {len(probs) - 1} more" if len(probs) > 1 else ""))
+            if check:
+                last_check = time.time()
             time.sleep(3600)
 
     def _trade_ctx(self, body: dict) -> dict:

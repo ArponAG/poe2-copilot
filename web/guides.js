@@ -3,7 +3,7 @@
 // The app checks every saved guide for updates once an hour and applies them by itself.
 $("page-guides").innerHTML = `
   <div class="gu-head">
-    <div><h1>Your guides</h1><p class="hint">Pick the guide Copilot follows. Each guide keeps its own progress. Copilot checks them for updates every hour and applies them by itself.</p></div>
+    <div><h1>Your guides</h1><p class="hint">Pick the guide Copilot follows. Each guide keeps its own progress. Copilot checks them for updates every hour and applies them by itself. Every 6 hours it also checks that each guide still reads right.</p></div>
     <button class="btn" id="gu-update-all">Check all for updates</button>
   </div>
   <div class="gu-grid" id="gu-list"></div>
@@ -52,8 +52,14 @@ const ago = (iso) => {
 function checkText(c, busy) {
   if (busy) return '<span class="hint">Checking...</span>';
   if (!c) return "";
-  if (c.error) return `<span class="tag bad" title="${esc(c.error)}">Couldn't check</span>`;
-  return c.updated ? `<span class="tag good">Updated ${esc(ago(c.checked_at))}</span>` : `<span class="hint">Up to date · checked ${esc(ago(c.checked_at))}</span>`;
+  // the import check: what reading the guide again would lose (poe2helper/guidecheck.py)
+  const probs = c.import?.problems || [];
+  const warn = probs.length ? `<div class="gu-probs" title="Copilot reads every guide again at start and every 6 hours and compares it with the saved copy.">
+      <b>${c.held ? "Update held back. " : ""}${probs.length === 1 ? "A problem" : `${probs.length} problems`} reading this guide</b>
+      <ul>${probs.slice(0, 4).map((x) => `<li>${esc(x[0].toUpperCase() + x.slice(1))}</li>`).join("")}</ul>
+      <span class="hint">${c.held ? "Copilot kept the saved copy, so nothing is lost. " : ""}A Copilot update usually fixes this.</span></div>` : "";
+  if (c.error) return `<span class="tag bad" title="${esc(c.error)}">Couldn't check</span>` + warn;
+  return (c.updated ? `<span class="tag good">Updated ${esc(ago(c.checked_at))}</span>` : `<span class="hint">Up to date · checked ${esc(ago(c.checked_at))}</span>`) + warn;
 }
 
 async function loadGuides() {
