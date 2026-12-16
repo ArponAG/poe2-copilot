@@ -55,7 +55,7 @@ function rotSteps(steps, big = false) {
   return `<ol class="rq ${big ? "big" : ""}">${steps.map((s, i) => `${i ? '<li class="rq-arrow" aria-hidden="true"></li>' : ""}
     <li class="rq-step ${s.optional ? "opt" : ""} ${s.skill ? "" : "word"}" title="${esc([s.text, s.hint, s.optional ? "Optional" : ""].filter(Boolean).join(". "))}">
       <span class="rq-n">${i + 1}</span>
-      ${s.skill ? `<span class="rq-ico">${img(skillArt(s.skill) || gemArt(s.skill), s.skill, "gemph")}${s.times > 1 ? `<b class="rq-x">x${s.times}</b>` : ""}${s.spam ? `<b class="rq-x spam">spam</b>` : ""}</span>` : ""}
+      ${s.skill ? `<span class="rq-ico hex">${img(skillArt(s.skill) || gemArt(s.skill), s.skill, "gemph")}${s.times > 1 ? `<b class="rq-x">x${s.times}</b>` : ""}${s.spam ? `<b class="rq-x spam">spam</b>` : ""}</span>` : ""}
       <span class="rq-name">${esc(s.text)}</span>${s.hint ? `<small>${esc(s.hint)}</small>` : ""}${s.optional ? `<small>optional</small>` : ""}
     </li>`).join("")}${last.repeat ? `<li class="rq-loop" title="Then start again"><svg viewBox="0 0 20 20"><path d="M15 7a6 6 0 10.5 5M15 3v4h-4"/></svg>Repeat</li>` : ""}</ol>`;
 }
@@ -71,7 +71,7 @@ function rotationHtml(n, { tips = true, big = false } = {}) {
       ${tips && r[key + "_tips"]?.length ? `<details class="pl-why"><summary>Why this order</summary>${tipList(r[key + "_tips"])}</details>` : ""}</div>` : "";
   return row("pack", "Packs", "Clearing groups of monsters")
     + row("boss", "Bosses", "Rares and bosses")
-    + (tips && r.if_stuck?.length ? `<div class="pl-stuck"><b>Boss too hard?</b>${tipList(r.if_stuck)}</div>` : "")
+    + (tips && r.if_stuck?.length ? `<details class="pl-stuck"><summary><b>Boss too hard?</b><span class="hint">${r.if_stuck.length} tip${r.if_stuck.length > 1 ? "s" : ""}</span></summary>${tipList(r.if_stuck)}</details>` : "")
     + (tips && r.tips?.length ? `<details class="pl-why"><summary>More from the guide</summary>${tipList(r.tips)}</details>` : "");
 }
 

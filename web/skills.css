@@ -496,3 +496,37 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
 .sa-info { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; margin: 8px 0 4px; border-radius: 10px; background: var(--panel-2); font-size: 12.5px; color: var(--muted); }
 .sa-info .sa-sub, .sa-info .sa-why { margin: 0; }
 .sk-act .sa-title { align-self: center; }
+
+/* a light that runs around the hexagon's edge (ascendancy gold, item steel blue) */
+@property --sk-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.sk-trace { position: absolute; left: -3px; top: -3px; width: 60px; height: 66px; z-index: -1; pointer-events: none;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: conic-gradient(from var(--sk-a), transparent 0deg 250deg, var(--trace) 320deg, transparent 360deg);
+  animation: sk-trace 4.5s linear infinite; }
+@keyframes sk-trace { to { --sk-a: 360deg; } }
+.src-ascendancy .sk-trace { --trace: rgba(255, 214, 120, .95); filter: drop-shadow(0 0 4px rgba(255, 190, 80, .8)); }
+.src-item .sk-trace { --trace: rgba(170, 205, 255, .85); filter: drop-shadow(0 0 3px rgba(140, 180, 255, .7)); animation-duration: 6.5s; }
+
+/* ascendancy: slow golden rays turning behind the gem, like something ascended */
+.sk-rays { position: absolute; left: 50%; top: 50%; width: 110px; height: 110px; margin: -55px 0 0 -55px; z-index: -2; pointer-events: none; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 210, 120, .16) 0deg 5deg, transparent 5deg 20deg);
+  -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 68%); mask-image: radial-gradient(circle, #000 18%, transparent 68%);
+  animation: sk-spin 30s linear infinite; }
+@keyframes sk-spin { to { transform: rotate(360deg); } }
+.src-ascendancy .sk-hex { filter: drop-shadow(0 0 6px rgba(255, 195, 90, .35)); }
+.sk-embers i:nth-child(7) { left: 48%; --dx: -3px; animation-delay: 1.8s; width: 2px; height: 2px; }
+.sk-embers i:nth-child(8) { left: 66%; --dx: 9px; animation-delay: 2.9s; }
+
+/* plain skill gems: a faint slow shine now and then */
+.sk-gl-row:not([class*="src-"]) .sk-hex::after, .sk-card:not([class*="src-"]) .sk-hex::after { content: ""; position: absolute; inset: 2px; pointer-events: none;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background-size: 250% 100%; background-repeat: no-repeat;
+  background-image: linear-gradient(105deg, transparent 44%, rgba(255, 255, 255, .16) 50%, transparent 56%); animation: sk-sweep 11s ease-in-out infinite 2s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-trace, .sk-rays, .sk-gl-row:not([class*="src-"]) .sk-hex::after, .sk-card:not([class*="src-"]) .sk-hex::after { animation: none; }
+  .sk-trace { opacity: .5; }
+}
+.src-ascendancy .sk-gl-ico, .src-item .sk-gl-ico, .src-ascendancy .sc-gem, .src-item .sc-gem { isolation: isolate; }
+.sk-gl-row:nth-child(3n+1) .sk-hex::after { animation-delay: 0s; }
+.sk-gl-row:nth-child(3n+2) .sk-hex::after { animation-delay: 3.7s; }
+.sk-gl-row:nth-child(3n) .sk-hex::after { animation-delay: 7.3s; }

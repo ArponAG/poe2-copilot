@@ -321,7 +321,9 @@ const SK_SMOKE = `<span class="sk-smoke" aria-hidden="true"><i></i><i></i><i></i
 function skFx(src, name) {
   if (src?.from === "spirit") return SK_SMOKE + `<span class="sk-echo" aria-hidden="true">${artFor("gem", name)}</span>`
     + `<span class="sk-smoke front" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;  // wisps in front, so the smoke wraps the gem
-  if (src?.from === "ascendancy") return `<span class="sk-embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>`;
+  if (src?.from === "ascendancy") return `<span class="sk-rays" aria-hidden="true"></span><span class="sk-trace" aria-hidden="true"></span>`
+    + `<span class="sk-embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>`;
+  if (src?.from === "item") return `<span class="sk-trace" aria-hidden="true"></span>`;
   return "";
 }
 const skSrcMark = (s) => (s ? `<i class="src-mark ${s.from}" title="${esc(skSrcTip(s))}">${SRC_SVG[s.from]}</i>` : "");
