@@ -460,14 +460,18 @@ function skillListHtml(n, cards) {
     else if (swaps) [note, tone] = [`${swaps} support${swaps > 1 ? "s" : ""} to swap`, "bad"];
     else if (adds) [note, tone] = [`${adds} support${adds > 1 ? "s" : ""} to add`, "add"];
     else if (needs) [note, tone] = [`Needs a socket: Lesser Jeweller's Orb`, "warn"];
-    else [note, tone] = ["Ready", "good"];
+    else {
+      // ready now, but the next level the guide wants needs more Str, Dex or Int
+      const aim = S.gem_attrs?.[String(setupData(n).act ?? n)]?.[name];
+      [note, tone] = aim?.aim?.length ? [`Lv ${aim.aim_level} needs ${aim.aim.map(([k, need]) => `${need} ${ATTR_ABBR[k]}`).join(", ")}`, "warn"] : ["Ready", "good"];
+    }
     return `<div class="sk-gl-row ${has ? "" : "missing"} ${tone} ${src ? "src-" + src.from : ""}">
       <div class="sk-gl-head">
         <span class="sk-gl-ico">${hexGem(name, lv, g && lv != null && g.level && lv < g.level && uncutCloses(name, g.level, lv) ? "low" : "")}</span>
         <span class="sk-gl-name"><b>${esc(name)}</b><small>${[skTypeLine(src), lv != null ? `Level ${lv}` : has ? "" : "Not socketed", g?.level > 1 ? `aim for ${g.level}` : ""].filter(Boolean).join(" · ")}</small></span>
         <div class="sk-gl-socks">${socks.join("")}</div>
         <span class="sk-gl-note ${tone}">${esc(note)}</span>
-      </div>${has && g ? attrLine(setupData(n).act ?? n, name, true) : ""}
+      </div>
     </div>`;
   };
   return `<div class="sk-gl">${names.map(row).join("")}</div>`;
