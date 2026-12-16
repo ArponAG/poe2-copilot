@@ -66,7 +66,9 @@ def tree_view(tree: Tree, tree_data_path: Path, guide_tree_file: Path, act: int,
     ascendancy = []
     for name in (gt.get("ascendancy", []) if gt else []):
         ids = tree.ids_by_name(name)
-        ascendancy.append({"name": name, "taken": any(i in all_mine for i in ids)})
+        node = next((tree.nodes[i] for i in ids if tree.nodes.get(i, {}).get("ascendancy")), None) or (tree.nodes.get(ids[0]) if ids else None) or {}
+        ascendancy.append({"name": name, "taken": any(i in all_mine for i in ids),
+                           "icon": node.get("icon"), "stats": node.get("stats") or []})
     mine = [n for n in (mine or []) if n in tree.nodes and not tree.is_ascendancy(n)]
     start = tree.class_start(class_name)
 

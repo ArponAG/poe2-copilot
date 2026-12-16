@@ -50,6 +50,9 @@
     const defs = el("defs", {}, svg);
     const cp = el("clipPath", { id: "clip-c", clipPathUnits: "objectBoundingBox" }, defs);
     el("circle", { cx: 0.5, cy: 0.5, r: 0.5 }, cp);
+    const ng = el("radialGradient", { id: "next-glow" }, defs);
+    el("stop", { offset: "0%", "stop-color": "#6cc48a", "stop-opacity": 0.35 }, ng);
+    el("stop", { offset: "100%", "stop-color": "#6cc48a", "stop-opacity": 0 }, ng);
     const glow = el("filter", { id: "glow", x: "-50%", y: "-50%", width: "200%", height: "200%" }, defs);
     el("feGaussianBlur", { stdDeviation: 14, result: "b" }, glow);
     const merge = el("feMerge", {}, glow);
@@ -86,6 +89,14 @@
         next: { fill: "#6cc48a", stroke: "#a6e5bb" }, off: { fill: "#e06a5f", stroke: "#f09a91" }, none: { fill: "#1b1e25", stroke: "#3a404c" },
       }[st];
       if (st === "next") el("circle", { cx: n.x, cy: n.y, r: r + 6, fill: "none", stroke: "#6cc48a", class: "pulse" }, g);
+      if (id === V.next[0]) {
+        // the very next point: a wide soft ring and a "Next" tag, readable even zoomed out
+        el("circle", { cx: n.x, cy: n.y, r: r + 70, fill: "url(#next-glow)", "pointer-events": "none" }, g);
+        el("circle", { cx: n.x, cy: n.y, r: r + 26, fill: "none", stroke: "#a6e5bb", "stroke-width": 6, opacity: 0.8 }, g);
+        const t = el("text", { x: n.x, y: n.y - r - 64, "text-anchor": "middle", "font-size": 64, "font-weight": 700, fill: "#a6e5bb",
+          "paint-order": "stroke", stroke: "#0c0d10", "stroke-width": 12, class: "tn-next" }, g);
+        t.textContent = "Next";
+      }
       el("circle", { cx: n.x, cy: n.y, r, fill: colors.fill, stroke: colors.stroke, "stroke-width": n.t === "notable" || n.t === "keystone" ? 6 : 4,
         opacity: st === "none" ? 0.7 : 1, filter: st === "taken" && (n.t === "notable" || n.t === "keystone") ? "url(#glow)" : "" }, g);
       if (n.icon && n.t !== "start" && (n.t === "notable" || n.t === "keystone" || st !== "none")) {
@@ -136,6 +147,7 @@
     setView({ x: n.x - w / 2, y: n.y - h / 2, w, h });
   }
   $("tree-fit").addEventListener("click", fit);
+  $("tree-next-btn")?.addEventListener("click", () => { if (V?.next?.length) centerOn(V.next[0]); });
   $("show-order-btn").addEventListener("click", () => {
     $("show-order").checked = !$("show-order").checked;
     $("show-order-btn").classList.toggle("on", $("show-order").checked);
@@ -225,7 +237,7 @@
 
     panel.classList.toggle("hidden", localStorage.getItem("treePanel") === "off");
     $("tree-panel-btn").classList.toggle("on", localStorage.getItem("treePanel") !== "off");
-    panel.innerHTML = drawTop(have, total) + drawNext() + drawGoal() + drawWarn() + drawLater() + drawFoot();
+    panel.innerHTML = drawTop(have, total) + drawNext() + drawAsc() + drawGoal() + drawWarn() + drawLater() + drawFoot();
     drawJourney();
   }
 
@@ -270,9 +282,25 @@
         </div>
       </div>
       ${(n.stats || []).length ? `<ul class="tp-stats">${n.stats.map((t) => `<li>${statHtml(t)}</li>`).join("")}</ul>` : ""}
+      <button class="tp-show" data-focus="${first.id}"><svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/></svg>Show it on the tree</button>
       ${towardLine}
       ${action}
       ${rest ? `<div class="tp-sub">After that</div><ol class="tp-list">${rest}</ol>` : ""}
+    </section>`;
+  }
+
+  // the ascendancy picks for this act, gold like ascendancy skills on the Skills page: a halo and runes
+  const ascIco = (x, cls = "") => `<span class="tp-asc-ico ${cls} ${x.taken ? "taken" : ""}"><span class="sk-halo" aria-hidden="true"></span>`
+    + `${x.taken || cls === "nx" ? `<span class="sk-runes" aria-hidden="true">${typeof SK_RUNES !== "undefined" ? SK_RUNES : ""}</span>` : ""}${img(x.icon, x.name)}</span>`;
+  function drawAsc() {
+    const list = V.ascendancy || [];
+    if (!list.length) return "";
+    const nxt = list.find((x) => !x.taken);
+    return `<section class="tp-sec tp-asc">
+      <div class="tp-head gold">Ascendancy<span class="tp-more">${list.filter((x) => x.taken).length}/${list.length}</span></div>
+      ${list.map((x) => `<div class="tp-asc-row ${x.taken ? "taken" : x === nxt ? "nx" : ""}" title="${esc((x.stats || []).join("\n"))}">
+        ${ascIco(x, x === nxt ? "nx" : "")}
+        <span class="tp-txt"><b>${esc(x.name)}</b><i>${esc(x.taken ? "Taken" : x === nxt ? "Take it at your next trial" : "Later")}</i></span></div>`).join("")}
     </section>`;
   }
 
@@ -345,7 +373,7 @@
         <div class="pp-node ${st}" data-focus="${id}" title="${esc(n.name + "\n" + (n.stats || []).join("\n"))}">
         <span class="pp-ico">${img(n.icon, n.name)}</span><span class="pp-name">${esc(n.name)}</span></div>`;
     }).join("")}${tail}${(V.ascendancy || []).map((x) => `<span class="pp-gap"></span><div class="pp-node asc ${x.taken ? "taken" : "todo"}" title="Ascendancy: ${esc(x.name)}${x.taken ? "" : " (not taken yet)"}">
-        <span class="pp-ico">${KIND_SVG.ascendancy}</span><span class="pp-name">${esc(x.name)}</span></div>`).join("")}</div>`;
+        <span class="pp-ico">${x.icon ? ascIco(x) : KIND_SVG.ascendancy}</span><span class="pp-name">${esc(x.name)}</span></div>`).join("")}</div>`;
   }
 
   document.addEventListener("click", async (e) => {

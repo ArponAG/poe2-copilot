@@ -121,3 +121,27 @@
   .tp { width: 250px; }
   .tov-title { display: none; }
 }
+
+/* "Show it on the tree" under the next point */
+.tp-show { display: flex; align-items: center; gap: 7px; margin-top: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--good); cursor: pointer; }
+.tp-show svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.tp-show:hover { color: #a6e5bb; }
+
+/* ascendancy: a soft gold haze, and each node's icon with the Skills page's halo and runes */
+.tp-asc { background: radial-gradient(ellipse at 100% 0%, rgba(255, 200, 100, .08), transparent 65%); }
+.tp-head.gold { color: var(--gold-2); }
+.tp-asc-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.tp-asc-row + .tp-asc-row { margin-top: 2px; }
+.tp-asc-row:not(.taken):not(.nx) { opacity: .55; }
+.tp-asc-row.taken b { color: var(--gold-2); }
+.tp-asc-ico { position: relative; isolation: isolate; flex: none; width: 34px; height: 34px; display: block; }
+.tp-asc-ico img, .tp-asc-ico .ph { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; border: 1.5px solid rgba(255, 210, 120, .45); background: var(--panel-2); }
+.tp-asc-ico.taken img { filter: drop-shadow(0 0 5px rgba(255, 200, 100, .5)); }
+.tp-asc-ico:not(.taken):not(.nx) .sk-halo { display: none; }
+.tp-asc-ico .sk-halo { width: 64px; height: 64px; margin: -32px 0 0 -32px; top: 50%; }
+.tp-asc-ico .sk-runes { inset: -10px -12px -6px; }
+.tp-asc-ico .sk-runes i { width: 8px; height: 11px; }
+.tp-asc-ico.nx img { border-style: dashed; }
+.pp-node.asc .pp-ico { overflow: visible; border: 0; box-shadow: none; background: none; }
+.pp-node.asc .tp-asc-ico { width: 44px; height: 44px; }
+.pp-node.asc .tp-asc-ico .sk-halo { width: 80px; height: 80px; margin: -40px 0 0 -40px; }
