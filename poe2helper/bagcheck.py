@@ -77,9 +77,11 @@ def _vals(item: dict, prefix: str) -> list[list[float]]:
             if re.match(prefix + r"\d*_*$", m.get("id") or "")]
 
 
-def weapon_dps(item: dict | None) -> float | None:
+def weapon_dps(item: dict | None, quality: float = 0) -> float | None:
     """Damage per second from the base's damage and attack speed and the item's local mods,
-    the "compare TOTAL damage" the guide asks for. None when the base isn't known."""
+    the "compare TOTAL damage" the guide asks for. None when the base isn't known.
+    quality adds to the physical damage like the item's own quality; the trade site shows every
+    weapon at 20%, so trade comparisons pass 20."""
     if not item:
         return None
     b = base_of(item)
@@ -90,7 +92,7 @@ def weapon_dps(item: dict | None) -> float | None:
         if len(v) >= 2:
             lo, hi = lo + v[0], hi + v[1]
     inc = sum(v[0] for v in _vals(item, "LocalIncreasedPhysicalDamagePercent") if v)
-    phys = (lo + hi) / 2 * (1 + inc / 100)
+    phys = (lo + hi) / 2 * (1 + (inc + quality) / 100)
     ele = 0.0
     for el in ("Fire", "Cold", "Lightning"):
         for v in _vals(item, f"LocalAdded{el}Damage(TwoHand)?"):

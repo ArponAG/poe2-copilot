@@ -17,6 +17,7 @@ SLOT_WORDS = {
     "Ring 1": r"ring", "Ring 2": r"ring", "Amulet": r"amulet", "Belt": r"belt",
 }
 SLOTS = list(SLOT_WORDS)
+ARMOUR_SLOTS = ("Helmet", "Body Armour", "Gloves", "Boots")
 
 # stat -> (label, unit, [(regex, multiplier)]); the first matching regex in a line counts
 MEASURE = {
@@ -191,6 +192,29 @@ def totals(gear: dict) -> dict:
     return tot
 
 
+# the trade site shows weapon damage and armour at 20% quality, so your item is held to the same
+TRADE_QUALITY = 20
+# what a basic rune in an empty socket adds: about 12% of a weapon's physical damage, or 10% to one resistance
+RUNE_PHYS = 0.12
+RUNE_RES = 10
+_EV_INC = re.compile(r"(\d+)% increased (?:Evasion Rating|Evasion and Energy Shield|Armour and Evasion)", re.I)
+_EV_FLAT = re.compile(r"\+(\d+) to Evasion Rating", re.I)
+
+
+def evasion_of(item: dict | None, quality: float = TRADE_QUALITY) -> float | None:
+    """An armour piece's evasion: the base's evasion plus flat evasion, raised by its local % mods and quality.
+    None when the base has no evasion."""
+    if not item:
+        return None
+    b = base_of(item)
+    if not b.get("evasion"):
+        return None
+    lines = lines_of(item)
+    flat = sum(float(m.group(1)) for ln in lines if (m := _EV_FLAT.search(ln)))
+    inc = sum(float(m.group(1)) for ln in lines if (m := _EV_INC.search(ln)))
+    return round((b["evasion"] + flat) * (1 + (inc + quality) / 100))
+
+
 RES_CAP = 75
 ELEMENTS = ("fire", "cold", "lightning")
 
@@ -216,13 +240,17 @@ def res_value(mine: dict, cand: dict, res_totals: dict | None) -> tuple[float, l
 
 
 def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot: str, priorities: list,
-          targets: dict, level: int, res_totals: dict | None = None, cls: str = "") -> dict:
+          targets: dict, level: int, res_totals: dict | None = None, cls: str = "", extra: dict | None = None) -> dict:
     """How much better a listing is than what you wear, for what the guide wants in the slot.
     Each stat's change is measured against what's good at your level and weighted by the guide's order
     (the first stat counts half a step more). Resistances count only the part below the 75% cap when
     res_totals (your gear's totals per element) is given, and they always count a little even when the
     guide doesn't ask for them in this slot. Bonded lines count only for the Druid.
+    extra is what the listing shows beyond its mods: {"ev": evasion at 20% quality, "pdps": physical damage per
+    second, "sockets": empty rune sockets}. Weapons are compared at 20% quality on both sides, armour counts its
+    evasion number when it has some, and an empty rune socket counts as a basic rune you'd put in.
     +100 means every stat the guide wants goes up by a full "good" amount."""
+    extra = extra or {}
     cand = measure(active_lines(cand_lines, cls))
     mine = measure(active_lines(lines_of(worn), cls)) if worn else {}
     st = targets.get("stats") or {}
@@ -236,7 +264,12 @@ def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot
     parts, tot_w, tot = [], 0, 0.0
     weapon = slot.startswith("Weapon")
     if weapon and cand_dps is not None:
-        my_dps = weapon_dps(worn) or 0
+        my_dps = weapon_dps(worn, TRADE_QUALITY) or 0
+        if extra.get("sockets") and extra.get("pdps"):  # a rune adds to the physical part
+            rune = round(extra["pdps"] * RUNE_PHYS * extra["sockets"], 1)
+            parts.append({"stat": "empty rune socket", "you": 0, "listing": extra["sockets"], "change": rune,
+                          "note": f"about +{rune:g} damage per second with a basic rune"})
+            cand_dps = cand_dps + rune
         g = (targets.get("dps") or {}).get("good") or max(my_dps, 30)
         d = (cand_dps - my_dps) / g
         parts.append({"stat": "damage per second", "you": round(my_dps, 1), "listing": cand_dps, "change": round(cand_dps - my_dps, 1)})
@@ -259,8 +292,8 @@ def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot
             if fam == "phys":
                 keys = ["phys_flat"]
             a, b = sum(mine.get(k, 0) for k in keys), sum(cand.get(k, 0) for k in keys)
-            if fam == "evasion" and slot in ("Helmet", "Body Armour", "Gloves", "Boots"):
-                continue  # there the guide means an evasion base: the search already asks for one
+            if fam == "evasion" and slot in ARMOUR_SLOTS:
+                continue  # on armour it's the item's evasion number, counted below
             wgt = n - i + (0.5 if i == 0 else 0)
             if fam == "res":
                 diff, rp = res_value(mine, cand, res_totals)
@@ -270,6 +303,22 @@ def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot
                 parts.append({"stat": fam, "you": a, "listing": b, "change": round(diff, 1)})
             tot += max(-1.5, min(2.0, diff / good.get(fam, 10))) * wgt
             tot_w += wgt
+    if slot in ARMOUR_SLOTS and extra.get("ev") is not None:
+        # the evasion the piece really has (base, local mods and 20% quality) against yours
+        my_ev = evasion_of(worn) or 0
+        diff = extra["ev"] - my_ev
+        wgt = next((n - i + (0.5 if i == 0 else 0) for i, w in enumerate(ws) if "evasion" in w["families"]), 1)
+        parts.append({"stat": "evasion", "you": my_ev, "listing": extra["ev"], "change": round(diff, 1)})
+        tot += max(-1.5, min(2.0, diff / max(level * 1.5, 0.4 * my_ev, 20))) * wgt
+        tot_w += wgt
+    if slot in ARMOUR_SLOTS and extra.get("sockets"):
+        # a basic resistance rune, on the element with the most room under the cap
+        room = max((RES_CAP - min((res_totals or {}).get(el, 0), RES_CAP) for el in ELEMENTS), default=RUNE_RES) if res_totals else RUNE_RES
+        useful = min(RUNE_RES * extra["sockets"], room)
+        parts.append({"stat": "empty rune socket", "you": 0, "listing": extra["sockets"], "change": RUNE_RES * extra["sockets"],
+                      "useful": useful, "note": f"room for a rune, about +{RUNE_RES}% to one resistance"})
+        tot += max(0, min(2.0, useful / good["res"]))
+        tot_w += 1
     if "res" not in seen and not weapon:
         # the guide doesn't ask for resistances here, but losing ones you need still hurts
         diff, rp = res_value(mine, cand, res_totals)
@@ -302,7 +351,7 @@ def parse_item_text(text: str) -> dict:
     low = cls.lower()
     out["slot"] = CLASS_SLOT.get(low) or ("Weapon 1" if low and not CLASS_SLOT.get(low) and any(w in low for w in (
         "dagger", "claw", "sword", "axe", "mace", "spear", "flail", "staff", "bow", "wand", "sceptre", "talisman", "trap")) else None)
-    phys = ele = aps = 0.0
+    phys = ele = aps = ev = quality = 0.0
     for b in blocks[1:]:
         props = [ln for ln in b if re.match(r"^[A-Za-z ]+: ", ln)]
         if len(props) == len(b):  # a properties block: damage, defences, requirements, item level
@@ -314,6 +363,10 @@ def parse_item_text(text: str) -> dict:
                     phys = sum((a + c) / 2 for a, c in rng)
                 elif k in ("elemental damage", "fire damage", "cold damage", "lightning damage") and rng:
                     ele += sum((a + c) / 2 for a, c in rng)
+                elif k == "quality":
+                    quality = float((re.findall(r"\d+", v) or [0])[0])
+                elif k == "evasion rating":
+                    ev = float((re.findall(r"\d+", v) or [0])[0])
                 elif k == "attacks per second":
                     aps = float(re.findall(r"[\d.]+", v)[0])
                 elif k == "requires" or k == "level":
@@ -327,6 +380,17 @@ def parse_item_text(text: str) -> dict:
         if any(ln.lower() == "corrupted" for ln in b):
             out["corrupted"] = True
         out["mods"].extend(_TAG.sub("", ln) for ln in b if not ln.lower().startswith(("item level", "corrupted", "note:", "unidentified")))
+    # held at 20% quality like the trade site and your own item: quality only raises physical damage and defences
+    inc = sum(float(m.group(1)) for ln in out["mods"] if (m := re.search(r"(\d+)% increased Physical Damage", ln)))
+    to20 = lambda inc_: (1 + (inc_ + TRADE_QUALITY) / 100) / (1 + (inc_ + quality) / 100)
+    out["quality"] = quality
     if aps and (phys or ele):
-        out["dps"] = round((phys + ele) * aps, 1)
+        out["pdps"] = round(phys * to20(inc) * aps, 1)
+        out["dps"] = round(out["pdps"] + ele * aps, 1)
+    if ev:
+        ev_inc = sum(float(m.group(1)) for ln in out["mods"] if (m := _EV_INC.search(ln)))
+        out["ev"] = round(ev * to20(ev_inc))
+    sk = next((ln for b in blocks for ln in b if ln.lower().startswith("sockets:")), "")
+    runes = sum(1 for b in blocks for ln in b if re.search(r"\(rune\)\s*$", ln, re.I))
+    out["sockets"] = max(0, sk.split(":", 1)[-1].count("S") - runes) if sk else 0
     return out

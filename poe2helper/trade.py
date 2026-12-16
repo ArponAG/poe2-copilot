@@ -446,6 +446,10 @@ def listings(league: str, q: dict, count: int = 20) -> dict:
                                   "price_ex": to_ex(p.get("amount"), p.get("currency"), league) if p else None,
                                   "mods": mods, "dps": ext.get("dps"), "pdps": ext.get("pdps"), "edps": ext.get("edps"),
                                   "defences": {k: v for k, v in props.items() if re.search(r"Armour|Evasion|Energy Shield", k or "")},
+                                  # the site's evasion is at 20% quality like its damage; empty rune sockets can take a rune
+                                  "ev": ext.get("ev"), "quality": _quality(props),
+                                  "sockets": max(0, sum(1 for s in it.get("sockets") or [] if s.get("type") == "rune")
+                                                 - len(it.get("socketedItems") or [])),
                                   "corrupted": bool(it.get("corrupted")),
                                   "instant": not li.get("whisper"),
                                   "account": (li.get("account") or {}).get("name")})
@@ -469,6 +473,13 @@ def item_query(category: str, item: dict) -> dict:
     if item.get("base_type"):
         q["query"]["type"] = item["base_type"]
     return q
+
+
+def _quality(props: dict) -> int:
+    """"+20%" from the listing's Quality line, 0 when it has none."""
+    v = next((v for k, v in props.items() if "Quality" in (k or "")), None)
+    m = re.search(r"\d+", str(v or ""))
+    return int(m.group()) if m else 0
 
 
 def _clean(text: str) -> str:

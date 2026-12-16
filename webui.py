@@ -230,7 +230,7 @@ class App:
         return out
 
     # with the game closed, what stays true until you play again: your gear and skills. Not the bag or stash.
-    OFFLINE_KEYS = ("gear", "gem_from", "gem_order", "gem_supports", "gem_sockets", "gem_levels")
+    OFFLINE_KEYS = ("gear", "gem_from", "gem_order", "gem_supports", "gem_sockets", "gem_levels", "attributes")
 
     def live_view(self) -> dict:
         live = self.memsync.live or {}
@@ -590,7 +590,8 @@ class App:
         level = int(self.watcher.state.get("level") or 1)
         live = self.memsync.live if self.memsync.status.get("running") else {}
         mine = ((live or {}).get("gear") or {}).get(slot)
-        dps = weapon_dps(mine) if mine and slot.startswith("Weapon") else None
+        # at 20% quality, the way the trade site lists every weapon's damage
+        dps = weapon_dps(mine, gearscore.TRADE_QUALITY) if mine and slot.startswith("Weapon") else None
         last = getattr(self, "last_weapon_dps", {})
         if dps:
             last[slot] = dps
@@ -604,7 +605,7 @@ class App:
             want = [d for d in self.guide.get("dagger_bases", []) if d.get("level", 99) <= level]
             if want:
                 path = next((p for p, b in bases.items() if b.get("n") == want[-1]["base"] and b.get("dmg")), None)
-                plain = weapon_dps({"path": path}) if path else None
+                plain = weapon_dps({"path": path}, gearscore.TRADE_QUALITY) if path else None
                 dps = plain / 1.1 if plain else None  # the cheap preset adds 10%; a plain base is the floor
         cls = self.guide["guide"].get("class") or self.watcher.state.get("class") or ""  # the base class, not "Assassin"
         # the weapon type: what you hold, else the guide's item for the slot, else its dagger path
@@ -636,7 +637,7 @@ class App:
                 weapon_class = "Dagger"
         if slot.startswith("Weapon") and weapon_class and not dps:
             # no dagger path and no worn weapon: beat the best plain base of this weapon type at your level
-            plain = [weapon_dps({"path": p}) for p, b in bases.items()
+            plain = [weapon_dps({"path": p}, gearscore.TRADE_QUALITY) for p, b in bases.items()
                      if b.get("c") == weapon_class and b.get("dmg") and (b.get("l") or 1) <= level]
             plain = [x for x in plain if x]
             if plain:
@@ -805,6 +806,10 @@ class App:
             out["dps"] = p["dps"]
         if p.get("corrupted"):
             out["corrupted"] = True
+        if p.get("sockets"):
+            out["sockets"] = p["sockets"]  # empty rune sockets
+        if p.get("ev"):
+            out["ev"] = p["ev"]
         if with_id:
             out["id"] = p.get("id")
         return {k: v for k, v in out.items() if v is not None}
@@ -898,7 +903,8 @@ class App:
         for it in items:
             if budget and (it.get("price_ex") is None or it["price_ex"] > budget * 1.001):
                 continue  # over budget, or a currency with no known rate
-            sc = gearscore.score(it["mods"], it.get("dps"), worn, slot, pri, targets, c["level"], res, c["cls"])
+            sc = gearscore.score(it["mods"], it.get("dps"), worn, slot, pri, targets, c["level"], res, c["cls"],
+                                 {"ev": it.get("ev"), "pdps": it.get("pdps"), "sockets": it.get("sockets")})
             ex = it.get("price_ex")
             per_ex = round(sc["score"] / max(ex, 0.25), 1) if ex is not None and sc["score"] > 0 else None
             picks.append({**it, "upgrade_score": sc["score"], "per_ex": per_ex, "changes": sc["changes"]})
@@ -928,12 +934,14 @@ class App:
                "defence": p["defence_label"], "searches": searches, "trade_url": searches[0]["trade_url"],
                "total_listed": sum(s["total_listed"] for s in searches), "fetched": len(items), "scored": len(picks), "upgrades": upgrades,
                "compared_with": {"base": (worn or {}).get("base"), "from": self.gear_source(), "mods": gearscore.lines_of(worn) if worn else [],
-                                 "dps": gearscore.weapon_dps(worn) if worn and slot.startswith("Weapon") else None},
+                                 "dps": gearscore.weapon_dps(worn, gearscore.TRADE_QUALITY) if worn and slot.startswith("Weapon") else None,
+                                 "evasion": gearscore.evasion_of(worn) if worn and slot in gearscore.ARMOUR_SLOTS else None},
                "your_resistances": res, "searches_left": trade.searches_left(), "notes": notes,
                "how_scored": ("upgrade_score: +100 means every stat the guide wants in this slot goes up by a full 'good' amount for "
                               "your level, weighted by the guide's order (first stat counts most). Resistances count only the part "
                               "below 75% from your gear totals ('useful'), and losing them counts even where the guide doesn't ask "
-                              "for them. Bonded rune lines count only for the Druid. Weapons count damage per second first. "
+                              "for them. Bonded rune lines count only for the Druid. Weapons count damage per second first, both at 20% quality "
+                              "like the trade site. Armour counts its evasion (at 20% quality). An empty rune socket counts as a basic rune. "
                               "ex is the price in exalted orbs (poe.ninja rates, an hour old at most); per_ex is score per exalt."),
                "sort_by": sort_by, "rows": rows if body.get("ids") else None,
                "picks": [self.compact_pick(x, bool(body.get("ids"))) for x in top] if compact else top}
@@ -991,7 +999,8 @@ class App:
         worn = self._worn_for(slot, pri, targets, level, bool(body.get("exact")))
         res = self.res_totals(float(body.get("res_other") or 0)) if self._live_gear() else None
         cls = self.guide["guide"].get("class") or ""
-        sc = gearscore.score(it["mods"], it["dps"], worn, slot, pri, targets, level, res, cls)
+        sc = gearscore.score(it["mods"], it["dps"], worn, slot, pri, targets, level, res, cls,
+                             {"ev": it.get("ev"), "pdps": it.get("pdps"), "sockets": it.get("sockets")})
         ex = None
         m = re.match(r"\s*([\d.]+)\s*([a-z-]+)", str(body.get("price") or ""), re.I)
         if m:
@@ -1006,7 +1015,8 @@ class App:
                                   "price": {"amount": float(m.group(1)), "currency": m.group(2)} if m else None})
         return {"slot": slot, "item": it, "too_high_level": bool(it["level"] and it["level"] > level), "your_level": level,
                 "compared_with": {"base": (worn or {}).get("base"), "from": self.gear_source(), "mods": gearscore.lines_of(worn) if worn else [],
-                                  "dps": gearscore.weapon_dps(worn) if worn and slot.startswith("Weapon") else None},
+                                  "dps": gearscore.weapon_dps(worn, gearscore.TRADE_QUALITY) if worn and slot.startswith("Weapon") else None,
+                                  "evasion": gearscore.evasion_of(worn) if worn and slot in gearscore.ARMOUR_SLOTS else None},
                 "result": pick, "changes": sc["changes"]}
 
     def trade_link(self, body: dict) -> dict:

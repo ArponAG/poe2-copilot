@@ -533,7 +533,7 @@ function pickRow(x, key) {
   const lv = x.level ? `<span class="g-pk-tag ${x.level > (S.level || 0) ? "bad" : ""}">Lv ${x.level}</span>` : "";
   return `<tr class="g-pk-row" data-pk-open="${esc(key)}">
     <td class="g-pk-score">${x.score > 0 ? "+" : ""}${x.score}</td>
-    <td><div class="g-pk-name">${esc(x.item)} ${lv}${x.corrupted ? `<span class="g-pk-tag bad">Corrupted</span>` : ""}${x.dps ? `<span class="g-pk-tag">${Math.round(x.dps)} DPS</span>` : ""}</div>
+    <td><div class="g-pk-name">${esc(x.item)} ${lv}${x.corrupted ? `<span class="g-pk-tag bad">Corrupted</span>` : ""}${x.dps ? `<span class="g-pk-tag" title="At 20% quality, like yours here">${Math.round(x.dps)} DPS</span>` : ""}${x.ev ? `<span class="g-pk-tag" title="At 20% quality">${x.ev} evasion</span>` : ""}${x.sockets ? `<span class="g-pk-tag" title="Put a rune in it">${x.sockets} empty socket${x.sockets > 1 ? "s" : ""}</span>` : ""}</div>
       <div class="g-pk-gl"><span class="up">${esc(x.gains)}</span>${x.losses !== "none" ? `<span class="down">Loses ${esc(x.losses)}</span>` : ""}</div>
       ${open ? `<div class="g-pk-mods">${x.mods.split("; ").map((m) => `<div>${esc(m)}</div>`).join("")}${x.seller ? `<div class="g-pk-seller">Seller ${esc(x.seller)}</div>` : ""}</div>` : ""}</td>
     <td class="g-pk-price">${esc(x.price)}${x.ex != null && !/^[\d.]+ (Exalted|ex)$/i.test(x.price) ? `<small>${x.ex} ex</small>` : ""}</td>
@@ -614,7 +614,7 @@ function drawTrade() {
         ${trAddGroup("More", p.extra.filter((x) => x.have == null && x.guide == null))}</select>` : ""}
       ${optional > 1 ? `<span>Match <select data-tr-count>${Array.from({ length: optional }, (_, i) => i + 1).map((n) =>
         `<option ${n === Math.min(p.count || optional, optional) ? "selected" : ""}>${n}</option>`).join("")}</select> of the others</span>` : ""}
-      ${sl.weapon && p.your_dps ? `<span>Yours: ${Math.round(p.your_dps / 1.1)} DPS</span>` : ""}
+      ${sl.weapon && p.your_dps ? `<span title="The trade site shows every weapon at 20% quality, so yours is counted the same way">Yours: ${Math.round(p.your_dps / 1.1)} DPS at 20% quality</span>` : ""}
     </div>
     <div class="g-tr-go-row">
       <button class="btn primary" id="g-tr-rank" ${trBusy ? "disabled" : ""}>${trBusy === "rank" ? "Ranking..." : "Rank the best for me"}</button>
