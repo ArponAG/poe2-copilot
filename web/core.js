@@ -324,9 +324,10 @@ async function refresh() {
       tween();
       if (tipFor && !tipFor.isConnected) hideTip();
     }
+    if (!$("live-sync").matches(":focus")) $("live-sync").checked = S.live_sync_on !== false;
     // the dot says whether Copilot reads the game right now
     const live = !!(S.live && S.live.read_at);
-    $("conn").textContent = live ? "Live" : "Game not read";
+    $("conn").textContent = live ? "Live" : S.live_sync_on === false ? "Using PoB saves" : "Game not read";
     $("conn").className = "conn " + (live ? "ok" : "idle");
     $("conn").title = live ? "Copilot is reading your character from the game" : liveWhy().text;
   } catch (e) {
@@ -564,3 +565,10 @@ document.addEventListener("click", () => document.querySelectorAll(".cs.open").f
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".cs.open").forEach((b) => b.classList.remove("open")); });
 new MutationObserver(() => document.querySelectorAll("select:not([data-cs])").forEach(csEnhance)).observe(document.body, { childList: true, subtree: true });
 document.querySelectorAll("select").forEach(csEnhance);
+
+// the Live sync switch: on by default; off stops reading the game right away
+document.addEventListener("change", async (e) => {
+  if (e.target.id !== "live-sync") return;
+  await post("/api/memory-sync", { on: e.target.checked }).catch(() => ({}));
+  refresh();
+});

@@ -640,3 +640,11 @@ select.cs-hidden { display: none !important; }
 .cs-opt.on { color: #f0d68f; }
 .cs-opt.dis { opacity: .4; cursor: default; }
 .cs-group { padding: 8px 10px 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); opacity: .7; }
+
+/* the Live sync switch above the status line (the switch style is shared with the Gear page) */
+.foot-sync { display: flex; align-items: center; justify-content: space-between; width: 100%; font-size: 12.5px; color: var(--muted); cursor: pointer; padding: 2px 0; }
+.foot-sync:hover { color: var(--text); }
+.g-sw { appearance: none; -webkit-appearance: none; width: 30px; height: 17px; border-radius: 99px; background: rgba(255, 255, 255, .1); position: relative; cursor: pointer; flex: none; margin: 0; transition: background .25s ease; }
+.g-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #9a968c; transition: transform .25s ease, background .25s ease; }
+.g-sw:checked { background: rgba(201, 162, 74, .45); }
+.g-sw:checked::after { transform: translateX(13px); background: #f0d68f; }

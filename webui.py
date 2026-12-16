@@ -421,6 +421,7 @@ class App:
                 "gap": self.gap(),
                 "owned": self.owned.as_json(),
                 "sync": self.sync_status(),
+                "live_sync_on": memory_sync_on(),
                 "live": self.live_view(),
             }
             try:
@@ -1461,12 +1462,12 @@ def make_handler(app: App):
                     if ok:  # the new copy takes over once this one is gone
                         threading.Timer(1.0, lambda: os._exit(0)).start()
                     return self.send_json({"ok": ok})
-                if self.path == "/api/memory-sync":  # turn live sync on (an older installer could switch it off)
-                    if body.get("on"):
-                        set_memory_sync(True)
-                        if not app.memsync.status.get("running") and not getattr(app.memsync, "started", False):
-                            app.memsync.status.update(error=None)
-                            app.memsync.start()
+                if self.path == "/api/memory-sync":  # the Live sync switch in the sidebar, kept in data/settings.ini
+                    on = bool(body.get("on"))
+                    set_memory_sync(on)
+                    app.memsync.pause(not on)
+                    if on:
+                        app.memsync.start()
                     return self.send_json({"ok": True, "on": memory_sync_on()})
                 if self.path == "/api/app-update/check":
                     return self.send_json({**app.updater.check_now(), "enabled": app.updater.enabled})

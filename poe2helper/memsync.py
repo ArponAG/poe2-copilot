@@ -429,12 +429,23 @@ class MemSync:
 
     def loop(self):
         while True:
+            if getattr(self, "paused", False):  # turned off in the app: read nothing until it's on again
+                time.sleep(self.every)
+                continue
             try:
                 with self.lock:
                     self.check()
             except Exception as e:  # keep polling whatever one read does
                 self.status["error"] = str(e)
             time.sleep(self.every)
+
+    def pause(self, off: bool):
+        """Stop or resume reading the game, without restarting Copilot."""
+        self.paused = off
+        if off:
+            self.status.update(running=False, error="Live sync is off. Copilot uses your PoB saves instead")
+        else:
+            self.status.update(error=None)
 
     def start(self):
         if getattr(self, "started", False):
