@@ -51,6 +51,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\PoE2 Copilot.exe"; Description: "Start PoE2 Copilot now"; Flags: nowait postinstall skipifsilent
+; an update from inside the app runs silently: open Copilot again when it's done
+Filename: "{app}\PoE2 Copilot.exe"; Flags: nowait; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{cmd}"; Parameters: "/C taskkill /IM ""PoE2 Copilot.exe"" /F"; Flags: runhidden; RunOnceId: "StopCopilot"

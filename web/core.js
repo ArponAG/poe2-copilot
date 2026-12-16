@@ -346,8 +346,12 @@ function noticeItems() {
 function drawNotice() {
   const items = noticeItems(), box = $("notice");
   const page = (location.hash || "#skills").slice(1);
-  box.hidden = !items.length || page === "tree";
-  const html = items.map((x) => `<a class="nt ${x.kind}" href="#${x.page}"><span class="nt-ico">${NOTICE_SVG[x.kind]}</span>
+  // a new version of the app, downloaded and ready to install (poe2helper/selfupdate.py)
+  const up = S.app_update?.status === "ready" ? `<button class="nt update" data-app-update title="Installs the new version and reopens Copilot. Your progress stays.">
+    <span class="nt-ico"><svg viewBox="0 0 20 20"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 15h12"/></svg></span>
+    <span class="nt-t"><b>Copilot ${esc(S.app_update.latest || "")} is ready</b><span>Click to update</span></span></button>` : "";
+  box.hidden = (!items.length && !up) || page === "tree";
+  const html = up + items.map((x) => `<a class="nt ${x.kind}" href="#${x.page}"><span class="nt-ico">${NOTICE_SVG[x.kind]}</span>
     <span class="nt-t"><b>${esc(x.text)}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ""}</span></a>`).join("");
   if (html !== drawNotice.last) { box.innerHTML = html; drawNotice.last = html; }  // redraw only on change, so the fade-in plays once
   // a count on each nav link that has something waiting
@@ -394,3 +398,13 @@ function levelText(a) {
   const [lo, hi] = Array.isArray(a?.level_range) ? a.level_range : [];
   return lo == null ? "" : hi == null ? `Level ${lo}+` : `Level ${lo}-${hi}`;
 }
+
+// install a downloaded update: the installer closes this app, updates it and opens it again
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-app-update]");
+  if (!b) return;
+  b.disabled = true;
+  b.querySelector("b").textContent = "Updating...";
+  const r = await post("/api/app-update/apply", {}).catch(() => ({}));
+  if (!r.ok) { b.disabled = false; b.querySelector("b").textContent = "Update didn't start"; }
+});

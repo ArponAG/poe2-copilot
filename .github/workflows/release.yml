@@ -1,0 +1,41 @@
+# Builds the Windows installer when a version tag is pushed (git tag v0.9.1 && git push origin v0.9.1)
+# and attaches it to a GitHub release. Installed copies of Copilot find it there and update themselves.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Set the version from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: Set-Content -NoNewline -Path VERSION -Value "${{ github.ref_name }}".TrimStart("v")
+
+      - name: Build the installer
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File installer\build.ps1
+
+      - name: Attach it to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/PoE2-Copilot-Setup-*.exe
+          prerelease: true
+          generate_release_notes: true

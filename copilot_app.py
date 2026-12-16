@@ -31,6 +31,11 @@ def main():
         webbrowser.open(URL)
         return
     import webui
+    # an update downloaded last time installs now, before Copilot starts; the installer reopens it
+    from poe2helper.selfupdate import Updater
+    up = Updater(webui.ROOT, webui.DATA)
+    if up.enabled and up.ready_file() and up.apply():
+        return
     # a windowed app has no console: send prints and errors to data/copilot.log
     webui.DATA.mkdir(parents=True, exist_ok=True)
     log = open(webui.DATA / "copilot.log", "a", encoding="utf-8", buffering=1)

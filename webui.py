@@ -97,6 +97,10 @@ class App:
             self.memsync.status.update(error="Live sync is off. Copilot uses your PoB saves instead")
         if os.getenv("POE2_GUIDE_UPDATES", "1").strip() != "0":
             threading.Thread(target=self._update_loop, daemon=True).start()
+        # the installed app keeps itself up to date from GitHub releases (poe2helper/selfupdate.py)
+        from poe2helper.selfupdate import Updater
+        self.updater = Updater(ROOT, DATA)
+        self.updater.start()
 
     # ---- guide and progress ------------------------------------------
     def use_guide(self, name: str):
@@ -286,6 +290,7 @@ class App:
                 "class": st.get("class"),
                 "ascendancy": asc,
                 "skill_sources": self.skill_sources(),
+                "app_update": {k: self.updater.state.get(k) for k in ("status", "current", "latest")} if self.updater.enabled else None,
                 # the act's earlier setup the advice follows at your level ("lvl 1-5"), if any
                 "early_setup": (lambda e: e and {"title": e["title"].strip(), "level_range": e["level_range"]})(
                     early_stage(self.guide, act["act"], level)),
@@ -1160,6 +1165,8 @@ def make_handler(app: App):
                 if path == "/api/guides/search":
                     one = lambda k: (q.get(k) or [""])[0]
                     return self.send_json(app.guide_search(one("q"), one("cls"), one("sort") or "popular"))
+                if path == "/api/app-update":
+                    return self.send_json({**app.updater.state, "enabled": app.updater.enabled})
                 if path == "/api/gear/report":
                     return self.send_json(app.gear_report())
                 if path == "/api/trade/limits":
@@ -1217,6 +1224,13 @@ def make_handler(app: App):
                         return self.send_json(app.trade_plan(body) if self.path.endswith("plan") else app.trade_link(body))
                     except trade.TradeError as e:
                         return self.send_json({"error": str(e)})
+                if self.path == "/api/app-update/check":
+                    return self.send_json({**app.updater.check(), "enabled": app.updater.enabled})
+                if self.path == "/api/app-update/apply":
+                    ok = app.updater.apply()
+                    if ok:  # the installer replaces this app and reopens it
+                        threading.Timer(1.5, lambda: os._exit(0)).start()
+                    return self.send_json({"ok": ok})
                 if self.path == "/api/guide-update":
                     name = body.get("name") or None
                     if name and name not in available_guides():

@@ -563,3 +563,8 @@ details[open] > :not(summary) { animation: fold-in .3s var(--ease); }
 .nt:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0, 0, 0, .28); background-color: var(--panel-2); }
 .nt-ico { transition: transform .55s cubic-bezier(.16, 1, .3, 1), background-color .55s cubic-bezier(.16, 1, .3, 1); }
 .nt:hover .nt-ico { transform: scale(1.06); }
+/* a new version is ready */
+.nt.update { cursor: pointer; font: inherit; text-align: left; border-color: rgba(108, 196, 138, .3); background: linear-gradient(100deg, rgba(108, 196, 138, .12), transparent 70%), var(--panel); }
+.nt.update .nt-ico { background: rgba(108, 196, 138, .15); }
+.nt.update .nt-ico svg { stroke: var(--good); }
+.nt.update:disabled { opacity: .7; cursor: default; }
