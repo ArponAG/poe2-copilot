@@ -290,6 +290,12 @@ function skSrcTip(s) {
     : s.from === "ascendancy" ? "Comes from a node in your ascendancy, not a gem you cut"
     : "Comes from an item you wear. Take the item off to lose it";
 }
+// "Skill gem", "Spirit gem", "Ascendancy skill · From First Blood", "Item skill · From your Urn Trap"
+function skTypeLine(s) {
+  const t = { gem: "Skill gem", spirit: "Spirit gem", ascendancy: "Ascendancy skill", item: "Item skill" }[s?.from || "gem"];
+  const from = s && s.from !== "spirit" ? ` · ${esc(skSrcLabel(s))}` : "";
+  return `<span class="sk-gl-type ${s?.from || "gem"}">${t}</span>${from}`;
+}
 const skSrcMark = (s) => (s ? `<i class="src-mark ${s.from}" title="${esc(skSrcTip(s))}">${SRC_SVG[s.from]}</i>` : "");
 
 function setupCard(g, n) {
@@ -384,7 +390,7 @@ function skillListHtml(n, cards) {
     return `<div class="sk-gl-row ${has ? "" : "missing"} ${tone} ${src ? "src-" + src.from : ""}">
       <div class="sk-gl-head">
         <span class="sk-gl-ico">${hexGem(name, lv, g && lv != null && g.level && lv < g.level ? "low" : "")}${skSrcMark(src)}</span>
-        <span class="sk-gl-name"><b>${esc(name)}</b><small>${src ? esc(skSrcLabel(src)) + " · " : ""}${lv != null ? `Level ${lv}` : has ? "" : "Not socketed"}${g?.level > 1 ? ` · aim for ${g.level}` : ""}</small></span>
+        <span class="sk-gl-name"><b>${esc(name)}</b><small>${[skTypeLine(src), lv != null ? `Level ${lv}` : has ? "" : "Not socketed", g?.level > 1 ? `aim for ${g.level}` : ""].filter(Boolean).join(" · ")}</small></span>
         <div class="sk-gl-socks">${socks.join("")}</div>
         <span class="sk-gl-note ${tone}">${esc(note)}</span>
       </div>

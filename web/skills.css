@@ -332,23 +332,8 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
 .sa-bag { width: 34px; height: 34px; border-radius: 10px; background: var(--panel-3); display: inline-flex; align-items: center; justify-content: center; color: var(--muted); flex: none; }
 .sa-bag svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 /* where a skill comes from: spirit gem (purple), ascendancy node (gold), worn item (teal) */
-.sk-card { --src: transparent; }
-.sk-card.src-spirit { --src: rgba(179, 156, 255, .55); }
-.sk-card.src-ascendancy { --src: rgba(201, 162, 74, .6); }
-.sk-card.src-item { --src: rgba(95, 195, 180, .55); }
-.sk-card[class*="src-"] { box-shadow: inset 3px 0 0 var(--src); }
 .sc-gem { position: relative; }
-.src-mark { position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   background: var(--panel); border: 1px solid var(--line); }
-.src-mark svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-.src-mark.spirit { color: #b39cff; }
-.src-mark.ascendancy { color: var(--gold-2); }
-.src-mark.item { color: #5fc3b4; }
-.badge.src.spirit { background: rgba(179, 156, 255, .12); color: #c7b6ff; }
-.badge.src.ascendancy { background: var(--gold-soft); color: var(--gold-2); }
-.badge.src.item { background: rgba(95, 195, 180, .12); color: #7fd6c9; }
-.sk-alt[class*="src-"] { position: relative; }
-.sk-alt .src-mark { position: static; width: 16px; height: 16px; margin-right: 2px; }
 .sa-req { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 99px; margin-left: 6px; background: rgba(224, 106, 95, .12); color: var(--bad); vertical-align: 2px; }
 .sk-act.socket_gem.locked .sa-what { opacity: .6; }
 
@@ -358,10 +343,6 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
   transition: border-color .25s var(--ease), background .25s var(--ease); }
 .sk-gl-row:hover { border-color: var(--hover-line); }
 .sk-gl-row.missing { background: var(--panel-2); opacity: .85; }
-.sk-gl-row[class*="src-"] { box-shadow: inset 3px 0 0 var(--src); }
-.sk-gl-row.src-spirit { --src: rgba(179, 156, 255, .55); }
-.sk-gl-row.src-ascendancy { --src: rgba(201, 162, 74, .6); }
-.sk-gl-row.src-item { --src: rgba(95, 195, 180, .55); }
 .sk-gl-head { display: flex; align-items: center; gap: 12px; }
 .sk-gl-ico { position: relative; flex: none; }
 .sk-gl-name { display: flex; flex-direction: column; min-width: 0; flex: 0 1 260px; }
@@ -394,3 +375,31 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
 .sk-ahead-list .one img, .sk-ahead-list .one .ph { width: 24px; height: 24px; }
 .sk-ahead-lv { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
 .sk-ahead-lv b { color: var(--text); font-weight: 600; }
+
+/* where a skill comes from, as a soft tint: spirit gems (ghostly teal), ascendancy (gold), item skills (steel blue) */
+.sk-card.src-spirit, .sk-gl-row.src-spirit { background: radial-gradient(120% 140% at 0% 50%, rgba(120, 255, 220, .10), transparent 55%), var(--panel); }
+.sk-card.src-ascendancy, .sk-gl-row.src-ascendancy { background: linear-gradient(90deg, rgba(201, 162, 74, .10), transparent 45%), var(--panel); }
+.sk-card.src-item, .sk-gl-row.src-item { background: linear-gradient(90deg, rgba(140, 170, 215, .09), transparent 45%), var(--panel); }
+.sk-gl-row.missing.src-spirit { background: radial-gradient(120% 140% at 0% 50%, rgba(120, 255, 220, .07), transparent 55%), var(--panel-2); }
+.sc-gem { position: relative; }
+.src-mark { position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--panel); border: 1px solid var(--line); }
+.src-mark svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.src-mark.spirit { color: #8ff5d8; border-color: rgba(143, 245, 216, .35); }
+.src-mark.ascendancy { color: var(--gold-2); }
+.src-mark.item { color: #a9c1e6; }
+.badge.src.spirit { background: rgba(120, 255, 220, .10); color: #a8f7e1; }
+.badge.src.ascendancy { background: var(--gold-soft); color: var(--gold-2); }
+.badge.src.item { background: rgba(140, 170, 215, .12); color: #b5c9ea; }
+.sk-alt .src-mark { position: static; width: 16px; height: 16px; margin-right: 2px; }
+/* the type line under each skill's name */
+.sk-gl-type { font-weight: 600; }
+.sk-gl-type.gem { color: var(--muted); }
+.sk-gl-type.spirit { color: #a8f7e1; }
+.sk-gl-type.ascendancy { color: var(--gold-2); }
+.sk-gl-type.item { color: #b5c9ea; }
+/* spirit gems look like a ghost: a pale spectral glow on the gem and its name, no movement */
+.src-spirit .sk-gl-ico .sk-hex, .src-spirit .sc-gem .sk-hex {
+  filter: drop-shadow(0 0 6px rgba(120, 255, 220, .55)) drop-shadow(0 0 14px rgba(120, 255, 220, .25)) saturate(.85) brightness(1.08); }
+.sk-gl-row.src-spirit .sk-gl-name b, .sk-card.src-spirit .sc-name { color: #d4fff3; text-shadow: 0 0 8px rgba(120, 255, 220, .55), 0 0 18px rgba(120, 255, 220, .25); }
+.sk-gl-row.src-spirit .sk-gl-sock { border-color: rgba(143, 245, 216, .45); box-shadow: inset 0 0 8px rgba(120, 255, 220, .15); }
