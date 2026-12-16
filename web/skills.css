@@ -628,3 +628,6 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
 .sk-foldbody > div { overflow: hidden; min-height: 0; }
 .sk-foldcard.folded .sk-foldbody { grid-template-rows: 0fr; opacity: 0; }
 .sk-foldcard.folded .card-head { margin-bottom: 0; }
+/* an open card doesn't clip: rank badges, gem effects and smoke can spill over the edge; it clips only while folding */
+.sk-foldcard:not(.folded) .sk-foldbody > div { overflow: visible; }
+.sk-foldbody > div { padding-top: 8px; margin-top: -8px; }
