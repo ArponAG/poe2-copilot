@@ -226,8 +226,10 @@ def poe2_trade_search(slot: str, budget: float | None = None, budget_currency: s
     Each pick (compact): score, price as listed, ex (price in exalted orbs from poe.ninja), per_ex (score per
     exalt), item, mods, gains, losses (resistances show the useful part below the 75% cap), band, seller and
     item_url when asked. 'searches' has a trade_url per price range: the user finds a pick there by seller and
-    price. Read the mods yourself too, the score is a guide: weapon crit counts only a little and attribute
-    requirements aren't checked. Say what the user gives up (resistances they need, life), and flag picks above
+    price. Read the mods yourself too, the score is a guide: weapon crit counts only a little. With live sync,
+    cant_wear says when the character couldn't meet the listing's attribute needs after the swap (it can't see
+    whether losing an attribute breaks another worn item), life counts more when it's low for the level, and
+    losing spirit a running spirit gem needs counts as a big loss. Say what the user gives up (resistances they need, life), and flag picks above
     the character's level and corrupted ones. compared_with.from is "pob" when the game is closed: the worn
     item then comes from the last PoB sync, and a weapon's damage there can read low."""
     body = {"slot": slot, "budget": budget, "budget_currency": budget_currency, "tier": tier, "sort": sort,

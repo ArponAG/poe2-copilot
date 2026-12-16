@@ -534,8 +534,8 @@ function pickRow(x, key) {
   const lv = x.level ? `<span class="g-pk-tag ${x.level > (S.level || 0) ? "bad" : ""}">Lv ${x.level}</span>` : "";
   return `<tr class="g-pk-row" data-pk-open="${esc(key)}">
     <td class="g-pk-score">${x.score > 0 ? "+" : ""}${x.score}</td>
-    <td><div class="g-pk-name">${esc(x.item)} ${lv}${x.corrupted ? `<span class="g-pk-tag bad">Corrupted</span>` : ""}${x.dps ? `<span class="g-pk-tag" title="At 20% quality, like yours here">${Math.round(x.dps)} DPS</span>` : ""}${x.ev ? `<span class="g-pk-tag" title="At 20% quality">${x.ev} evasion</span>` : ""}${x.sockets ? `<span class="g-pk-tag" title="Put a rune in it">${x.sockets} empty socket${x.sockets > 1 ? "s" : ""}</span>` : ""}</div>
-      <div class="g-pk-gl"><span class="up">${esc(x.gains)}</span>${x.losses !== "none" ? `<span class="down">Loses ${esc(x.losses)}</span>` : ""}</div>
+    <td><div class="g-pk-name">${esc(x.item)} ${lv}${x.corrupted ? `<span class="g-pk-tag bad">Corrupted</span>` : ""}${x.cant_wear ? `<span class="g-pk-tag bad" title="${esc(x.cant_wear)}">Can't wear</span>` : ""}${x.dps ? `<span class="g-pk-tag" title="At 20% quality, like yours here">${Math.round(x.dps)} DPS</span>` : ""}${x.ev ? `<span class="g-pk-tag" title="At 20% quality">${x.ev} evasion</span>` : ""}${x.sockets ? `<span class="g-pk-tag" title="Put a rune in it">${x.sockets} empty socket${x.sockets > 1 ? "s" : ""}</span>` : ""}</div>
+      <div class="g-pk-gl"><span class="up">${esc(x.gains)}</span>${x.losses !== "none" ? `<span class="down">Loses ${esc(x.losses)}</span>` : ""}${x.cant_wear ? `<span class="down">${esc(x.cant_wear)}</span>` : ""}</div>
       ${open ? `<div class="g-pk-mods">${x.mods.split("; ").map((m) => `<div>${esc(m)}</div>`).join("")}${x.seller ? `<div class="g-pk-seller">Seller ${esc(x.seller)}</div>` : ""}</div>` : ""}</td>
     <td class="g-pk-price">${esc(x.price)}${x.ex != null && !/^[\d.]+ (Exalted|ex)$/i.test(x.price) ? `<small>${x.ex} ex</small>` : ""}</td>
     <td class="g-pk-find">${x.id ? (found?.url ? `<a class="btn sm" href="${esc(found.url)}" target="_blank" rel="noopener">Open</a>`
@@ -548,7 +548,7 @@ function drawPicks(r, sl) {
   const sort = trOpts.sort || "score";
   const val = (x) => sort === "value" ? -(x.per_ex ?? -1e9) : sort === "price" ? (x.ex ?? 1e9) : -x.score;
   const picks = [...(r.picks || [])].sort((a, b) => val(a) - val(b));
-  const ups = picks.filter((x) => x.score > 0), worse = picks.filter((x) => x.score <= 0);
+  const ups = picks.filter((x) => x.score > 0 && !x.cant_wear), worse = picks.filter((x) => x.score <= 0 || x.cant_wear);
   const showWorse = trOpen[`${sl.pob}:worse`];
   const rows = [...ups, ...(showWorse ? worse : [])].map((x, i) => pickRow(x, `${sl.pob}:${x.id || i}`)).join("");
   return `<div class="g-picks">

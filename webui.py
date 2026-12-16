@@ -827,6 +827,14 @@ class App:
         tot = gearscore.totals(gear)
         return {el: {"total": tot.get(el, 0) + float(extra or 0), "cap": gearscore.RES_CAP, "from": "gear"} for el in gearscore.ELEMENTS}
 
+    def char_stats(self) -> dict:
+        """The character panel from live sync: life, spirit_free, evasion... ({} when it hasn't been read)."""
+        return (self.live_view() or {}).get("stats") or {}
+
+    def char_attrs(self) -> dict:
+        """{"str", "dex", "int"} from live sync ({} when it hasn't been read)."""
+        return (self.live_view() or {}).get("attributes") or {}
+
     @staticmethod
     def res_line(res: dict | None) -> dict | None:
         """{"fire": "11/75", ...} for output."""
@@ -850,6 +858,8 @@ class App:
             out["dps"] = p["dps"]
         if p.get("corrupted"):
             out["corrupted"] = True
+        if p.get("cant_wear"):
+            out["cant_wear"] = p["cant_wear"]
         if p.get("sockets"):
             out["sockets"] = p["sockets"]  # empty rune sockets
         if p.get("ev"):
@@ -912,7 +922,8 @@ class App:
         q = trade.query_from(p["category"], rows, int(body.get("min_stats") or body.get("count_stats") or p["count"]),
                              body.get("level_max") or p["level_max"], defence,
                              None if budget else body.get("price_max"), None if budget else body.get("currency") or None,
-                             bool(body.get("instant")), str(body.get("rarity") or "nonunique"), sort_by)
+                             bool(body.get("instant")), str(body.get("rarity") or "nonunique"), sort_by,
+                             {k: v + 20 for k, v in (self.char_attrs() or {}).items()} if not body.get("any_attributes") else None)
         bands = body.get("bands")
         if isinstance(bands, list) and bands:
             ranges = [(b[0] or None, b[1] or None) for b in bands][:4]
@@ -943,23 +954,25 @@ class App:
         targets = self.gear_targets()
         worn = self._worn_for(slot, pri, targets, c["level"], bool(body.get("exact")))
         res = self.res_totals(body.get("res_other"))
+        char, attrs = self.char_stats(), self.char_attrs()
         picks = []
         for it in items:
             if budget and (it.get("price_ex") is None or it["price_ex"] > budget * 1.001):
                 continue  # over budget, or a currency with no known rate
             sc = gearscore.score(it["mods"], it.get("dps"), worn, slot, pri, targets, c["level"], res, c["cls"],
-                                 {"ev": it.get("ev"), "pdps": it.get("pdps"), "sockets": it.get("sockets")})
+                                 {"ev": it.get("ev"), "pdps": it.get("pdps"), "sockets": it.get("sockets")}, char)
+            cant = gearscore.wear_check(it.get("reqs") or {}, it["mods"], worn, attrs, c["cls"])
             ex = it.get("price_ex")
-            per_ex = round(sc["score"] / max(ex, 0.25), 1) if ex is not None and sc["score"] > 0 else None
-            picks.append({**it, "upgrade_score": sc["score"], "per_ex": per_ex, "changes": sc["changes"]})
+            per_ex = round(sc["score"] / max(ex, 0.25), 1) if ex is not None and sc["score"] > 0 and not cant else None
+            picks.append({**it, "upgrade_score": sc["score"], "per_ex": per_ex, "changes": sc["changes"], "cant_wear": cant})
         sort = str(body.get("sort") or "score")
-        if sort == "value":
-            picks.sort(key=lambda x: (-(x["per_ex"] or -1e9), -x["upgrade_score"]))
+        if sort == "value":  # items you can't wear after the swap go last
+            picks.sort(key=lambda x: (bool(x["cant_wear"]), -(x["per_ex"] or -1e9), -x["upgrade_score"]))
         elif sort == "price":
-            picks.sort(key=lambda x: (x["price_ex"] if x["price_ex"] is not None else 1e9, -x["upgrade_score"]))
+            picks.sort(key=lambda x: (bool(x["cant_wear"]), x["price_ex"] if x["price_ex"] is not None else 1e9, -x["upgrade_score"]))
         else:
-            picks.sort(key=lambda x: (-x["upgrade_score"], x["price_ex"] if x["price_ex"] is not None else 1e9))
-        upgrades = sum(1 for x in picks if x["upgrade_score"] > 0)
+            picks.sort(key=lambda x: (bool(x["cant_wear"]), -x["upgrade_score"], x["price_ex"] if x["price_ex"] is not None else 1e9))
+        upgrades = sum(1 for x in picks if x["upgrade_score"] > 0 and not x["cant_wear"])
         top = picks[:int(body.get("top") or 8)]
         # a link that opens just this listing, for the best few (one search each, so at most 5)
         want_links = [x for x in top if x["upgrade_score"] > 0][:max(0, min(int(body.get("item_links") or 0), 5))]
@@ -982,7 +995,8 @@ class App:
                "compared_with": {"base": (worn or {}).get("base"), "from": self.gear_source(), "mods": gearscore.lines_of(worn) if worn else [],
                                  "dps": gearscore.weapon_dps(worn, gearscore.TRADE_QUALITY) if worn and slot.startswith("Weapon") else None,
                                  "evasion": gearscore.evasion_of(worn) if worn and slot in gearscore.ARMOUR_SLOTS else None},
-               "your_resistances": self.res_line(res), "resistances_from": (res or {}).get("fire", {}).get("from"), "searches_left": trade.searches_left(), "notes": notes,
+               "your_resistances": self.res_line(res), "your_attributes": attrs or None,
+               "your_life": char.get("life"), "spirit_free": char.get("spirit_free"), "resistances_from": (res or {}).get("fire", {}).get("from"), "searches_left": trade.searches_left(), "notes": notes,
                "how_scored": ("upgrade_score: +100 means every stat the guide wants in this slot goes up by a full 'good' amount for "
                               "your level, weighted by the guide's order (first stat counts most). Resistances count only the part "
                               "below 75% from your gear totals ('useful'), and losing them counts even where the guide doesn't ask "
@@ -1076,7 +1090,8 @@ class App:
         res = self.res_totals(body.get("res_other"))
         cls = self.guide["guide"].get("class") or ""
         sc = gearscore.score(it["mods"], it["dps"], worn, slot, pri, targets, level, res, cls,
-                             {"ev": it.get("ev"), "pdps": it.get("pdps"), "sockets": it.get("sockets")})
+                             {"ev": it.get("ev"), "pdps": it.get("pdps"), "sockets": it.get("sockets")}, self.char_stats())
+        it["cant_wear"] = gearscore.wear_check(it.get("reqs") or {}, it["mods"], worn, self.char_attrs(), cls)
         ex = None
         m = re.match(r"\s*([\d.]+)\s*([a-z-]+)", str(body.get("price") or ""), re.I)
         if m:

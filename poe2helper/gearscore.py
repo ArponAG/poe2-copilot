@@ -262,7 +262,8 @@ def res_value(mine: dict, cand: dict, res_totals: dict | None) -> tuple[float, l
 
 
 def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot: str, priorities: list,
-          targets: dict, level: int, res_totals: dict | None = None, cls: str = "", extra: dict | None = None) -> dict:
+          targets: dict, level: int, res_totals: dict | None = None, cls: str = "", extra: dict | None = None,
+          char: dict | None = None) -> dict:
     """How much better a listing is than what you wear, for what the guide wants in the slot.
     Each stat's change is measured against what's good at your level and weighted by the guide's order
     (the first stat counts half a step more). Resistances count only the part below the cap when
@@ -272,8 +273,12 @@ def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot
     extra is what the listing shows beyond its mods: {"ev": evasion at 20% quality, "pdps": physical damage per
     second, "sockets": empty rune sockets}. Weapons are compared at 20% quality on both sides, armour counts its
     evasion number when it has some, and an empty rune socket counts as a basic rune you'd put in.
+    char is the character panel from live sync ({"life", "spirit_free", ...}): life counts more when it's low for
+    the level, and losing spirit a running spirit gem needs costs a lot.
     +100 means every stat the guide wants goes up by a full "good" amount."""
     extra = extra or {}
+    char = char or {}
+    life_w = life_weight(char.get("life"), level)
     cand = measure(active_lines(cand_lines, cls))
     mine = measure(active_lines(lines_of(worn), cls)) if worn else {}
     st = targets.get("stats") or {}
@@ -324,6 +329,8 @@ def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot
             else:
                 diff = b - a
                 parts.append({"stat": fam, "you": a, "listing": b, "change": round(diff, 1)})
+                if fam == "life":
+                    diff *= life_w
             tot += max(-1.5, min(2.0, diff / good.get(fam, 10))) * wgt
             tot_w += wgt
     if slot in ARMOUR_SLOTS and extra.get("ev") is not None:
@@ -349,13 +356,61 @@ def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot
             parts.extend(rp)
             tot += max(-1.5, min(2.0, diff / good["res"]))
             tot_w += 1
+    lost_spirit = mine.get("spirit", 0) - cand.get("spirit", 0)
+    if lost_spirit > 0 and char.get("spirit_free") is not None and lost_spirit > char["spirit_free"]:
+        short = lost_spirit - char["spirit_free"]
+        parts.append({"stat": "spirit", "you": mine.get("spirit", 0), "listing": cand.get("spirit", 0), "change": -lost_spirit,
+                      "useful": -lost_spirit, "note": f"leaves you {short:g} spirit short, so a spirit gem turns off"})
+        tot -= 1.5 * 2
+        tot_w += 2
     return {"score": round(100 * tot / tot_w) if tot_w else 0, "changes": parts, "numbers": cand}
+
+
+def life_weight(life: float | None, level: int) -> float:
+    """How much more life is worth when the character has little for the level: 20 life per level is the yardstick
+    (740 at 37), so 500 life counts life gains about 1.5 times, 900 about 0.8 times."""
+    if not life:
+        return 1.0
+    return min(1.5, max(0.8, 20 * max(level, 1) / life))
+
+
+ATTRS = (("str", "Strength"), ("dex", "Dexterity"), ("int", "Intelligence"))
+
+
+def wear_check(reqs: dict, cand_lines: list[str], worn: dict | None, attrs: dict | None, cls: str = "") -> str | None:
+    """None when the character could wear the listing after the swap, else what's missing: "needs 80 Int (you'd have 52)".
+    attrs is the character panel's {"str", "dex", "int"}; the worn item's attribute mods go away and the listing's come in.
+    It can't see whether losing an attribute breaks another item you wear."""
+    if not attrs or not reqs:
+        return None
+    cand = measure(active_lines(cand_lines, cls))
+    mine = measure(active_lines(lines_of(worn), cls)) if worn else {}
+    short = []
+    for k, name in ATTRS:
+        need = reqs.get(k) or 0
+        have = (attrs.get(k) or 0) - mine.get(k, 0) + cand.get(k, 0)
+        if need > have:
+            short.append(f"needs {need:g} {name[:3]} (you'd have {have:g})")
+    return ", ".join(short) or None
 
 
 # "Item Class:" on an item copied from the game (Ctrl+C) -> the slot it goes in
 CLASS_SLOT = {"boots": "Boots", "gloves": "Gloves", "helmets": "Helmet", "body armours": "Body Armour", "rings": "Ring 1",
               "amulets": "Amulet", "belts": "Belt", "quivers": "Weapon 2", "shields": "Weapon 2", "bucklers": "Weapon 2", "foci": "Weapon 2"}
 _TAG = re.compile(r"\s*\((?:implicit|rune|crafted|enchant|desecrated|fractured|augmented|unmet)\)\s*$", re.I)
+
+
+def _reqs(lines: list[str], out: dict) -> None:
+    """Attribute requirements into out["reqs"]: "Requires: Level 30, 25 Str, 40 Dex" or "Dex: 40" per line."""
+    for ln in lines:
+        for part in re.split(r"[,:]\s*(?=\d)|,\s*", ln):
+            m = re.match(r"\s*(\d+)\s+(Str|Dex|Int)", part) or re.match(r"\s*(Str|Dex|Int)\w*:?\s*(\d+)", part)
+            if m:
+                n, name = (m.group(1), m.group(2)) if m.group(1).isdigit() else (m.group(2), m.group(1))
+                out.setdefault("reqs", {})[name.lower()] = int(n)
+        m = re.match(r"\s*(Str|Dex|Int)\w*:\s*(\d+)\s*$", ln)
+        if m:
+            out.setdefault("reqs", {})[m.group(1).lower()] = int(m.group(2))
 
 
 def parse_item_text(text: str) -> dict:
@@ -395,10 +450,13 @@ def parse_item_text(text: str) -> dict:
                 elif k == "requires" or k == "level":
                     m = re.search(r"Level (\d+)", ln) or re.search(r"(\d+)", v)
                     out["level"] = int(m.group(1)) if m else None
+                    _reqs([ln], out)
             continue
         if b[0].lower().startswith(("requires", "requirements")):
-            m = re.search(r"Level:? (\d+)", " ".join(b))
+            joined = " ".join(b)
+            m = re.search(r"Level:? (\d+)", joined)
             out["level"] = int(m.group(1)) if m else None
+            _reqs(b, out)
             continue
         if any(ln.lower() == "corrupted" for ln in b):
             out["corrupted"] = True

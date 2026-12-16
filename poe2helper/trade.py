@@ -352,7 +352,7 @@ def plan(slot: str, cats: list[str], level: int, min_dps: float | None = None, c
 
 def query_from(category: str, rows: list[dict], count: int = 0, level_max: int | None = None, defence: str | None = None,
                price_max: float | None = None, currency: str | None = None, instant: bool = False,
-               rarity: str = "nonunique", sort_by: str | None = None) -> dict:
+               rarity: str = "nonunique", sort_by: str | None = None, attr_max: dict | None = None) -> dict:
     """A trade search from the Gear page's filters (each row: {cat, min, on, req}).
     A row with req must match; count is how many of the other ticked stats an item needs.
     sort_by: a stat key (life, move, dps...) to list the highest first instead of the cheapest.
@@ -360,8 +360,12 @@ def query_from(category: str, rows: list[dict], count: int = 0, level_max: int |
     flt = {"type_filters": {"filters": {"category": {"option": category}}}}
     if rarity in ("nonunique", "rare", "magic", "unique"):
         flt["type_filters"]["filters"]["rarity"] = {"option": rarity}
-    if level_max:
-        flt["req_filters"] = {"filters": {"lvl": {"max": int(level_max)}}}
+    req = {"lvl": {"max": int(level_max)}} if level_max else {}
+    for k, v in (attr_max or {}).items():  # attribute requirements the character can meet (with some room for the item's own)
+        if k in ("str", "dex", "int") and v:
+            req[k] = {"max": int(v)}
+    if req:
+        flt["req_filters"] = {"filters": req}
     eq = {}
     stats, groups = [], []
     for r in rows:
@@ -434,7 +438,7 @@ def listings(league: str, q: dict, count: int = 20) -> dict:
                         continue
                     it, li = x.get("item", {}), x.get("listing", {})
                     p = li.get("price") or {}
-                    req = {rq.get("name"): rq["values"][0][0] for rq in it.get("requirements", []) if rq.get("values")}
+                    req = {_clean(rq.get("name") or ""): rq["values"][0][0] for rq in it.get("requirements", []) if rq.get("values")}
                     ext = it.get("extended") or {}
                     props = {pr.get("name"): pr["values"][0][0] for pr in it.get("properties", []) if pr.get("values")}
                     mods = [_clean(m) for k in ("enchantMods", "runeMods", "implicitMods", "explicitMods", "craftedMods", "fracturedMods", "desecratedMods")
@@ -443,6 +447,8 @@ def listings(league: str, q: dict, count: int = 20) -> dict:
                                   "base_type": it.get("baseType") or "",
                                   "rarity": it.get("rarity") or "", "ilvl": it.get("ilvl"),
                                   "level": int(req["Level"]) if str(req.get("Level", "")).isdigit() else None,
+                                  "reqs": {k: int(v) for k, v in ((a, req.get(n)) for a, n in (("str", "Str"), ("dex", "Dex"), ("int", "Int")))
+                                           if str(v or "").isdigit()},
                                   "price": {"amount": p.get("amount"), "currency": CURRENCY.get(p.get("currency"), p.get("currency")),
                                             "id": p.get("currency")} if p else None,
                                   "price_ex": to_ex(p.get("amount"), p.get("currency"), league) if p else None,
