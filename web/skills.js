@@ -1,5 +1,21 @@
 // page markup lives here so this file owns the whole page
 $("page-skills").innerHTML = `
+      <svg class="sk-fx-defs" width="0" height="0" aria-hidden="true" focusable="false">
+        <!-- spirit gems: the gem ripples like a ghost, and its smoke curls -->
+        <filter id="sk-ghost" x="-20%" y="-20%" width="140%" height="140%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.018 0.06" numOctaves="2" seed="7" result="n">
+            <animate attributeName="baseFrequency" dur="7s" values="0.018 0.06;0.026 0.085;0.018 0.06" repeatCount="indefinite"/>
+          </feTurbulence>
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+        <filter id="sk-smoke-f" x="-50%" y="-50%" width="200%" height="200%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="2" result="n">
+            <animate attributeName="baseFrequency" dur="6s" values="0.04;0.055;0.04" repeatCount="indefinite"/>
+          </feTurbulence>
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="22" xChannelSelector="R" yChannelSelector="G"/>
+          <feGaussianBlur stdDeviation="1.2"/>
+        </filter>
+      </svg>
       <div class="page-head sk-head">
         <h1>Skills</h1><span class="sk-where" id="sk-where"></span>
       </div>
@@ -194,13 +210,16 @@ function actionRow(a) {
   const open = !!howOpen[a.id];
   // one control per row: How? opens the picture steps, and Ask sits at the end of them when the guide is unsure
   const steps = howToHtml(a, true);
-  const more = steps || unsure ? `<div class="sa-more ${open ? "" : "closed"}"><div>${steps}${unsure ? `<div class="sa-askrow"><span>The guide doesn't settle this one.</span>${skAskBtn(a)}</div>` : ""}</div></div>` : "";
+  // by default a card is its picture and title; the words open with How? or Why?.
+  // A picture list (which support goes where, in order) stays on the card.
+  const list = (sub.match(/<ol[\s\S]*<\/ol>/) || [""])[0];
+  const words = sub.replace(list, "").trim();
+  const info = `${words ? `<div class="sa-sub">${words}</div>` : ""}${a.why ? `<div class="sa-why"><span>Why</span>${esc(a.why)}</div>` : ""}${alts.length ? `<div class="sa-alts"><span class="hint">Or</span>${alts.join("")}</div>` : ""}`;
+  const more = steps || unsure || info ? `<div class="sa-more ${open ? "" : "closed"}"><div>${info ? `<div class="sa-info">${info}</div>` : ""}${steps}${unsure ? `<div class="sa-askrow"><span>The guide doesn't settle this one.</span>${skAskBtn(a)}</div>` : ""}</div></div>` : "";
   return `<div class="sk-act ${a.kind} ${a.move_to ? "move" : ""} ${unsure ? "unsure" : ""} ${a.locked ? "locked" : ""}" data-how-id="${esc(a.id)}">
     <div class="sa-what">${what}</div>
-    <div class="sa-text"><div class="sa-title">${title}</div><div class="sa-sub">${sub}</div>
-      ${a.why ? `<div class="sa-why"><span>Why</span>${esc(a.why)}</div>` : ""}
-      ${alts.length ? `<div class="sa-alts"><span class="hint">Or</span>${alts.join("")}</div>` : ""}</div>
-    <div class="sa-side">${more ? `<button class="how-btn ${open ? "on" : ""}" data-how>${steps ? "How?" : "Ask"}</button>` : ""}</div>
+    <div class="sa-text"><div class="sa-title">${title}</div>${list ? `<div class="sa-sub">${list}</div>` : ""}</div>
+    <div class="sa-side">${more ? `<button class="how-btn ${open ? "on" : ""}" data-how>${steps ? "How?" : "Why?"}</button>` : ""}</div>
     ${more}
   </div>`;
 }
@@ -296,6 +315,15 @@ function skTypeLine(s) {
   const from = s && s.from !== "spirit" ? ` · ${esc(skSrcLabel(s))}` : "";
   return `<span class="sk-gl-type ${s?.from || "gem"}">${t}</span>${from}`;
 }
+// shadow smoke that curls up from a spirit gem
+const SK_SMOKE = `<span class="sk-smoke" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>`;
+// the moving bits behind a gem, by where it comes from: a spirit gem's smoke and ghost echo, an ascendancy skill's embers
+function skFx(src, name) {
+  if (src?.from === "spirit") return SK_SMOKE + `<span class="sk-echo" aria-hidden="true">${artFor("gem", name)}</span>`
+    + `<span class="sk-smoke front" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;  // wisps in front, so the smoke wraps the gem
+  if (src?.from === "ascendancy") return `<span class="sk-embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>`;
+  return "";
+}
 const skSrcMark = (s) => (s ? `<i class="src-mark ${s.from}" title="${esc(skSrcTip(s))}">${SRC_SVG[s.from]}</i>` : "");
 
 function setupCard(g, n) {
@@ -332,7 +360,7 @@ function setupCard(g, n) {
 
   return `<div class="sk-card ${state} ${src ? "src-" + src.from : ""}">
     <div class="sc-top">
-      <button class="sc-gem" ${ownBtn("gem", g.skill, !has)} title="${has ? "You have it. Click to untick" : "Click to tick it by hand"}">${hexGem(g.skill, lv, low ? "low" : "")}${skSrcMark(src)}</button>
+      <button class="sc-gem" ${ownBtn("gem", g.skill, !has)} title="${has ? "You have it. Click to untick" : "Click to tick it by hand"}">${skFx(src, g.skill)}${hexGem(g.skill, lv, low ? "low" : "")}</button>
       <div class="sc-id">
         <div class="sc-name">${esc(g.skill)}</div>
         <div class="sc-tags">${inf.role ? `<span class="role">${esc(inf.role)}</span>` : ""}${src ? `<span class="badge src ${src.from}" title="${esc(skSrcTip(src))}">${esc(skSrcLabel(src))}</span>` : ""}${badge ? `<span class="badge">${esc(badge)}</span>` : ""}${g.level && (g.level > 1 || keep1) ? `<span class="badge ${low ? "bad" : "gold"}" title="${g.level <= 1 ? "The guide keeps it at level 1 for now, or it costs too much mana" : `The guide's level for this gem in this act. Yours is ${lv ?? "unknown"}`}">${g.level <= 1 ? "Keep at Lv 1" : `Aim for Lv ${g.level}`}</span>` : ""}</div>
@@ -389,7 +417,7 @@ function skillListHtml(n, cards) {
     else [note, tone] = ["Ready", "good"];
     return `<div class="sk-gl-row ${has ? "" : "missing"} ${tone} ${src ? "src-" + src.from : ""}">
       <div class="sk-gl-head">
-        <span class="sk-gl-ico">${hexGem(name, lv, g && lv != null && g.level && lv < g.level ? "low" : "")}${skSrcMark(src)}</span>
+        <span class="sk-gl-ico">${skFx(src, name)}${hexGem(name, lv, g && lv != null && g.level && lv < g.level ? "low" : "")}</span>
         <span class="sk-gl-name"><b>${esc(name)}</b><small>${[skTypeLine(src), lv != null ? `Level ${lv}` : has ? "" : "Not socketed", g?.level > 1 ? `aim for ${g.level}` : ""].filter(Boolean).join(" · ")}</small></span>
         <div class="sk-gl-socks">${socks.join("")}</div>
         <span class="sk-gl-note ${tone}">${esc(note)}</span>
@@ -459,7 +487,7 @@ function drawSetup(n) {
   const extra = listView ? [] : S.owned.gems.filter((x) => !cards.some((g) => g.skill === x));
   $("sk-extra").innerHTML = extra.length ? `<span class="hint">Not in this setup</span>${extra.map((x) => {
     const s = skSrcOf(x);
-    return `<span class="sk-alt ${s ? "src-" + s.from : ""}" ${s ? `title="${esc(skSrcTip(s))}"` : ""}>${s ? skSrcMark(s) : ""}${img(skillArt(x), x, "gemph")}${esc(x)}${liveLv(x) != null ? `<small>Lv ${liveLv(x)}</small>` : ""}${s && s.from !== "spirit" ? `<small>${esc(skSrcLabel(s).replace(/^From (your )?/, "from "))}</small>` : ""}</span>`;
+    return `<span class="sk-alt ${s ? "src-" + s.from : ""}" ${s ? `title="${esc(skSrcTip(s))}"` : ""}>${img(skillArt(x), x, "gemph")}${esc(x)}${liveLv(x) != null ? `<small>Lv ${liveLv(x)}</small>` : ""}${s && s.from !== "spirit" ? `<small>${esc(skSrcLabel(s).replace(/^From (your )?/, "from "))}</small>` : ""}</span>`;
   }).join("")}` : "";
 }
 

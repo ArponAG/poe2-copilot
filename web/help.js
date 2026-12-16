@@ -101,6 +101,7 @@ function howTo(a) {
       return [skills, ...mv, drag(`Drag ${a.gem} out of its slot and into your bag`), done("Its button on your skill bar is free for a new skill")];
     }
     case "socket_gem":
+      if (a.locked) return [];  // too low a level to use it yet
       return [{ ico: key("I"), text: "Open your bag" }, skills, drag(`Drag ${a.gem} from your bag into a free skill slot`), done("Put it on your skill bar")];
     case "socket_support":
       if (!a.ready) return [];
