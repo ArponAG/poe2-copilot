@@ -156,7 +156,10 @@ def make_gem_plan(guide: dict, guide_dir: Path, a: dict, owned: Owned, how_to_ge
                 was = next((r for r in removed if r.rsplit(" ", 1)[0] == base), None)
                 if was:
                     removed.remove(was)
-                    changes.append({"type": "upgrade", "skill": skill, "text": f"{skill}: upgrade {was} to {x}", "from": was, "to": x})
+                    rank = {"I": 1, "II": 2, "III": 3, "IV": 4}
+                    up = rank.get(x.rsplit(" ", 1)[-1], 0) > rank.get(was.rsplit(" ", 1)[-1], 0)
+                    changes.append({"type": "upgrade" if up else "swap", "skill": skill,
+                                    "text": f"{skill}: {'upgrade' if up else 'swap'} {was} {'to' if up else 'for'} {x}", "from": was, "to": x})
                 else:
                     plain.append(x)
             for x in plain:

@@ -384,3 +384,13 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
 .sk-gl-sock.need { border: 2px dashed var(--warn); background: none; opacity: .8; }
 .sk-gl-sock.need img, .sk-gl-sock.need .ph { opacity: .35; }
 @media (max-width: 700px) { .sk-gl-head { flex-wrap: wrap; } .sk-gl-socks { order: 3; width: 100%; } }
+/* setup done: what to do for the next act */
+.sk-ahead { background: rgba(108,196,138,.06); border: 1px solid var(--good-line); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.sk-ahead-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.sk-ahead-h svg { width: 16px; height: 16px; fill: none; stroke: var(--good); stroke-width: 2.2; }
+.sk-ahead-h span { color: var(--muted); font-size: 12.5px; }
+.sk-ahead-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.sk-ahead-list li { display: flex; align-items: center; gap: 8px; }
+.sk-ahead-list .one img, .sk-ahead-list .one .ph { width: 24px; height: 24px; }
+.sk-ahead-lv { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.sk-ahead-lv b { color: var(--text); font-weight: 600; }

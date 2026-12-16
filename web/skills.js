@@ -20,6 +20,7 @@ $("page-skills").innerHTML = `
           <h2>What to do with your gems</h2>
           <span class="sk-head-info">${infoBtn("Your bag and sockets are read from the game every 2 seconds. Ask Claude copies a question you can paste into Claude. The helper's MCP server lets Claude read your live build with poe2_status and poe2_next_actions.", "How this works")}</span>
         </div>
+        <div id="sk-ahead"></div>
         <div class="sk-bag" id="sk-bag"></div>
         <div class="sk-acts" id="sk-acts"></div>
         <div class="sk-lookout" id="sk-lookout"></div>
@@ -432,6 +433,12 @@ function drawSetup(n) {
     sups += m; swaps += w;
     if (!m && !w) ready++;
   });
+  // nothing left for this act's setup: the Get ahead box shows what to do for the next act
+  const needSock = n === S.act ? cards.filter((g) => ownsGem(g.skill)).reduce((t, g) => {
+    const sock = S.live?.gem_sockets?.[g.skill] || 2, inn = socketed(g.skill).length, miss = g.supports.filter((sp) => !ownsSup(g.skill, sp)).length;
+    return t + Math.max(0, inn + miss - sock);
+  }, 0) : 0;
+  skSetupDone = n === S.act && cards.length > 0 && !gems && !sups && !swaps && !needSock;
   const req = Object.entries(a.requirements || {}).map(([k, v]) => `${v} ${k[0].toUpperCase() + k.slice(1)}`).join(", ");
   const C = 2 * Math.PI * 7, frac = cards.length ? ready / cards.length : 0;
   const ring = `<svg class="sk-ring" viewBox="0 0 20 20"><circle class="sr-bg" cx="10" cy="10" r="7"/><circle class="sr-fg" cx="10" cy="10" r="7" stroke-dasharray="${(frac * C).toFixed(1)} ${C.toFixed(1)}"/></svg>`;
@@ -451,8 +458,25 @@ function drawSetup(n) {
 }
 
 // ---------- section 3: later ----------
+let skSetupDone = false;
+function drawAhead(n, plan) {
+  const box = $("sk-ahead");
+  if (!box) return;
+  if (!(n === S.act && skSetupDone && plan.next_act)) { box.innerHTML = ""; return; }
+  const next = actData(plan.next_act), lv = S.live?.gem_levels || {};
+  // gems to level toward the next act's targets
+  const toLevel = (next.gems || []).filter((g) => g.level > 1 && ownsGem(g.skill) && (lv[g.skill] ?? 99) < g.level).map((g) => ({ name: g.skill, from: lv[g.skill], to: g.level }));
+  const changes = plan.next_act_changes.slice(0, 5);
+  box.innerHTML = `<div class="sk-ahead">
+    <div class="sk-ahead-h"><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></svg><b>Act ${S.act}'s setup is done</b><span>Get ahead on act ${plan.next_act}</span></div>
+    ${changes.length ? `<ul class="sk-ahead-list">${changes.map((c) => `<li><span class="one">${c.type === "new_skill" ? artFor("gem", c.skill) : artFor("support", c.to || c.from)}</span><span>${esc(c.text)}${c.how ? ` <span class="hint">${esc(c.how)}</span>` : ""}</span></li>`).join("")}</ul>` : ""}
+    ${toLevel.length ? `<p class="sk-ahead-lv">Level up with spare uncut gems: ${toLevel.map((x) => `<b>${esc(x.name)}</b> ${x.from ?? "?"} to ${x.to}`).join(", ")}.</p>` : ""}
+    ${!changes.length && !toLevel.length ? `<p class="hint">The guide has no gem changes for act ${plan.next_act}. Keep levelling and follow the route on the Overview page.</p>` : ""}
+  </div>`;
+}
 async function drawLater(n) {
   const plan = (await planFor(n)).gem_plan;
+  drawAhead(n, plan);
   $("changes-title").textContent = plan.next_act ? `Coming in act ${plan.next_act}` : "Next act";
   $("changes-count").textContent = plan.next_act_changes.length ? `${plan.next_act_changes.length} changes` : "";
   const label = { new_skill: "New", upgrade: "Upgrade", swap: "Swap", add: "Add", remove: "Drop", drop_skill: "Drop" };
