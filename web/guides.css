@@ -41,3 +41,13 @@
 .gf-types { display: flex; gap: 5px; flex-wrap: wrap; }
 .gf-types span { font-size: 10.5px; color: var(--muted); background: var(--panel-3); padding: 2px 7px; border-radius: 99px; }
 @media (max-width: 700px) { .gu-head { flex-direction: column; align-items: flex-start; } }
+/* the search box and class dropdown, styled like the rest of the app */
+.gf-bar input, .gf-bar select { font: inherit; font-size: 13px; padding: 8px 12px; border-radius: 10px; color: var(--text); background: var(--bg);
+  border: 1px solid var(--line-2); outline: none; transition: border-color .25s var(--ease), box-shadow .25s var(--ease); }
+.gf-bar input:focus, .gf-bar select:focus { border-color: var(--gold-line); box-shadow: 0 0 0 3px rgba(201, 162, 74, .12); }
+.gf-bar input::placeholder { color: var(--dim); }
+.gf-bar input[type=search]::-webkit-search-cancel-button { filter: invert(.6); }
+.gf-bar select { cursor: pointer; padding-right: 30px; appearance: none; -webkit-appearance: none;
+  background: var(--bg) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M3 4.5l3 3 3-3' fill='none' stroke='%23a3a09a' stroke-width='1.5'/></svg>") no-repeat right 10px center / 12px; }
+.gf-bar select option { background: #16171c; color: var(--text); }
+.gf-empty { color: var(--muted); font-size: 13px; padding: 6px 2px; }

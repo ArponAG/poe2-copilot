@@ -143,16 +143,23 @@ function gfDraw() {
   }).join("") : '<p class="empty">No guides found. Try other words or All classes.</p>';
 }
 $("gf-q").addEventListener("input", () => { clearTimeout(gfTimer); gfTimer = setTimeout(gfSearch, 450); });
+$("gf-q").addEventListener("keydown", (e) => { if (e.key === "Enter") { clearTimeout(gfTimer); gfSearch(); } });
 $("gf-cls").addEventListener("change", gfSearch);
 $("gf-sort").addEventListener("click", (e) => {
   const b = e.target.closest("[data-gf-sort]");
-  if (!b || b.dataset.gfSort === gfSort) return;
+  if (!b || (b.dataset.gfSort === gfSort && gfRes)) return;
   gfSort = b.dataset.gfSort;
   $("gf-sort").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
   gfSearch();
 });
 let gfStarted = false;
-const gfStart = () => { if (!gfStarted && G && location.hash === "#guides") { gfStarted = true; gfInitClass(); gfSearch(); } };
+// nothing loads until you search, pick a class or pick a sort
+const gfStart = () => {
+  if (gfStarted || !G || location.hash !== "#guides") return;
+  gfStarted = true;
+  gfInitClass();
+  if (!gfRes) $("gf-list").innerHTML = `<p class="gf-empty">Type a search, pick a class or pick a sort to see guides from Mobalytics.</p>`;
+};
 PAGES.push(gfStart);
 window.addEventListener("hashchange", gfStart);
 
