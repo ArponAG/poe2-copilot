@@ -65,17 +65,23 @@ class Progress:
             self.here = state["area_id"]
         self.act = self.current_act(state)
 
-    def current_act(self, state: dict) -> int:
-        if state.get("act"):
-            return state["act"]
-        if self.act:  # in a hideout or map: keep the last act
-            return self.act
-        level = state.get("level") or 1
+    def act_for_level(self, level: int) -> int:
+        """The last act that starts at or below this level (guides often leave an act's top level out)."""
+        best = self.guide["acts"][0]["act"]
         for act in self.guide["acts"]:
-            lo, hi = act["level_range"]
-            if hi is None or level < hi:
-                return act["act"]
-        return self.guide["acts"][-1]["act"]
+            lo = (act.get("level_range") or [None])[0]
+            if lo is not None and lo <= level:
+                best = act["act"]
+        return best
+
+    def current_act(self, state: dict) -> int:
+        level = state.get("level") or self.level or 0
+        by_level = self.act_for_level(level) if level else None
+        act = state.get("act") or self.act  # in a hideout or map: the last act you were in
+        # a quick trip back to an old town (a level 64 in act 2) isn't the act you're playing
+        if act and by_level and act < by_level - 1:
+            return by_level
+        return act or by_level or self.act_for_level(1)
 
     def zone_name(self, area_id: str | None) -> str:
         return self.zones.get(area_id, {}).get("name", area_id or "?")
