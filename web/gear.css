@@ -399,3 +399,30 @@ li.ok .g-ck-t { color: var(--muted); }
 .g-spend-in { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .025); font-size: 12.5px; color: var(--muted); }
 .g-spend-in input { font: inherit; font-size: 13px; width: 64px; color: var(--text); background: rgba(0, 0, 0, .25); border: 1px solid transparent; border-radius: 7px; padding: 4px 8px; outline: none; }
 .g-spend-in input:focus { border-color: rgba(201, 162, 74, .35); }
+
+/* ---- form polish for the trade finder and the spend box ---- */
+.g-spend { margin-top: 14px; }
+.g-f { align-items: flex-start; }
+.g-f > span:first-child { text-align: left; }
+.g-tr-bar input[type=number], .g-tr-bar select, .g-tr-stats input[type=number], .g-tr-under select, .g-spend-in input {
+  box-sizing: border-box; height: 28px; line-height: 20px; padding: 3px 9px; border: 1px solid transparent; border-radius: 7px; }
+/* no spinner arrows on number fields */
+.g-tr-bar input[type=number], .g-tr-stats input[type=number], .g-spend-in input { -moz-appearance: textfield; appearance: textfield; }
+.g-tr-bar input[type=number]::-webkit-inner-spin-button, .g-tr-bar input[type=number]::-webkit-outer-spin-button,
+.g-tr-stats input[type=number]::-webkit-inner-spin-button, .g-tr-stats input[type=number]::-webkit-outer-spin-button,
+.g-spend-in input::-webkit-inner-spin-button, .g-spend-in input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+/* a quiet focus: a faint gold edge, no glow */
+.g-tr-bar input[type=number]:focus, .g-tr-bar select:focus, .g-tr-stats input[type=number]:focus, .g-tr-under select:focus, .g-spend-in input:focus {
+  border-color: rgba(201, 162, 74, .22); background-color: rgba(0, 0, 0, .3); box-shadow: none; }
+/* dropdowns: our own arrow, centred, the text lined up with the other fields */
+.g-tr-bar select, .g-tr-under select, .g-tr-league { -webkit-appearance: none; appearance: none; padding-right: 26px; cursor: pointer;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%239a968c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat: no-repeat; background-position: right 9px center; background-color: rgba(0, 0, 0, .25); }
+.g-tr-bar select option, .g-tr-under select option, .g-tr-league option { background: #16181d; color: var(--text); }
+.g-tr-under .g-tr-add { background-color: rgba(255, 255, 255, .03); }
+/* the two action buttons: same height and shape */
+.g-tr-go-row .btn, .g-spend .btn { height: 34px; padding: 0 16px; border-radius: 9px; display: inline-flex; align-items: center; font-size: 13px; }
+.g-tr-go-row .btn:not(.primary) { background: rgba(255, 255, 255, .04); border: 1px solid transparent; color: var(--text); }
+.g-tr-go-row .btn:not(.primary):hover { background: rgba(255, 255, 255, .07); }
+.g-tr-go-row .btn.primary { border: 1px solid transparent; }
+.g-tr-bar .g-f { align-items: flex-start; }
