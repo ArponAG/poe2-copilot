@@ -27,7 +27,7 @@ $("page-overview").innerHTML = `
     <section class="card ns-pace" id="ns-pace"></section>
   </div>`;
 
-let ovHist = null, ovKey = "", ovAct = null, ovOptional = {};
+let ovHist = null, ovKey = "", ovAct = null, ovOptional = {}, ovRouteShown = "";
 let ovMode = localStorage.getItem("ovRouteMode") || "main";  // main story only unless you pick Full
 // zones you can skip, from the wiki's quest pages (web/data/optional_zones.json)
 fetch("/data/optional_zones.json").then((r) => r.json()).then((d) => { ovOptional = d; ovKey = ""; drawOverview(); }).catch(() => {});
@@ -39,7 +39,7 @@ async function loadOvHistory() {
 
 // what a reward gives, for the totals and its icon
 const BUFF_KINDS = [
-  { k: "points", re: /Two Weapon Set Passive Skill Points/i, label: "Weapon set points", n: () => 2, cls: "gold" },
+  { k: "points", re: /Two Weapon Set Passive Skill Points/i, label: "Weapon points", n: () => 2, cls: "gold" },
   { k: "spirit", re: /\+(\d+) to Spirit/i, label: "Spirit", n: (m) => +m[1], cls: "spirit" },
   { k: "life", re: /\+(\d+) to maximum Life/i, label: "Life", n: (m) => +m[1], cls: "life" },
   { k: "fire", re: /\+?(\d+)% to Fire Resistance/i, label: "Fire res", n: (m) => +m[1], cls: "fire", pct: true },
@@ -109,26 +109,32 @@ function drawOverview() {
   $("ov-missed").innerHTML = missed.length ? `<div class="ov-missed"><span class="ov-ico">${KIND_SVG.tip}</span>
     <span>You may have skipped ${missed.length === 1 ? "a reward" : `${missed.length} rewards`}: ${missed.map((q) => `<b>${esc(q.quest)}</b> in ${esc(q.zone)}`).join(", ")}. Go back for ${missed.length === 1 ? "it" : "them"} at any time.</span></div>` : "";
   $("ov-totals").innerHTML = BUFF_KINDS.filter((b) => tot[b.k]).map((b) => {
-    const t = tot[b.k], u = b.pct ? "%" : "";
-    return `<div class="ov-total ${b.cls}"><span class="ov-ico">${BUFF_SVG[b.k] || BUFF_SVG.res}</span>
-      <span><b>+${t.got}${u}</b> of +${t.all}${u}</span><small>${esc(b.label)}</small>
-      <span class="bp-track"><i style="width:${Math.round((t.got / t.all) * 100)}%"></i></span></div>`;
+    const t = tot[b.k], u = b.pct ? "%" : "", pct = Math.round((t.got / t.all) * 100);
+    return `<div class="ov-total ${b.cls} ${t.got >= t.all ? "full" : ""}"><span class="ov-ico ${b.cls}">${BUFF_SVG[b.k] || BUFF_SVG.res}</span>
+      <div class="ov-total-n"><b>+${t.got}${u}</b><span>/ ${t.all}${u}</span></div><small>${esc(b.label)}</small>
+      <span class="ov-total-bar"><i data-w="${pct}"></i></span></div>`;
   }).join("");
+  // the bars fill in from empty, once, when they're drawn
+  requestAnimationFrame(() => $("ov-totals").querySelectorAll("i[data-w]").forEach((i) => { i.style.width = i.dataset.w + "%"; }));
   const byAct = {};
   qs.forEach((q) => (byAct[q.act] = byAct[q.act] || []).push(q));
-  $("ov-buffs").innerHTML = Object.keys(byAct).sort((a, b) => a - b).map((n) => `
-    <div class="ov-bact ${+n < S.game_act ? "past" : +n === S.game_act ? "cur" : ""}"><div class="ov-bact-h">Act ${n}</div>
-      ${byAct[n].map((q) => {
+  const STATUS = { done: ["done", "Done"], reached: ["maybe", "Reached"], missed: ["miss", "Missed?"] };
+  $("ov-buffs").innerHTML = Object.keys(byAct).sort((a, b) => a - b).map((n) => {
+    const list = byAct[n], got = list.filter(has).length;
+    return `<div class="ov-bact ${+n < S.game_act ? "past" : +n === S.game_act ? "cur" : ""}">
+      <div class="ov-bact-h"><span>Act ${n}</span><small>${got} of ${list.length}</small><i class="ov-bact-bar"><b style="width:${Math.round(got / list.length * 100)}%"></b></i></div>
+      ${list.map((q, k) => {
         const b = buffOf(q.pick), st = state.get(q);
         const ico = b ? (BUFF_SVG[b.k] || BUFF_SVG.res) : BUFF_SVG.other;
         const tip = { done: `Done. Your game log shows you met ${q._who}`, reached: "You reached this zone. The game log can't show if you took it",
           missed: `No sign of ${q.quest} in your game log. Go back to ${q.zone}`, open: `Not done yet. It's in ${q.zone}` }[st] || `${q.quest} in ${q.zone}`;
-        return `<div class="ov-buff ${has(q) ? "got" : ""} ${st}" title="${esc(tip)}">
+        const [cls, label] = STATUS[st] || (q.free ? ["free", "Free"] : ["pick", "Your pick"]);
+        return `<div class="ov-buff ${has(q) ? "got" : ""} ${st}" style="--i:${k}" title="${esc(tip)}">
           <span class="ov-ico ${b?.cls || "other"}">${ico}</span>
           <span class="ov-buff-t"><b>${esc(q.pick || "Not picked yet")}</b><small>${esc(q.quest)} · ${esc(q.zone)}</small></span>
-          ${st === "missed" ? `<span class="ov-tag miss">Missed?</span>` : `<span class="ov-tag ${q.free ? "free" : "pick"}">${q.free ? "Free" : "Your pick"}</span>`}
-          ${st === "done" ? `<span class="ov-got">${TICK_SVG}</span>` : st === "reached" ? `<span class="ov-got maybe">${TICK_SVG}</span>` : ""}</div>`;
-      }).join("")}</div>`).join("");
+          <span class="ov-st ${cls}">${st === "done" || st === "reached" ? TICK_SVG : ""}${label}</span></div>`;
+      }).join("")}</div>`;
+  }).join("");
 
   // ---- time per act
   const maxT = Math.max(1, ...Object.values(perAct));
@@ -146,8 +152,15 @@ const OV_PIN = {
 function drawOvRoute(acts) {
   const n = ovRouteAct(), a = actData(n);
   // act tabs, and the main story / full switch
-  $("ov-acts").innerHTML = acts.map((x) => `<button data-ov-act="${x.act}" class="${x.act === n ? "on" : ""} ${x.act === S.game_act ? "cur" : ""} ${x.act < S.game_act ? "past" : ""}"
-    title="${x.act === S.game_act ? "Your act" : x.act < S.game_act ? "Done" : ""}">Act ${x.act}${x.level_range?.[0] != null ? `<small>${x.level_range[0]}${x.level_range[1] ? `-${x.level_range[1]}` : "+"}</small>` : ""}</button>`).join("");
+  // each act tab shows how much of its route you've walked
+  const seenAll = new Set(S.visited || []);
+  $("ov-acts").innerHTML = acts.map((x) => {
+    const zs = (actData(x.act).zones || []).filter((z) => !z.town);
+    const pct = x.act < S.game_act ? 100 : zs.length ? Math.round(zs.filter((z) => seenAll.has(z.area_id)).length / zs.length * 100) : 0;
+    return `<button data-ov-act="${x.act}" class="${x.act === n ? "on" : ""} ${x.act === S.game_act ? "cur" : ""} ${x.act < S.game_act ? "past" : ""}"
+      title="${x.act === S.game_act ? "Your act" : x.act < S.game_act ? "Done" : ""}"><span class="ov-act-l">Act ${x.act}${x.level_range?.[0] != null ? `<small>${x.level_range[0]}${x.level_range[1] ? `-${x.level_range[1]}` : "+"}</small>` : ""}</span>
+      <i class="ov-act-bar"><b style="width:${pct}%"></b></i></button>`;
+  }).join("");
   $("ov-mode").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.ovMode === ovMode));
   $("ov-route-title").textContent = `Act ${a.act} route`;
   if (!a.zones?.length) {
@@ -172,12 +185,15 @@ function drawOvRoute(acts) {
   // even rows: 14 zones on a card that fits 10 become two rows of 7, not 10 and 4
   const perRow = Math.max(4, Math.floor(($("ov-route").clientWidth || 1000) / 96));
   const cols = Math.ceil(zones.length / Math.ceil(zones.length / perRow));
-  $("ov-route").innerHTML = `<div class="ov-track" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${zones.map((z, i) => {
+  // the zones slide in one after another when you open an act, not on every refresh
+  const enter = ovRouteShown !== `${a.act}|${ovMode}`;
+  ovRouteShown = `${a.act}|${ovMode}`;
+  $("ov-route").innerHTML = `<div class="ov-track ${enter ? "enter" : ""}" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${zones.map((z, i) => {
     const passed = visited.has(z.area_id) || (hereIdx >= 0 && i < hereIdx);
     const here = z.area_id === S.area_id;
     const pins = pinsAt[z.area_id] || [];
     const opt = ovOptional[z.name];
-    return `<div class="tz ${passed ? "passed" : ""} ${here ? "here" : ""} ${z.town ? "town" : ""} ${opt ? "optional" : ""} ${opt?.worth ? "worth" : ""}" ${opt ? `title="${esc((opt.worth ? "Optional, but worth it. " : "Optional. ") + opt.why)}"` : ""}>
+    return `<div class="tz ${passed ? "passed" : ""} ${here ? "here" : ""} ${z.town ? "town" : ""} ${opt ? "optional" : ""} ${opt?.worth ? "worth" : ""}" style="--i:${i}" ${opt ? `title="${esc((opt.worth ? "Optional, but worth it. " : "Optional. ") + opt.why)}"` : ""}>
       <div class="tz-pins">${pins.slice(0, 3).map((p) => `<span class="tpin ${p.cls} ${p.done ? "done" : ""}" title="${esc(p.title)}">${p.art ? `<img src="${icon(p.art)}" alt="">` : OV_PIN[p.cls] || OV_PIN.tip}</span>`).join("")}</div>
       <div class="tz-dot"></div>
       <div class="tz-name">${esc(z.name)}</div>
@@ -194,8 +210,11 @@ function drawOvRoute(acts) {
     next = after.find((z) => !visited.has(z.area_id)) || null;
   } else if (a.act > S.game_act) next = real[0];
   const np = next ? (pinsAt[next.area_id] || []).filter((p) => !p.done) : [];
-  $("ov-next").innerHTML = next ? `<div class="ov-next"><span class="ov-next-k">${a.act === S.game_act ? "Next" : "Starts in"}</span><b>${esc(next.name)}</b>
-    ${next.area_level ? `<span class="ov-next-lvl">level ${next.area_level}</span>` : ""}${np.length ? `<span class="ov-next-do">${np.slice(0, 2).map((p) => esc(p.title)).join(" · ")}</span>` : ""}</div>` : "";
+  $("ov-next").innerHTML = next ? `<div class="ov-next">
+    <span class="ov-next-go"><svg viewBox="0 0 20 20"><path d="M4 10h11M11 5l5 5-5 5"/></svg></span>
+    <div class="ov-next-main"><span class="ov-next-k">${a.act === S.game_act ? "Next zone" : "Act starts in"}</span>
+      <span class="ov-next-n"><b>${esc(next.name)}</b>${next.area_level ? `<span class="ov-next-lvl">area level ${next.area_level}</span>` : ""}</span></div>
+    ${np.length ? `<div class="ov-next-do">${np.slice(0, 3).map((p) => `<span class="ov-chip ${p.cls}"><span class="tpin ${p.cls}">${p.art ? `<img src="${icon(p.art)}" alt="">` : OV_PIN[p.cls] || OV_PIN.tip}</span>${esc(p.title)}</span>`).join("")}</div>` : ""}</div>` : "";
   // what main story leaves out, so a reward isn't lost without you knowing
   const lost = skipped.map((z) => {
     const r = rewards.filter((q) => q.zone === z.name && q.pick).map((q) => q.pick);
