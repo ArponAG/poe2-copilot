@@ -60,8 +60,30 @@ def main():
         icon.stop()
         server.shutdown()
 
+    def check_updates(icon, _item):
+        def run():
+            import ctypes
+            import requests
+            try:
+                st = requests.post(url + "/api/app-update/check", json={}, timeout=180).json()
+            except Exception as e:
+                return message(f"Copilot couldn't check for updates: {e}", error=True)
+            if not st.get("enabled"):
+                return message("Updates only work in the installed Copilot.")
+            if st.get("status") == "ready":
+                ask = f"Copilot {st.get('latest')} is ready. Install it now? Copilot closes and opens again, and your progress stays."
+                if ctypes.windll.user32.MessageBoxW(None, ask, "PoE2 Copilot", 0x04 | 0x40) == 6:  # Yes
+                    requests.post(url + "/api/app-update/apply", json={}, timeout=10)
+                    icon.stop()
+            elif st.get("error"):
+                message(f"Copilot couldn't check for updates: {st['error']}", error=True)
+            else:
+                message(f"You have the newest Copilot ({st.get('current')}).")
+        threading.Thread(target=run, daemon=True).start()
+
     icon = pystray.Icon("PoE2 Copilot", Image.open(HERE / "installer" / "tray.png"), "PoE2 Copilot", menu=pystray.Menu(
         pystray.MenuItem("Open Copilot", lambda *_: webbrowser.open(url), default=True),
+        pystray.MenuItem("Check for updates", check_updates),
         pystray.MenuItem("Quit", quit_app)))
     icon.run()
 

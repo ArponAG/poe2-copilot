@@ -1354,7 +1354,7 @@ def make_handler(app: App):
                     except trade.TradeError as e:
                         return self.send_json({"error": str(e)})
                 if self.path == "/api/app-update/check":
-                    return self.send_json({**app.updater.check(), "enabled": app.updater.enabled})
+                    return self.send_json({**app.updater.check_now(), "enabled": app.updater.enabled})
                 if self.path == "/api/app-update/apply":
                     ok = app.updater.apply()
                     if ok:  # the installer replaces this app and reopens it

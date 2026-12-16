@@ -112,12 +112,17 @@ class Updater:
                          close_fds=True)
         return True
 
+    def check_now(self) -> dict:
+        """Check GitHub and download a newer version, now. Used by the loop and by "Check for updates"."""
+        with self.lock:
+            self.check()
+            if self.state["status"] == "available":
+                self.download()
+            return dict(self.state)
+
     def loop(self):
         while True:
-            with self.lock:
-                self.check()
-                if self.state["status"] == "available":
-                    self.download()
+            self.check_now()
             time.sleep(EVERY)
 
     def start(self):

@@ -518,6 +518,9 @@ p.line { margin: 0 0 6px; }
 .tour-dots i.on { width: 20px; background: var(--gold); }
 .tour-btns { display: flex; justify-content: center; gap: 10px; }
 .side-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.side-ver { font-size: 11px; color: var(--muted, #8a8780); margin-top: 6px; }
+.side-ver .link { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.side-ver .link:hover { color: var(--text, #e8e4dc); }
 
 /* where an item sits in your bag or stash tab */
 .wg { display: inline-grid; grid-template-columns: repeat(var(--c), 1fr); gap: 1px; width: calc(var(--c) * 5px + var(--c) * 1px); flex: none;

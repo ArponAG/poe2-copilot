@@ -287,7 +287,7 @@ async function refresh() {
       G.version = S.guide_version;
       lastKey = ""; drawGuide();
     }
-    diffToasts(); drawSide(); drawAlerts(); drawSync(); drawNotice();
+    diffToasts(); drawSide(); drawAlerts(); drawSync(); drawNotice(); drawVersion();
     // redraw the rest only when something changed, so hover and scroll positions stay put
     const key = JSON.stringify([S.level, S.area_id, S.act, S.next, S.act_steps.map((s) => s.status), S.build?.saved_at, S.owned, pageAct,
       S.live?.uncut, S.live?.gem_levels, S.live?.gear, S.actions]);
@@ -403,6 +403,28 @@ function levelText(a) {
   const [lo, hi] = Array.isArray(a?.level_range) ? a.level_range : [];
   return lo == null ? "" : hi == null ? `Level ${lo}+` : `Level ${lo}-${hi}`;
 }
+
+// the version under the sidebar buttons, with a link to check for a new one (installed Copilot only)
+function drawVersion() {
+  const box = $("side-ver"), up = S.app_update;
+  if (!box || !up) return;
+  box.hidden = false;
+  if (drawVersion.msg) return;
+  const html = `Version ${esc(up.current || "")} · <button class="link" data-check-update>Check for updates</button>`;
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
+document.addEventListener("click", async (e) => {
+  if (!e.target.closest("[data-check-update]")) return;
+  const box = $("side-ver");
+  drawVersion.msg = true;
+  box.textContent = "Checking...";
+  const r = await post("/api/app-update/check", {}).catch(() => ({ error: "no answer" }));
+  box.textContent = r.status === "ready" ? `Copilot ${r.latest} is ready, see the top of the page`
+    : r.error ? "Couldn't check. Try again later" : `You have the newest (${r.current})`;
+  if (r.status) S.app_update = { status: r.status, current: r.current, latest: r.latest };
+  drawNotice();
+  setTimeout(() => { drawVersion.msg = false; drawVersion(); }, 5000);
+});
 
 // install a downloaded update: the installer closes this app, updates it and opens it again
 document.addEventListener("click", async (e) => {
