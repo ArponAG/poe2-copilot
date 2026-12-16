@@ -4,8 +4,8 @@
   --panel: #15171c;
   --panel-2: #1b1e25;
   --panel-3: #22262e;
-  --line: #191b20;
-  --line-2: #21242b;
+  --line: #17191e;
+  --line-2: #1c1e24;
   --text: #e7e4dc;
   --muted: #8e8a80;
   --dim: #5f5c55;
@@ -56,21 +56,20 @@ input:focus, textarea:focus, select:focus { border-color: var(--gold-line) !impo
 .side { background: var(--side); border-right: 1px solid var(--line); height: 100vh; position: sticky; top: 0; display: flex; flex-direction: column; padding: 18px 14px; gap: 16px; overflow: auto; }
 .brand { font-weight: 600; letter-spacing: .04em; color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; text-transform: uppercase; }
 .brand-mark { width: 22px; height: 22px; border-radius: 5px; }
-/* the character card: you on top, where you are under a thin line */
-.char { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: rgba(255, 255, 255, .018); border: 1px solid rgba(255, 255, 255, .025); border-radius: var(--radius); }
-/* both rows share one grid: a 52px column (ring, pin) and the text, so the names line up */
-.char-top, .where { display: grid; grid-template-columns: 52px 1fr; column-gap: 12px; align-items: center; }
-.char-level { width: 52px; height: 52px; border-radius: 50%; border: 1.5px solid rgba(201, 162, 74, .85); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; flex: none;
-  background: radial-gradient(circle at 50% 40%, rgba(201,162,74,.16), transparent 70%); box-shadow: 0 0 14px rgba(201, 162, 74, .12); }
-.char-level span { font-size: 21px; font-weight: 700; color: var(--gold-2); font-variant-numeric: tabular-nums; }
-.char-level small { font-size: 8.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin-top: 2px; }
+/* the character card: your ascendancy's art in a round frame, your level on its edge, the art blurred behind */
+.char { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: var(--radius); overflow: hidden; isolation: isolate;
+  background: rgba(255, 255, 255, .018); border: 1px solid rgba(255, 255, 255, .025); }
+.char.has-pic::before { content: ""; position: absolute; inset: -20px; z-index: -1; background: var(--pic) center 30% / cover; filter: blur(18px) saturate(.9); opacity: .22;
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent 85%); mask-image: linear-gradient(90deg, #000, transparent 85%); }
+.char-pic { position: relative; width: 54px; height: 54px; flex: none; border-radius: 50%; background: var(--pic, radial-gradient(circle, rgba(201,162,74,.18), transparent 70%)) center / cover;
+  box-shadow: 0 0 0 1.5px rgba(201, 162, 74, .7), 0 0 14px rgba(201, 162, 74, .14); }
+.char-lv { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); min-width: 26px; padding: 1px 6px; border-radius: 6px; text-align: center;
+  background: #1a1610; color: var(--gold-2); font-size: 12px; font-weight: 700; line-height: 16px; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1px rgba(201, 162, 74, .55); }
 .char-text { min-width: 0; }
 .char-name { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .char-sub { color: var(--muted); font-size: 12px; }
-.where { padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .045); }
-.where-ico { width: 18px; height: 18px; justify-self: center; fill: var(--muted); }
-.where-ico .d1 { opacity: .9; } .where-ico .d2 { opacity: .35; }
-.where-text { min-width: 0; flex: 1; }
+/* where you are: two quiet lines under the card */
+.where { padding: 2px 4px 0; }
 .where-zone { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .where-sub { color: var(--muted); font-size: 12px; line-height: 18px; display: flex; align-items: center; gap: 8px; margin-top: 1px; }
 .gap { font-size: 11px; font-weight: 600; line-height: 16px; padding: 0 6px; border-radius: 5px; background: rgba(255, 255, 255, .05); font-variant-numeric: tabular-nums; cursor: default; }
@@ -559,8 +558,8 @@ p.line { margin: 0 0 6px; }
   .side { height: auto; position: static; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
   .brand, .side-foot { display: none; }
   .char { padding: 6px 10px; }
-  .char-level { width: 40px; height: 40px; }
-  .char-level span { font-size: 17px; }
+  .char-pic { width: 42px; height: 42px; }
+  .char-lv { font-size: 11px; }
   .where { flex: 1 1 160px; }
   .nav { flex-direction: row; flex-wrap: wrap; width: 100%; margin-top: 0; }
   .nav a { padding: 6px 8px; font-size: 13px; }

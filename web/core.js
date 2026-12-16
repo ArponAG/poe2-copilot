@@ -180,6 +180,12 @@ function drawSide() {
   const ga = G.steps.guide.ascendancy;
   $("char-sub").textContent = [S.class, ga && ga !== S.class && `${ga} guide`].filter(Boolean).join(" · ");
   $("level").textContent = S.level ?? "?";
+  // your class or ascendancy art in the round frame, and blurred behind the card
+  if (S.portrait && $("char").dataset.pic !== S.portrait) {
+    $("char").dataset.pic = S.portrait;
+    $("char").style.setProperty("--pic", `url("${S.portrait}")`);
+  }
+  $("char").classList.toggle("has-pic", !!S.portrait);
   $("zone").textContent = S.zone || "?";
   const lv = levelText(actData(S.game_act));
   $("zone-sub").textContent = `Act ${S.game_act ?? "?"}` + (S.area_level ? ` · area ${S.area_level}` : "");

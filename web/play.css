@@ -38,7 +38,7 @@
 .pl-why summary:hover { color: var(--text); }
 .pl-tips { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 5px; }
 .pl-tips li { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
-.pl-stuck { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: rgba(224, 106, 95, 0.06); border: 1px solid rgba(224, 106, 95, 0.12); }
+.pl-stuck { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: rgba(224, 106, 95, 0.06); border: 1px solid rgba(224, 106, 95, 0.04); }
 .pl-stuck b { font-size: 12.5px; font-weight: 600; }
 .pl-stuck .pl-tips { margin-top: 4px; }
 

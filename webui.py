@@ -391,6 +391,7 @@ class App:
             out = {
                 "character": self.character,
                 "class": st.get("class"),
+                "portrait": portrait_for(st.get("class")),
                 "ascendancy": asc,
                 "skill_sources": self.skill_sources(),
                 "app_update": {k: self.updater.state.get(k) for k in ("status", "current", "latest")} if self.updater.enabled else None,
@@ -1550,6 +1551,28 @@ def set_memory_sync(on: bool):
     DATA.mkdir(exist_ok=True)
     with open(DATA / "settings.ini", "w", encoding="utf-8") as f:
         ini.write(f)
+
+
+_CLASSES = None
+
+
+def portrait_for(name: str | None) -> str | None:
+    """The class or ascendancy art for the sidebar card: /data/tree/class<Base>_Class<n>.webp (0 is the base class)."""
+    global _CLASSES
+    if not name:
+        return None
+    if _CLASSES is None:
+        try:
+            _CLASSES = json.loads(TREE_PATH.read_text(encoding="utf-8")).get("classes") or []
+        except (OSError, ValueError):
+            _CLASSES = []
+    for c in _CLASSES:
+        ascs = [a.get("name") if isinstance(a, dict) else a for a in c.get("ascendancies") or []]
+        idx = 0 if c.get("name") == name else (ascs.index(name) + 1 if name in ascs else None)
+        if idx is not None:
+            f = WEB / "data" / "tree" / f"class{c['name'].replace(' ', '')}_Class{idx}.webp"
+            return f"/data/tree/{f.name}" if f.exists() else None
+    return None
 
 
 class StartError(RuntimeError):
