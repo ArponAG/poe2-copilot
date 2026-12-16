@@ -65,6 +65,14 @@ function rotSteps(steps, big = false) {
 const tipList = (lines, cls = "") => lines?.length ? `<ul class="pl-tips ${cls}">${lines.map((x) => `<li>${esc(calm(x))}</li>`).join("")}</ul>` : "";
 
 // packs and bosses, each with the author's "why this order" folded away
+// small duotone icons for the fold rows under a rotation
+const PL_ICO = {
+  why: '<svg viewBox="0 0 20 20"><circle class="d2" cx="10" cy="10" r="8"/><path class="d1" d="M9 8.6h2V15H9zM10 5a1.25 1.25 0 1 1 0 2.5A1.25 1.25 0 0 1 10 5z"/></svg>',
+  stuck: '<svg viewBox="0 0 20 20"><path class="d2" d="M10 2.2l8.6 15H1.4z"/><path class="d1" d="M9.1 7.5h1.8l-.3 5.2H9.4zM10 13.8a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2z"/></svg>',
+  more: '<svg viewBox="0 0 20 20"><path class="d2" d="M2.5 4.2c2.6-1.1 5.2-1 7.5.6v12.6c-2.3-1.5-4.9-1.6-7.5-.6z"/><path class="d1" d="M17.5 4.2c-2.6-1.1-5.2-1-7.5.6v12.6c2.3-1.5 4.9-1.6 7.5-.6z"/></svg>',
+};
+const plSum = (ico, label, count) => `<summary><span class="pl-ico ${ico}">${PL_ICO[ico]}</span><span class="pl-lbl">${label}</span>${count ? `<span class="pl-count">${count}</span>` : ""}<i class="pl-chev" aria-hidden="true"></i></summary>`;
+
 function rotationHtml(n, { tips = true, big = false } = {}) {
   const r = rotationFor(n);
   if (!r) return `<p class="empty">The guide has no rotation for this act yet.</p>`;
@@ -74,11 +82,11 @@ function rotationHtml(n, { tips = true, big = false } = {}) {
     : rotSteps(r[key], big);
   const row = (key, label, sub) => r[key]?.length ? `<div class="pl-rot">
       <div class="pl-rot-h"><b>${label}</b><span>${sub}</span></div>${alts(key)}
-      ${tips && r[key + "_tips"]?.length ? `<details class="pl-why"><summary>Why this order</summary>${tipList(r[key + "_tips"])}</details>` : ""}</div>` : "";
+      ${tips && r[key + "_tips"]?.length ? `<details class="pl-fold">${plSum("why", "Why this order")}${tipList(r[key + "_tips"])}</details>` : ""}</div>` : "";
   return row("pack", "Packs", "Clearing groups of monsters")
     + row("boss", "Bosses", "Rares and bosses")
-    + (tips && r.if_stuck?.length ? `<details class="pl-stuck"><summary><b>Boss too hard?</b><span class="hint">${r.if_stuck.length} tip${r.if_stuck.length > 1 ? "s" : ""}</span></summary>${tipList(r.if_stuck)}</details>` : "")
-    + (tips && r.tips?.length ? `<details class="pl-why"><summary>More from the guide</summary>${tipList(r.tips)}</details>` : "");
+    + (tips && r.if_stuck?.length ? `<details class="pl-fold stuck">${plSum("stuck", "Boss too hard?", `${r.if_stuck.length} tip${r.if_stuck.length > 1 ? "s" : ""}`)}${tipList(r.if_stuck)}</details>` : "")
+    + (tips && r.tips?.length ? `<details class="pl-fold">${plSum("more", "More from the guide")}${tipList(r.tips)}</details>` : "");
 }
 
 // which gem to level first, with your levels, then which currency goes on which gem
