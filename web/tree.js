@@ -3,6 +3,12 @@
   const svg = $("tree-svg"), box = $("tree-box"), tip = $("tree-tip");
   const R = { small: 26, attribute: 26, jewel: 34, notable: 50, keystone: 62, start: 64, ascstart: 40 };
   const ART = (name) => `/data/tree/${name}.webp`;
+  // node icons ship with the app, cropped from PoB's sprite sheet by tools/make_tree_art.py
+  const nodeIcon = (path) => path ? "/data/tree/icons/" + path.replace(/^Art\/2DArt\/SkillIcons\//, "").replace(/^Art\//, "")
+    .replace(/\.png$/i, ".webp").replace(/ /g, "_").split("/").map(encodeURIComponent).join("/") : null;
+  const img = (path, name, cls = "") => path
+    ? `<img src="${nodeIcon(path)}" alt="${esc(name)}" title="${esc(name)}" loading="lazy" data-ph="${initials(name)}" data-phc="${cls}">`
+    : `<span class="ph ${cls}">${initials(name)}</span>`;
   const FAR = 9000, LABELS = 14000;  // view widths where small icons, then names, stop drawing
   let V = null, MAP = null, view = null, loadedFor = null;
   let viewCls = null, viewAsc = null;  // another class or ascendancy to look at; null is your own
@@ -143,7 +149,7 @@
       if (n.icon && !isStart) {
         const s = (r - 5) * 2;
         const op = st === "none" ? (locked ? 0.25 : n.ascendancy ? 0.75 : 0.55) : st === "todo" ? 0.7 : 1;
-        parts.push(`<image href="${icon(n.icon)}" x="${n.x - s / 2}" y="${n.y - s / 2}" width="${s}" height="${s}" clip-path="url(#clip-c)" opacity="${op}" preserveAspectRatio="xMidYMid slice"${big || n.ascendancy || st !== "none" ? "" : ` class="ics"`}/>`);
+        parts.push(`<image href="${nodeIcon(n.icon)}" x="${n.x - s / 2}" y="${n.y - s / 2}" width="${s}" height="${s}" clip-path="url(#clip-c)" opacity="${op}" preserveAspectRatio="xMidYMid slice"${big || n.ascendancy || st !== "none" ? "" : ` class="ics"`}/>`);
       }
       if (st === "next") {
         parts.push(`<circle cx="${n.x + r}" cy="${n.y - r}" r="28" fill="#6cc48a" stroke="#0c0d10" stroke-width="5"/>

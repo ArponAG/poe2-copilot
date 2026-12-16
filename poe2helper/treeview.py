@@ -55,7 +55,7 @@ _maps: dict = {}
 def tree_map(tree: Tree, tree_data_path: Path, class_name: str) -> dict:
     """The whole tree for one class: every node, every line, and where the class and ascendancy art goes.
     Lines follow PoB (PassiveTree.lua): none between an ascendancy and the main tree, and none into a
-    class start except your own class's."""
+    class start."""
     key = (class_name, tree_data_path.stat().st_mtime)
     if key in _maps:
         return _maps[key]
@@ -84,8 +84,8 @@ def tree_map(tree: Tree, tree_data_path: Path, class_name: str) -> dict:
             a, b = tree.nodes[nid], tree.nodes[other]
             if a.get("ascendancy") != b.get("ascendancy"):
                 continue
-            if (a.get("class_start") and nid != start) or (b.get("class_start") and other != start):
-                continue
+            if a.get("class_start") or b.get("class_start"):
+                continue  # the start marker on the ring stands in for these, like in the game
             e = [nid, other]
             arc = _arc(a, b, nid, other, radii, groups)
             if arc:

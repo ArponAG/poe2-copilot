@@ -1,10 +1,13 @@
-"""Make the passive tree background art in web/data/tree/ from Path of Building PoE2's tree data.
+"""Make the passive tree art in web/data/tree/ (node icons, class and ascendancy art, the centre ring) from Path of Building PoE2.
 
     python tools/make_tree_art.py path/to/TreeData/1_0
 
 The folder needs tree.lua. The sprite sheets are read from the same folder, and
 any that are missing get downloaded from the PoB PoE2 repo into it. Needs Pillow
 and requests.
+
+The art comes from Path of Building Community's PoE2 repo (the code is MIT, the
+art itself belongs to Grinding Gear Games).
 """
 
 import sys
@@ -18,6 +21,7 @@ from make_tree_data import Parser
 
 RAW = "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/dev/src/TreeData"
 OUT = Path(__file__).parent.parent / "web" / "data" / "tree"
+ICONS = OUT / "icons"
 CLASS_SIZE = 640
 FRAME_SIZE = 800
 
@@ -38,6 +42,20 @@ def save(sheet, key, box, size):
     path = OUT / (key.replace(":", "_") + ".webp")
     img.save(path, "WEBP", quality=72, method=6)
     return path
+
+
+def save_icons(sheet, sprites):
+    total, biggest = 0, 0
+    for key, box in sprites.items():
+        rel = key[len("Art/2DArt/SkillIcons/"):] if key.startswith("Art/2DArt/SkillIcons/") else key.removeprefix("Art/")
+        path = ICONS / Path(rel.replace(" ", "_")).with_suffix(".webp")  # no spaces, the web server serves paths as they are
+        path.parent.mkdir(parents=True, exist_ok=True)
+        x, y, w, h = (int(box[k]) for k in ("x", "y", "w", "h"))
+        sheet.crop((x, y, x + w, y + h)).save(path, "WEBP", quality=85, method=6)
+        size = path.stat().st_size
+        total += size
+        biggest = max(biggest, size)
+    print(f"{len(sprites)} icons  {total / 1024:.1f} KB total, largest {biggest / 1024:.1f} KB")
 
 
 def main():
@@ -62,6 +80,8 @@ def main():
         kb = path.stat().st_size / 1024
         total += kb
         print(f"{path.name}  {kb:.1f} KB")
+    if "skills.webp" in tree["spriteCoords"]:
+        save_icons(get_sheet(folder, "skills.webp"), tree["spriteCoords"]["skills.webp"])
     print(f"{len(jobs)} files, {total:.1f} KB total in {OUT}")
 
 

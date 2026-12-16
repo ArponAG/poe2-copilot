@@ -38,4 +38,11 @@ A local app for Path of Exile 2 that follows a build guide while you play and te
 
 Found a bug or have an idea? [Open an issue](https://github.com/ArponAG/poe2-copilot/issues).
 
-Offsets for the game's memory come from [GameHelper2](https://github.com/Gordin/GameHelper2). The included build guide is based on Scorpius's Shadow guide on [Mobalytics](https://mobalytics.gg/poe-2/builds/scorpius-shadow-league-starter). Not affiliated with Grinding Gear Games.
+## Credits
+
+- The passive tree data and art (node icons, class and ascendancy art, the centre ring) come from [Path of Building Community](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), MIT licensed. `tools/make_tree_data.py` and `tools/make_tree_art.py` rebuild them, and the app ships them, so the tree needs no downloads.
+- [poe2db.tw](https://poe2db.tw) gives the gem lists, gem art for what Path of Building doesn't have, and some zone data.
+- Offsets for the game's memory come from [GameHelper2](https://github.com/Gordin/GameHelper2).
+- The included build guide is based on Scorpius's Shadow guide on [Mobalytics](https://mobalytics.gg/poe-2/builds/scorpius-shadow-league-starter).
+
+Path of Exile 2 and its art belong to Grinding Gear Games. Not affiliated with Grinding Gear Games.
