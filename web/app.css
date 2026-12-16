@@ -72,7 +72,11 @@ input:focus, textarea:focus, select:focus { border-color: var(--gold-line) !impo
 .gap.bad { color: var(--bad); border-color: rgba(224,106,95,0.275); }
 .nav { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
 .nav a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 7px; color: var(--muted); font-size: 14px; text-decoration: none; }
-.nav a svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.nav a svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
+/* duotone icons: the main shape strong, the second tone light */
+.nav a svg .d1, .nt-ico svg .d1 { opacity: .9; }
+.nav a svg .d2, .nt-ico svg .d2 { opacity: .35; }
+.nav a svg .ln, .nt-ico svg .ln { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; opacity: .4; }
 .nav a:hover { color: var(--text); background: var(--panel); text-decoration: none; }
 .nav a.active { color: var(--text); background: var(--panel-2); }
 .nav a svg { transition: color var(--t) var(--ease); }
@@ -457,15 +461,15 @@ p.line { margin: 0 0 6px; }
 .nt { transition: border-color var(--t) var(--ease), transform var(--t) var(--ease), background-color var(--t) var(--ease); }
 .nt:hover { text-decoration: none; transform: translateY(-1px); border-color: var(--hover-line); }
 .nt-ico { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--panel-3); flex: none; }
-.nt-ico svg { width: 16px; height: 16px; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke: var(--muted); }
+.nt-ico svg { width: 16px; height: 16px; fill: currentColor; stroke: none; color: var(--muted); }
 .nt-t { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
 .nt-t b { font-size: 13px; font-weight: 600; }
 .nt-t span { font-size: 11.5px; color: var(--dim); }
 .nt.tree { border-color: rgba(201,162,74,0.165); background: linear-gradient(100deg, rgba(201,162,74,.1), transparent 70%), var(--panel); }
-.nt.tree .nt-ico { background: rgba(201,162,74,.15); } .nt.tree .nt-ico svg { stroke: var(--gold-2); }
-.nt.gem .nt-ico { background: rgba(127,179,255,.12); } .nt.gem .nt-ico svg { stroke: #7fb3ff; }
-.nt.gear .nt-ico { background: rgba(230,170,80,.12); } .nt.gear .nt-ico svg { stroke: var(--warn); }
-.nt.warn { border-color: rgba(224,106,95,0.165); } .nt.warn .nt-ico { background: rgba(224,106,95,.12); } .nt.warn .nt-ico svg { stroke: var(--bad); }
+.nt.tree .nt-ico { background: rgba(201,162,74,.15); } .nt.tree .nt-ico svg { color: var(--gold-2); }
+.nt.gem .nt-ico { background: rgba(127,179,255,.12); } .nt.gem .nt-ico svg { color: #7fb3ff; }
+.nt.gear .nt-ico { background: rgba(230,170,80,.12); } .nt.gear .nt-ico svg { color: var(--warn); }
+.nt.warn { border-color: rgba(224,106,95,0.165); } .nt.warn .nt-ico { background: rgba(224,106,95,.12); } .nt.warn .nt-ico svg { color: var(--bad); }
 
 /* counts on the nav links */
 .nav a { position: relative; }
@@ -570,7 +574,7 @@ details[open] > :not(summary) { animation: fold-in .3s var(--ease); }
 /* a new version is ready */
 .nt.update { cursor: pointer; font: inherit; text-align: left; border-color: rgba(108, 196, 138, .3); background: linear-gradient(100deg, rgba(108, 196, 138, .12), transparent 70%), var(--panel); }
 .nt.update .nt-ico { background: rgba(108, 196, 138, .15); }
-.nt.update .nt-ico svg { stroke: var(--good); }
+.nt.update .nt-ico svg { fill: none; stroke: var(--good); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .nt.update:disabled { opacity: .7; cursor: default; }
 
 /* the stage picker: sticky at the top right of every page */

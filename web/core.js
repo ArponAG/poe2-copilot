@@ -329,10 +329,10 @@ async function copyText(text) {
 
 // ---------- notice bar and nav badges: things waiting on you, on every page ----------
 const NOTICE_SVG = {
-  tree: '<svg viewBox="0 0 20 20"><circle cx="10" cy="4" r="2"/><circle cx="4" cy="15" r="2"/><circle cx="16" cy="15" r="2"/><path d="M10 6v4m0 0l-5 4m5-4l5 4"/></svg>',
-  gem: '<svg viewBox="0 0 20 20"><path d="M10 2l6 4v8l-6 4-6-4V6z"/></svg>',
-  gear: '<svg viewBox="0 0 20 20"><path d="M4 16L14 6m-2-3l5 5-2 2-5-5zM3 17l2-1 1-2-1-1-2 1z"/></svg>',
-  warn: '<svg viewBox="0 0 20 20"><path d="M10 3l8 14H2zM10 8v4M10 14.5v.5"/></svg>',
+  tree: '<svg viewBox="0 0 20 20"><path class="ln" d="M10 6v4m0 0l-5.5 4M10 10l5.5 4"/><circle class="d1" cx="10" cy="4" r="2.6"/><circle class="d1" cx="4" cy="15.5" r="2.6"/><circle class="d1" cx="16" cy="15.5" r="2.6"/></svg>',
+  gem: '<svg viewBox="0 0 20 20"><path class="d2" d="M10 1.5l7.2 4.1v8.8L10 18.5l-7.2-4.1V5.6z"/><path class="d1" d="M10 5.2l4 2.3v5L10 14.8l-4-2.3v-5z"/></svg>',
+  gear: '<svg viewBox="0 0 20 20"><path class="d2" d="M16.2 1.8l2 2-9.6 9.6-2-2z"/><path class="d1" d="M4.6 10.4l5 5-1.3 1.3-1.3-1.3-2.2 2.2a1.6 1.6 0 1 1-1.4-1.4l2.2-2.2-1.3-1.3z"/></svg>',
+  warn: '<svg viewBox="0 0 20 20"><path class="d2" d="M10 2.2l8.6 15H1.4z"/><path class="d1" d="M9.1 7.5h1.8l-.3 5.2H9.4zM10 13.8a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2z"/></svg>',
 };
 function noticeItems() {
   const acts = S.actions || [], out = [];
