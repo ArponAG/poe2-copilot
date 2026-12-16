@@ -599,16 +599,18 @@ class App:
         if act is None:
             act = self.stage()
         act = min(act, self.guide["acts"][-1]["act"])  # the endgame uses the last act's tree
-        cls = self.guide["guide"].get("class", "")
+        # your class from the game (it names the ascendancy once you have one), the guide's until then
+        game = self.watcher.state.get("class") or (self.last_build or {}).get("class") or ""
+        cls = base_class(game) if game else self.guide["guide"].get("class", "")
         mine = sorted(self.owned.nodes)
         asc = self.update_ascendancy()
         out = tree_view(self.tree, TREE_PATH, GUIDE_DIR / self.guide_name / "tree.json", act, cls, mine,
-                        asc["mine"] or asc["guide"])
+                        asc["mine"] or (asc["guide"] if cls == self.guide["guide"].get("class", "") else ""))
         out["asc_own"] = asc["mine"]
         return out
 
     def tree_map_json(self, cls: str) -> dict:
-        return tree_map(self.tree, TREE_PATH, cls or self.guide["guide"].get("class", ""))
+        return tree_map(self.tree, TREE_PATH, cls or self.tree_json(None)["cls"])
 
     # ---- guide update -------------------------------------------------
     def _fetch_guide(self, url: str) -> tuple[dict, dict]:
