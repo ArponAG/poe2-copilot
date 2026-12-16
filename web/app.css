@@ -85,6 +85,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--gold-line) !impo
 .conn { font-size: 12px; color: var(--muted); }
 .conn.ok::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--good); margin-right: 6px; }
 .conn.down { color: var(--bad); }
+.conn.idle::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: .5; margin-right: 6px; }
 
 /* ---------- main ---------- */
 .main { padding: 22px 28px 40px; min-width: 0; }
@@ -457,7 +458,7 @@ p.line { margin: 0 0 6px; }
 .notice { display: flex; gap: 8px; flex-wrap: wrap; margin: -6px 0 18px; }
 .notice[hidden] { display: none; }
 .nt { display: flex; align-items: center; gap: 10px; padding: 7px 14px 7px 8px; border-radius: 10px; text-decoration: none; color: var(--text);
-  background: var(--panel); border: 1px solid var(--line); transition: border-color .2s, transform .2s; animation: toast-in .35s cubic-bezier(.2,.8,.2,1); }
+  background: var(--panel); border: 1px solid rgba(255, 255, 255, .025); transition: border-color .2s, transform .2s; animation: toast-in .35s cubic-bezier(.2,.8,.2,1); }
 .nt { transition: border-color var(--t) var(--ease), transform var(--t) var(--ease), background-color var(--t) var(--ease); }
 .nt:hover { text-decoration: none; transform: translateY(-1px); border-color: var(--hover-line); }
 .nt-ico { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--panel-3); flex: none; }
@@ -469,7 +470,7 @@ p.line { margin: 0 0 6px; }
 .nt.tree .nt-ico { background: rgba(201,162,74,.15); } .nt.tree .nt-ico svg { color: var(--gold-2); }
 .nt.gem .nt-ico { background: rgba(127,179,255,.12); } .nt.gem .nt-ico svg { color: #7fb3ff; }
 .nt.gear .nt-ico { background: rgba(230,170,80,.12); } .nt.gear .nt-ico svg { color: var(--warn); }
-.nt.warn { border-color: rgba(224,106,95,0.165); } .nt.warn .nt-ico { background: rgba(224,106,95,.12); } .nt.warn .nt-ico svg { color: var(--bad); }
+.nt.warn { border-color: rgba(224,106,95,.05); } .nt.warn .nt-ico { background: rgba(224,106,95,.12); } .nt.warn .nt-ico svg { color: var(--bad); }
 
 /* counts on the nav links */
 .nav a { position: relative; }
@@ -596,3 +597,20 @@ details[open] > :not(summary) { animation: fold-in .3s var(--ease); }
 .stage-pick .sp-list button:hover { background: rgba(255, 255, 255, .05); color: var(--text); }
 .stage-pick .sp-list button.on { color: #f0d68f; }
 .stage-pick .sp-list .sp-dot { background: #c9a24a; }
+
+/* the sidebar footer: live status and the sound toggle on one line, the version under it */
+.foot-row { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
+.foot-btn { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; transition: color .25s ease, background .25s ease; }
+.foot-btn:hover { background: rgba(255, 255, 255, .05); color: var(--text); }
+.foot-btn.on { color: var(--gold-2, #e0c27a); }
+.foot-btn svg { width: 17px; height: 17px; fill: currentColor; }
+.foot-btn svg .d1 { opacity: .9; }
+.foot-btn svg .ln { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; opacity: .55; }
+.side-ver { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ver-up { border: 0; border-radius: 7px; padding: 5px 10px; cursor: pointer; background: rgba(201, 162, 74, .14); color: #f0d68f; font: 600 12px/1 inherit; transition: background .25s ease; }
+.ver-up:hover { background: rgba(201, 162, 74, .24); }
+.side-ver span { color: var(--muted); }
+/* the header: a small gold Update chip next to the name when a new version is ready */
+.brand-up { margin-left: auto; border: 0; border-radius: 6px; padding: 3px 8px; cursor: pointer; background: rgba(201, 162, 74, .16); color: #f0d68f; font: 600 10.5px/1.2 inherit; letter-spacing: .02em; text-transform: none; }
+.brand-up:hover { background: rgba(201, 162, 74, .26); }
+.brand { width: 100%; }

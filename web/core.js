@@ -142,7 +142,14 @@ function beep(warn) {
   o.connect(g).connect(audio.destination);
   o.start(); o.stop(audio.currentTime + 0.6);
 }
-function drawSound() { $("sound").textContent = soundOn ? "Sound on" : "Sound off"; }
+// the sound toggle: a speaker with waves when on, crossed out when off
+function drawSound() {
+  const b = $("sound");
+  b.innerHTML = `<svg viewBox="0 0 20 20"><path class="d1" d="M3 7.5h3l4-3.5v12l-4-3.5H3z"/>${soundOn
+    ? '<path class="ln" d="M13 7.2a4 4 0 0 1 0 5.6M15.4 5a7 7 0 0 1 0 10"/>' : '<path class="ln" d="M13.5 7.5l4 5m0-5l-4 5"/>'}</svg>`;
+  b.title = soundOn ? "Sound on. Click to mute" : "Sound off. Click to hear alerts";
+  b.classList.toggle("on", soundOn);
+}
 $("sound").addEventListener("click", () => { soundOn = !soundOn; localStorage.setItem("sound", soundOn ? "on" : "off"); drawSound(); beep(false); });
 drawSound();
 
@@ -308,7 +315,11 @@ async function refresh() {
       tween();
       if (tipFor && !tipFor.isConnected) hideTip();
     }
-    $("conn").textContent = "Live"; $("conn").className = "conn ok";
+    // the dot says whether Copilot reads the game right now
+    const live = !!(S.live && S.live.read_at);
+    $("conn").textContent = live ? "Live" : "Game not read";
+    $("conn").className = "conn " + (live ? "ok" : "idle");
+    $("conn").title = live ? "Copilot is reading your character from the game" : liveWhy().text;
   } catch (e) {
     console.error(e);
     $("conn").textContent = "Copilot isn't running. Open it again from the Start menu"; $("conn").className = "conn down";
@@ -466,10 +477,13 @@ document.addEventListener("click", async (e) => {
 // the version under the sidebar buttons, with a link to check for a new one (installed Copilot only)
 function drawVersion() {
   const box = $("side-ver"), up = S.app_update;
+  const ready = up?.status === "ready";
+  if ($("brand-up")) $("brand-up").hidden = !ready;
   if (!box || !up) return;
   box.hidden = false;
   if (drawVersion.msg) return;
-  const html = `Version ${esc(up.current || "")} · <button class="link" data-check-update>Check for updates</button>`;
+  const html = ready ? `<button class="ver-up" data-app-update><b>Update to ${esc(up.latest || "")}</b></button><span>Now ${esc(up.current || "")}</span>`
+    : `v${esc(up.current || "")} · <button class="link" data-check-update>Check for updates</button>`;
   if (box.innerHTML !== html) box.innerHTML = html;
 }
 document.addEventListener("click", async (e) => {

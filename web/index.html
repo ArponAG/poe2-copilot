@@ -19,7 +19,7 @@
 </head>
 <body>
   <aside class="side">
-    <div class="brand"><img class="brand-mark" src="/icons/copilot.svg" alt="">PoE2 Copilot</div>
+    <div class="brand"><img class="brand-mark" src="/icons/copilot.svg" alt="">PoE2 Copilot<button class="brand-up" id="brand-up" data-app-update hidden title="A new version is ready. Click to update, your progress stays."><b>Update</b></button></div>
 
     <div class="char">
       <div class="char-level"><span id="level">?</span><small>level</small></div>
@@ -45,8 +45,10 @@
     </nav>
 
     <div class="side-foot">
-      <div class="side-btns"><button class="btn ghost small" id="sound">Sound off</button><button class="btn ghost small" id="help-btn" title="Show the welcome tour again">How it works</button></div>
-      <div class="conn" id="conn">Connecting...</div>
+      <div class="foot-row">
+        <span class="conn" id="conn">Connecting...</span>
+        <button class="foot-btn" id="sound" title="Sound off"></button>
+      </div>
       <div class="side-ver" id="side-ver" hidden></div>
     </div>
   </aside>
