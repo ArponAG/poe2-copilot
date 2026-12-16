@@ -5,7 +5,7 @@ $("page-overview").innerHTML = `
   <div class="page-head"><h1>Overview</h1><span class="hint">Your run at a glance</span></div>
   <section class="card ov-route-card">
     <div class="ov-route-head">
-      <div><h2 id="ov-route-title">Act route</h2><span class="hint" id="ov-route-pos"></span></div>
+      <div class="ov-route-t"><h2 id="ov-route-title">Act route</h2><span class="hint" id="ov-route-pos"></span></div>
       <div class="ov-mode" id="ov-mode" title="Main story skips the side zones. Full shows every zone">
         <button data-ov-mode="main">Main story</button><button data-ov-mode="full">Full</button>
       </div>
@@ -169,7 +169,10 @@ function drawOvRoute(acts) {
   const byName = Object.fromEntries(a.zones.map((z) => [z.name, z.area_id]));
   const rewards = (G.steps.quest_rewards || []).filter((q) => q.act === a.act);
   rewards.forEach((q) => add(byName[q.zone], { title: `${q.quest}: ${q.pick || "reward"}`, cls: "buff", done: visited.has(byName[q.zone]) }));
-  $("ov-route").innerHTML = `<div class="ov-track">${zones.map((z, i) => {
+  // even rows: 14 zones on a card that fits 10 become two rows of 7, not 10 and 4
+  const perRow = Math.max(4, Math.floor(($("ov-route").clientWidth || 1000) / 96));
+  const cols = Math.ceil(zones.length / Math.ceil(zones.length / perRow));
+  $("ov-route").innerHTML = `<div class="ov-track" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${zones.map((z, i) => {
     const passed = visited.has(z.area_id) || (hereIdx >= 0 && i < hereIdx);
     const here = z.area_id === S.area_id;
     const pins = pinsAt[z.area_id] || [];
@@ -192,7 +195,7 @@ function drawOvRoute(acts) {
   } else if (a.act > S.game_act) next = real[0];
   const np = next ? (pinsAt[next.area_id] || []).filter((p) => !p.done) : [];
   $("ov-next").innerHTML = next ? `<div class="ov-next"><span class="ov-next-k">${a.act === S.game_act ? "Next" : "Starts in"}</span><b>${esc(next.name)}</b>
-    ${next.area_level ? `<span class="hint">area level ${next.area_level}</span>` : ""}${np.length ? `<span class="ov-next-do">${np.slice(0, 2).map((p) => esc(p.title)).join(" · ")}</span>` : ""}</div>` : "";
+    ${next.area_level ? `<span class="ov-next-lvl">level ${next.area_level}</span>` : ""}${np.length ? `<span class="ov-next-do">${np.slice(0, 2).map((p) => esc(p.title)).join(" · ")}</span>` : ""}</div>` : "";
   // what main story leaves out, so a reward isn't lost without you knowing
   const lost = skipped.map((z) => {
     const r = rewards.filter((q) => q.zone === z.name && q.pick).map((q) => q.pick);
@@ -210,5 +213,6 @@ document.addEventListener("click", (e) => {
 });
 const TICK_SVG = '<svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></svg>';
 PAGES.push(drawOverview);
+window.addEventListener("resize", () => { if (document.querySelector("#page-overview.active")) { ovKey = ""; drawOverview(); } });
 loadOvHistory();
 setInterval(loadOvHistory, 60 * 1000);
