@@ -631,3 +631,6 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
 /* an open card doesn't clip: rank badges, gem effects and smoke can spill over the edge; it clips only while folding */
 .sk-foldcard:not(.folded) .sk-foldbody > div { overflow: visible; }
 .sk-foldbody > div { padding-top: 8px; margin-top: -8px; }
+/* "13+" in an uncut gem: the number full size, the + small and raised */
+.u-hex b { display: inline-flex; align-items: flex-start; letter-spacing: -.02em; }
+.u-hex b sup { font-size: .55em; line-height: 1; margin: -.05em 0 0 1px; font-weight: 700; opacity: .85; }

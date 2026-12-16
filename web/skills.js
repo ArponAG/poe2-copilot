@@ -97,7 +97,7 @@ async function planFor(n) {
 function uncutTok(kind, level, count = 1, big = false) {
   const label = kind === "support" ? "Support" : kind === "spirit" ? "Spirit" : "Skill";
   return `<span class="uncut ${kind} ${big ? "big" : ""}" title="Uncut ${label} Gem, level ${level ?? "?"}">
-    <span class="u-hex"><b>${level ?? "?"}</b></span>${count > 1 ? `<span class="u-count">x${count}</span>` : ""}</span>`;
+    <span class="u-hex"><b>${String(level ?? "?").replace(/\+$/, "")}${/\+$/.test(String(level ?? "")) ? `<sup>+</sup>` : ""}</b></span>${count > 1 ? `<span class="u-count">x${count}</span>` : ""}</span>`;
 }
 const uncutKind = (label) => /Support/i.test(label || "") ? "support" : /Spirit/i.test(label || "") ? "spirit" : "skill";
 const uncutLevel = (label) => +((label || "").match(/Level (\d+)/) || [])[1] || null;
@@ -255,7 +255,7 @@ function wishHtml(empty) {
   const w = S.gem_wishlist || [];
   if (!w.length) return empty ? `<div class="sk-done">${KIND_SVG.gem}<span>Nothing to do with your gems right now.</span></div>` : "";
   const card = (x) => {
-    const tok = uncutTok(x.kind === "support" ? "support" : x.kind === "spirit" ? "spirit" : "skill", `${x.need_level}+`, 1);
+    const tok = uncutTok(x.kind === "support" ? "support" : x.kind === "spirit" ? "spirit" : "skill", `${x.need_level}+`, 1, true);
     const art = x.kind === "support" ? `<span class="wl-pair">${pairArt(x.for, x.make)}</span>` : hexGem(x.make, null, x.kind === "level" ? "" : "new");
     const title = x.kind === "level" ? `Level up ${esc(x.make)}` : `Cut ${esc(x.make)}`;
     const head = { skill: "Uncut skill gem", spirit: "Uncut spirit gem", level: "Uncut skill gem, no new gem fits", support: "Uncut support gem" }[x.kind];
