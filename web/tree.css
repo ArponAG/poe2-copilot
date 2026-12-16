@@ -154,7 +154,8 @@
 .pp-node.asc .tp-asc-ico .sk-halo { width: 80px; height: 80px; margin: -40px 0 0 -40px; }
 
 /* whole tree: small icons and names drop out when zoomed far out, so panning stays smooth */
-#tree-svg.far .ics { display: none; }
+#tree-svg.far .ics, #tree-svg.far .t-low { display: none; }
+#tree-svg:not(.far) .t-lite { display: none; }
 #tree-svg.farther .lbl { display: none; }
 
 /* the tree's top bar: progress on one line, and a search box that looks like the other pills */
@@ -167,7 +168,7 @@
 #tree-progress .mini-ring { width: 26px; height: 26px; }
 .tp-line { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .tp-line b { display: inline; font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
-.tree-search { position: relative; margin-left: auto; display: flex; align-items: center; gap: 8px; width: 280px; padding: 0 12px;
+.tree-search { position: relative; margin-left: auto; display: flex; align-items: center; gap: 8px; flex: 0 1 280px; min-width: 130px; padding: 0 12px;
   background: rgba(13,14,18,.8); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 10px; }
 .tree-search:focus-within { border-color: var(--gold-line); }
 .tree-search > svg { width: 15px; height: 15px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-linecap: round; }
@@ -190,3 +191,17 @@
 .tp-foot { margin-top: 0; }
 
 .tp::-webkit-scrollbar-track { margin: 16px 0; }  /* clear of the panel's 16px corners */
+
+/* duotone toolbar icons: muted grey, gold when on */
+.duo { width: 17px; height: 17px; display: block; }
+.duo * { fill: currentColor; stroke: none; }
+.duo .d1 { opacity: .9; }
+.duo .d2 { opacity: .35; }
+#page-tree .tov-tools .icon-btn svg.duo { fill: currentColor; stroke: none; }
+.ts-ico { display: flex; color: var(--muted); flex: none; }
+.ts-ico .duo { width: 15px; height: 15px; }
+#tree-info .info { width: 30px; height: 30px; margin: 0; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+#tree-info .info:hover { background: var(--panel-2); color: var(--text); }
+
+/* narrow windows: the bar keeps the numbers, the search and the tools */
+@media (max-width: 1100px) { #tree-live, .tp-lbl { display: none; } #page-tree .tov-top { gap: 8px; } #page-tree .tov-tools { gap: 2px; } }

@@ -9,8 +9,24 @@
   const img = (path, name, cls = "") => path
     ? `<img src="${nodeIcon(path)}" alt="${esc(name)}" title="${esc(name)}" loading="lazy" data-ph="${initials(name)}" data-phc="${cls}">`
     : `<span class="ph ${cls}">${initials(name)}</span>`;
-  const FAR = 9000, LABELS = 14000;  // view widths where small icons, then names, stop drawing
+  const FAR = 6000, LABELS = 14000;  // view widths where small icons, then names, stop drawing
   let V = null, MAP = null, view = null, loadedFor = null;
+
+  // duotone toolbar icons: the main shape and a lighter second tone (opacities in tree.css)
+  const TOOL_ICONS = {
+    search: '<circle class="d2" cx="9" cy="9" r="4.5"/><path class="d1" fill-rule="evenodd" d="M9 2.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13zM9 4.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9z"/><path class="d1" d="M12.8 14.2L14.2 12.8L17.2 15.8L15.8 17.2Z"/><circle class="d1" cx="16.5" cy="16.5" r="1"/>',
+    order: '<rect class="d1" x="2.5" y="3.5" width="3" height="3" rx="1"/><rect class="d1" x="2.5" y="8.5" width="3" height="3" rx="1"/><rect class="d1" x="2.5" y="13.5" width="3" height="3" rx="1"/><rect class="d2" x="8" y="3.5" width="9.5" height="3" rx="1.5"/><rect class="d2" x="8" y="8.5" width="9.5" height="3" rx="1.5"/><rect class="d2" x="8" y="13.5" width="9.5" height="3" rx="1.5"/>',
+    next: '<path class="d2" fill-rule="evenodd" d="M10 4.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11zM10 5.9a4.1 4.1 0 1 1 0 8.2a4.1 4.1 0 1 1 0-8.2z"/><circle class="d1" cx="10" cy="10" r="2"/><rect class="d1" x="9" y="2" width="2" height="2.8" rx="1"/><rect class="d1" x="9" y="15.2" width="2" height="2.8" rx="1"/><rect class="d1" x="2" y="9" width="2.8" height="2" rx="1"/><rect class="d1" x="15.2" y="9" width="2.8" height="2" rx="1"/>',
+    whole: '<circle class="d2" cx="10" cy="10" r="7.5"/><circle class="d1" cx="10" cy="10" r="3"/>',
+    fit: '<rect class="d2" x="7" y="7" width="6" height="6" rx="1.5"/><path class="d1" d="M2.5 8V4.5a2 2 0 0 1 2-2H8V4.5H4.5V8Z"/><path class="d1" d="M17.5 8V4.5a2 2 0 0 0-2-2H12V4.5H15.5V8Z"/><path class="d1" d="M2.5 12V15.5a2 2 0 0 0 2 2H8V15.5H4.5V12Z"/><path class="d1" d="M17.5 12V15.5a2 2 0 0 1-2 2H12V15.5H15.5V12Z"/>',
+    panel: '<rect class="d2" x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path class="d1" d="M12 3.5H15a2.5 2.5 0 0 1 2.5 2.5V14a2.5 2.5 0 0 1-2.5 2.5H12Z"/>',
+    info: '<circle class="d2" cx="10" cy="10" r="7.5"/><circle class="d1" cx="10" cy="6.5" r="1.2"/><rect class="d1" x="8.9" y="9" width="2.2" height="5.5" rx="1.1"/>'
+  };
+  const duo = (k) => `<svg viewBox="0 0 20 20" class="duo" aria-hidden="true">${TOOL_ICONS[k]}</svg>`;
+  for (const [id, k] of [["show-order-btn", "order"], ["tree-next-btn", "next"], ["tree-whole", "whole"], ["tree-fit", "fit"], ["tree-panel-btn", "panel"]]) {
+    if ($(id)) $(id).innerHTML = duo(k);
+  }
+  document.querySelector("#tree-search > svg")?.replaceWith(Object.assign(document.createElement("span"), { className: "ts-ico", innerHTML: duo("search") }));
 
   window.treeNeedsReload = () => {
     if (document.querySelector("#page-tree.active")) loadTree(curAct("tree"));
@@ -98,6 +114,8 @@
     const owned = (id) => status(id) === "taken";
     const onPath = (id) => ["taken", "todo", "next", "off"].includes(status(id));
     out.push(`<g class="t-edges" fill="none" stroke-linecap="round">`);
+    // plain lines share one path per look: thousands of separate paths are what made zooming out slow
+    const plain = new Map();
     for (const [a, b, arc] of MAP.edges) {
       const A = V.nodes[a], B = V.nodes[b];
       if (!A || !B) continue;
@@ -115,11 +133,18 @@
         const cross = (A.x - cx) * (B.y - cy) - (A.y - cy) * (B.x - cx);
         d = `M${A.x} ${A.y}A${r} ${r} 0 0 ${cross > 0 ? 1 : 0} ${B.x} ${B.y}`;
       } else d = `M${A.x} ${A.y}L${B.x} ${B.y}`;
+      if (w === 8) { const k = col + "|" + dash; plain.set(k, (plain.get(k) || "") + d); continue; }
       out.push(`<path d="${d}" stroke="${col}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ""}${glow ? ` filter="url(#glow)"` : ""}/>`);
+    }
+    for (const [k, d] of plain) {
+      const [col, dash] = k.split("|");
+      out.push(`<path d="${d}" stroke="${col}" stroke-width="8"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`);
     }
     out.push(`</g>`);
 
-    const low = [], top = [];
+    // zoomed far out the plain nodes are drawn as dots in two paths instead of thousands of groups
+    const low = [], top = [], dots = { small: "", big: "" };
+    const dot = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
     for (const [idStr, n] of Object.entries(V.nodes)) {
       const id = +idStr;
       const st = status(id), big = n.t === "notable" || n.t === "keystone";
@@ -156,12 +181,13 @@
         parts.push(`<text x="${n.x}" y="${n.y + r + 50}" text-anchor="middle" font-size="46" fill="${col}" paint-order="stroke" stroke="#0c0d10" stroke-width="8" class="lbl">${esc(n.name)}</text>`);
       }
       const g = `<g data-id="${id}" style="cursor:pointer">${parts.join("")}</g>`;
-      (big || n.ascendancy || st === "next" || st === "taken" ? top : low).push(g);
+      if (n.ascendancy || st !== "none") top.push(g);
+      else { low.push(g); if (big) dots.big += dot(n.x, n.y, 44); else dots.small += dot(n.x, n.y, 24); }
       if ($("show-order").checked && V._order.has(id) && st !== "next" && n.t !== "notable") {
         top.push(`<text x="${n.x}" y="${n.y + 9}" text-anchor="middle" font-size="30" font-weight="700" fill="${st === "taken" ? "#1b1408" : "#e3c06a"}" pointer-events="none">${V._order.get(id)}</text>`);
       }
     }
-    out.push(`<g>${low.join("")}</g><g>${top.join("")}</g>`);
+    out.push(`<g class="t-low">${low.join("")}</g><g class="t-lite" pointer-events="none"><path d="${dots.small}" fill="#2a2f39"/><path d="${dots.big}" fill="#4a4f5a"/></g><g>${top.join("")}</g>`);
     svg.innerHTML = out.join("");
     if (view) setView(view);
     drawHits();
@@ -328,6 +354,7 @@
 
   function side() {
     $("tree-info").innerHTML = infoBtn("Gold: you have it. Dashed gold: on the guide's path, not taken yet. Green with a number: spend your next points there, in that order. Red: you took it, but the guide doesn't. Click a node to mark it taken or not taken. Scroll to zoom, drag to move.", "How to read the tree");
+    const ib = $("tree-info").querySelector(".info"); if (ib) ib.innerHTML = duo("info");
     const why = liveWhy();
     $("tree-live").innerHTML = isLive()
       ? `<span class="lv-dot"></span>Live from the game`
@@ -347,7 +374,7 @@
     const have = V.guide.filter((id) => V._mine.has(id)).length, total = V.guide.length;
     const f = have / Math.max(1, total), C = 2 * Math.PI * 16;
     $("tree-progress").innerHTML = `<svg viewBox="0 0 40 40" class="mini-ring"><circle cx="20" cy="20" r="16" class="mr-bg"/><circle cx="20" cy="20" r="16" class="mr-fg" stroke-dasharray="${C * f} ${C}" transform="rotate(-90 20 20)"/></svg>
-      <span class="tp-line"><b>${have}<small>/${total}</small></b> guide points${V.tree_act !== V.act ? ` · act ${V.tree_act} tree` : ""}</span>`;
+      <span class="tp-line"><b>${have}<small>/${total}</small></b><span class="tp-lbl"> guide points${V.tree_act !== V.act ? ` · act ${V.tree_act} tree` : ""}</span></span>`;
 
     panel.classList.toggle("hidden", localStorage.getItem("treePanel") === "off");
     $("tree-panel-btn").classList.toggle("on", localStorage.getItem("treePanel") !== "off");
