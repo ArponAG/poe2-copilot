@@ -170,19 +170,58 @@ k32.CreateToolhelp32Snapshot.restype = wt.HANDLE
 k32.ReadProcessMemory.argtypes = [wt.HANDLE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
 
 
-def find_game():
-    """(pid, exe name) of the running game, or None."""
+def find_games() -> list:
+    """(pid, exe name) of every running game process."""
     snap = k32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
     entry = _PE32(dwSize=ctypes.sizeof(_PE32))
+    out = []
     try:
         ok = k32.Process32FirstW(snap, ctypes.byref(entry))
         while ok:
             if entry.szExeFile in GAME_EXES:
-                return entry.th32ProcessID, entry.szExeFile
+                out.append((entry.th32ProcessID, entry.szExeFile))
             ok = k32.Process32NextW(snap, ctypes.byref(entry))
     finally:
         k32.CloseHandle(snap)
-    return None
+    return out
+
+
+def find_game():
+    """(pid, exe name) of the running game, or None."""
+    games = find_games()
+    return games[0] if games else None
+
+
+_DEBUG_TRIED = False
+
+
+def _debug_privilege():
+    """Switch on SeDebugPrivilege when Copilot runs as administrator, like .NET tools (GameHelper2) do.
+    Some PCs only let an administrator read the game with it. Opening stays read-only (PROCESS_VM_READ)."""
+    global _DEBUG_TRIED
+    if _DEBUG_TRIED:
+        return
+    _DEBUG_TRIED = True
+    try:
+        adv = ctypes.WinDLL("advapi32", use_last_error=True)
+
+        class LUID(ctypes.Structure):
+            _fields_ = [("Low", wt.DWORD), ("High", wt.LONG)]
+
+        class TP(ctypes.Structure):
+            _fields_ = [("Count", wt.DWORD), ("Luid", LUID), ("Attr", wt.DWORD)]
+
+        tok = wt.HANDLE()
+        k32.GetCurrentProcess.restype = wt.HANDLE
+        if not adv.OpenProcessToken(k32.GetCurrentProcess(), 0x0020 | 0x0008, ctypes.byref(tok)):  # adjust, query
+            return
+        luid = LUID()
+        if adv.LookupPrivilegeValueW(None, "SeDebugPrivilege", ctypes.byref(luid)):
+            tp = TP(1, luid, 0x00000002)  # SE_PRIVILEGE_ENABLED
+            adv.AdjustTokenPrivileges(tok, False, ctypes.byref(tp), 0, None, None)
+        k32.CloseHandle(tok)
+    except Exception:
+        pass
 
 
 def _module(pid, name):
@@ -225,13 +264,19 @@ def _skill_gems() -> dict[str, str]:
 
 class Game:
     def __init__(self):
-        found = find_game()
-        if not found:
+        games = find_games()
+        if not games:
             raise MemError("Path of Exile 2 isn't running")
-        self.pid, self.exe = found
-        self.h = k32.OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_LIMITED_INFORMATION, False, self.pid)
+        _debug_privilege()
+        self.h, err = None, 0
+        for pid, exe in games:  # a leftover game process can't be read: try the next one
+            self.h = k32.OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            if self.h:
+                self.pid, self.exe = pid, exe
+                break
+            err = ctypes.get_last_error()
         if not self.h:
-            raise MemError(f"can't open the game process (error {ctypes.get_last_error()})")
+            raise MemError(f"can't open the game process (error {err})")
         self.base, self.size = _module(self.pid, self.exe)
         self.game_states_static = self._find_static(GAME_STATES_PATTERN)
 
