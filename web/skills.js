@@ -338,6 +338,60 @@ function setupCard(g, n) {
   </div>`;
 }
 
+// ---------- your skills as the game lists them, with each socket marked: right, swap it, add one, needs a socket ----------
+function skillListHtml(n, cards) {
+  const L = S.live || {}, order = L.gem_order || [];
+  const want = Object.fromEntries(cards.map((g) => [g.skill, g]));
+  const names = [...order.filter((x) => x !== "Dagger Stab"), ...cards.map((g) => g.skill).filter((x) => !order.includes(x))];
+  const acts = S.actions || [];
+  const drop = new Set(acts.filter((a) => a.kind === "drop_skill").map((a) => a.gem));
+  const row = (name) => {
+    const g = want[name], has = order.includes(name), src = skSrcOf(name, g), lv = has ? liveLv(name) : null;
+    const sockets = has ? (L.gem_sockets?.[name] || 2) : 0;
+    const inn = has ? (L.gem_supports?.[name] || socketed(name)) : [];
+    const wanted = g?.supports || [];
+    const toAdd = wanted.filter((sp) => !inn.includes(sp));
+    const socks = [];
+    for (let i = 0; i < Math.max(sockets, has ? Math.min(inn.length + toAdd.length, 6) : 0); i++) {
+      if (i < inn.length) {
+        const sp = inn[i], ok = !g || wanted.includes(sp);
+        const sw = !ok && acts.find((a) => a.kind === "swap_support" && a.for === name && a.icon?.name === sp);
+        const tip = ok ? `${sp}: right where the guide wants it` : sw?.move_to ? `Move ${sp} to ${sw.move_to}` : sw?.to ? `Swap ${sp} for ${sw.to}` : `The guide doesn't use ${sp} here`;
+        socks.push(`<span class="sk-gl-sock ${ok ? "ok" : "swap"}" title="${esc(tip)}">${supIco(sp)}</span>`);
+      } else if (i < sockets) {
+        const sp = toAdd[i - inn.length];
+        socks.push(sp ? `<span class="sk-gl-sock add" title="${esc(`Add ${sp} here`)}">${supIco(sp)}<i>+</i></span>` : `<span class="sk-gl-sock empty" title="Empty socket"></span>`);
+      } else {
+        const sp = toAdd[i - inn.length];
+        socks.push(`<span class="sk-gl-sock need" title="${esc(`${sp} needs one more socket. Use a Lesser Jeweller's Orb on ${name}`)}">${supIco(sp)}</span>`);
+      }
+    }
+    // what this row needs, in a few words
+    const bag = (L.bag_gems || []).find((x) => x.name === name);
+    const lock = acts.find((a) => a.kind === "socket_gem" && a.gem === name && a.locked);
+    const swaps = inn.filter((sp) => g && !wanted.includes(sp)).length, adds = toAdd.filter((sp, i) => inn.length + i < sockets).length, needs = has ? Math.max(0, toAdd.length - Math.max(0, sockets - inn.length)) : 0;
+    let note, tone;
+    // an old spirit gem stays until the new one from the guide is socketed (Jagged Edge until Grim Bargain)
+    const newSpirit = src?.from === "spirit" && cards.find((c) => skSrcOf(c.skill, c)?.from === "spirit" && !order.includes(c.skill));
+    if (!g && has) [note, tone] = newSpirit ? [`Keep it until ${newSpirit.skill} is socketed`, "muted"]
+      : src && src.from !== "spirit" ? [`Not in the guide now. ${skSrcLabel(src)}`, "muted"] : drop.has(name) ? ["Remove it", "bad"] : ["Not in the guide now", "muted"];
+    else if (!has) [note, tone] = bag ? [lock ? `In your bag. Needs level ${lock.req.level}` : "In your bag. Socket it", lock ? "warn" : "add"] : ["Get this gem", "add"];
+    else if (swaps) [note, tone] = [`${swaps} support${swaps > 1 ? "s" : ""} to swap`, "bad"];
+    else if (adds) [note, tone] = [`${adds} support${adds > 1 ? "s" : ""} to add`, "add"];
+    else if (needs) [note, tone] = [`Needs a socket: Lesser Jeweller's Orb`, "warn"];
+    else [note, tone] = ["Ready", "good"];
+    return `<div class="sk-gl-row ${has ? "" : "missing"} ${tone} ${src ? "src-" + src.from : ""}">
+      <div class="sk-gl-head">
+        <span class="sk-gl-ico">${hexGem(name, lv, g && lv != null && g.level && lv < g.level ? "low" : "")}${skSrcMark(src)}</span>
+        <span class="sk-gl-name"><b>${esc(name)}</b><small>${src ? esc(skSrcLabel(src)) + " · " : ""}${lv != null ? `Level ${lv}` : has ? "" : "Not socketed"}${g?.level > 1 ? ` · aim for ${g.level}` : ""}</small></span>
+        <div class="sk-gl-socks">${socks.join("")}</div>
+        <span class="sk-gl-note ${tone}">${esc(note)}</span>
+      </div>
+    </div>`;
+  };
+  return `<div class="sk-gl">${names.map(row).join("")}</div>`;
+}
+
 function drawSetup(n) {
   const a = actData(n);
   $("sk-setup-title").textContent = n === S.act ? "Your setup" : `Setup for act ${a.act}`;
@@ -357,7 +411,9 @@ function drawSetup(n) {
   }
   let i = 0;
   const used = groups.filter((gr) => cards.some(gr.test)).length;  // one group only: its header would repeat the tally
-  $("skill-cards").innerHTML = cards.length ? groups.map((gr) => {
+  if (n === S.act && (S.live?.gem_order || []).length && cards.length) {
+    $("skill-cards").innerHTML = skillListHtml(n, cards);
+  } else $("skill-cards").innerHTML = cards.length ? groups.map((gr) => {
     const list = cards.filter(gr.test);
     if (!list.length) return "";
     if (used === 1) return `<div class="sk-grid">${list.map((g) => setupCard(g, n).replace('<div class="sk-card', `<div style="--i:${i++}" class="sk-card`)).join("")}</div>`;
@@ -386,7 +442,8 @@ function drawSetup(n) {
     ${swaps ? `<span class="sk-t t-bad"><b>${swaps}</b> to swap</span>` : ""}` : "";
 
   // gems you have that this act's setup doesn't use
-  const extra = S.owned.gems.filter((x) => !cards.some((g) => g.skill === x));
+  const listView = n === S.act && (S.live?.gem_order || []).length && cards.length;  // the list shows them itself
+  const extra = listView ? [] : S.owned.gems.filter((x) => !cards.some((g) => g.skill === x));
   $("sk-extra").innerHTML = extra.length ? `<span class="hint">Not in this setup</span>${extra.map((x) => {
     const s = skSrcOf(x);
     return `<span class="sk-alt ${s ? "src-" + s.from : ""}" ${s ? `title="${esc(skSrcTip(s))}"` : ""}>${s ? skSrcMark(s) : ""}${img(skillArt(x), x, "gemph")}${esc(x)}${liveLv(x) != null ? `<small>Lv ${liveLv(x)}</small>` : ""}${s && s.from !== "spirit" ? `<small>${esc(skSrcLabel(s).replace(/^From (your )?/, "from "))}</small>` : ""}</span>`;

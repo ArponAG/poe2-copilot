@@ -100,6 +100,9 @@ class MemSync:
                 "gem_sockets": {x["name"]: x["sockets"] for x in gems if x.get("sockets")},
                 # where a skill comes from: a gem, an ascendancy node (Bloodstalker) or a worn item (Shrapnel Trap)
                 "gem_from": {x["name"]: "ascendancy" if x["granted"] == "ascendancy" else "item" if x["granted"] else "gem" for x in gems},
+                # the order the game's skill panel shows: item and ascendancy skills, then your gems in socket order
+                "gem_order": [x["name"] for x in gems if x["granted"]] + [x["name"] for x in gems if not x["granted"]],
+                "gem_supports": {x["name"]: x["supports"] for x in gems},
                 "xp": player["xp"],
                 "area_level": player["area_level"],
                 "unknown_nodes": [n for n in b.nodes if self.tree and n not in self.tree.nodes],
