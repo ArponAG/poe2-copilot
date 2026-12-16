@@ -56,20 +56,26 @@ input:focus, textarea:focus, select:focus { border-color: var(--gold-line) !impo
 .side { background: var(--side); border-right: 1px solid var(--line); height: 100vh; position: sticky; top: 0; display: flex; flex-direction: column; padding: 18px 14px; gap: 16px; overflow: auto; }
 .brand { font-weight: 600; letter-spacing: .04em; color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; text-transform: uppercase; }
 .brand-mark { width: 22px; height: 22px; border-radius: 5px; }
-.char { display: flex; gap: 12px; align-items: center; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
-.char-level { width: 58px; height: 58px; border-radius: 50%; border: 2px solid var(--gold); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; flex: none;
-  background: radial-gradient(circle at 50% 40%, rgba(201,162,74,.18), transparent 70%); }
-.char-level span { font-size: 24px; font-weight: 700; color: var(--gold-2); font-variant-numeric: tabular-nums; }
-.char-level small { font-size: 9px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-top: 2px; }
-.char-name { font-weight: 600; font-size: 15px; }
+/* the character card: you on top, where you are under a thin line */
+.char { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--panel); border: 1px solid rgba(255, 255, 255, .03); border-radius: var(--radius); }
+.char-top { display: flex; gap: 12px; align-items: center; }
+.char-level { width: 52px; height: 52px; border-radius: 50%; border: 1.5px solid rgba(201, 162, 74, .85); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; flex: none;
+  background: radial-gradient(circle at 50% 40%, rgba(201,162,74,.16), transparent 70%); box-shadow: 0 0 14px rgba(201, 162, 74, .12); }
+.char-level span { font-size: 21px; font-weight: 700; color: var(--gold-2); font-variant-numeric: tabular-nums; }
+.char-level small { font-size: 8.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin-top: 2px; }
+.char-text { min-width: 0; }
+.char-name { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .char-sub { color: var(--muted); font-size: 12px; }
-.where { padding: 0 4px; }
-.where-zone { font-weight: 600; font-size: 15px; }
-.where-sub { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
-.gap { display: inline-block; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line-2); }
-.gap.good { color: var(--good); }
-.gap.warn { color: var(--warn); border-color: rgba(224,176,79,0.22); }
-.gap.bad { color: var(--bad); border-color: rgba(224,106,95,0.275); }
+.where { display: flex; gap: 10px; align-items: flex-start; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .05); }
+.where-ico { width: 18px; height: 18px; flex: none; margin: 1px 0 0 3px; fill: var(--muted); }
+.where-ico .d1 { opacity: .9; } .where-ico .d2 { opacity: .35; }
+.where-text { min-width: 0; flex: 1; }
+.where-zone { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.where-sub { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 8px; margin-top: 1px; }
+.gap { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: rgba(255, 255, 255, .05); font-variant-numeric: tabular-nums; cursor: default; }
+.gap.good { color: var(--good); background: rgba(108, 196, 138, .1); }
+.gap.warn { color: var(--warn); background: rgba(224, 176, 79, .1); }
+.gap.bad { color: var(--bad); background: rgba(224, 106, 95, .12); }
 .nav { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
 .nav a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 7px; color: var(--muted); font-size: 14px; text-decoration: none; }
 .nav a svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }

@@ -176,17 +176,20 @@ function stepStatus(id) {
 // ---------- sidebar ----------
 function drawSide() {
   $("char-name").textContent = S.character;
-  $("char-sub").textContent = [S.class, G.steps.guide.ascendancy && `${G.steps.guide.ascendancy} build`].filter(Boolean).join(" · ");
+  // your class once; the guide's ascendancy only when it differs from yours
+  const ga = G.steps.guide.ascendancy;
+  $("char-sub").textContent = [S.class, ga && ga !== S.class && `${ga} guide`].filter(Boolean).join(" · ");
   $("level").textContent = S.level ?? "?";
   $("zone").textContent = S.zone || "?";
   const lv = levelText(actData(S.game_act));
-  $("zone-sub").textContent = `Act ${S.game_act ?? "?"}` + (lv ? ` (${lv.replace("Level ", "")})` : "") + (S.area_level ? ` · area level ${S.area_level}` : "");
+  $("zone-sub").textContent = `Act ${S.game_act ?? "?"}` + (S.area_level ? ` · area ${S.area_level}` : "");
   const gap = $("gap"), g = S.level_gap;
   if (g == null) gap.style.display = "none";
   else {
     gap.style.display = "";
     gap.className = "gap " + (g <= -3 ? "bad" : g < 0 ? "warn" : "good");
-    gap.textContent = g < 0 ? `${-g} under the area` : g === 0 ? "Same level as the area" : `${g} over the area`;
+    gap.textContent = g < 0 ? `−${-g}` : g === 0 ? "even" : `+${g}`;
+    gap.title = g < 0 ? `You're ${-g} level${g < -1 ? "s" : ""} under this area` : g === 0 ? "Same level as the area" : `You're ${g} level${g > 1 ? "s" : ""} over this area`;
   }
   document.title = `Lv ${S.level ?? "?"} · ${S.zone || "PoE2 Copilot"}`;
 }
