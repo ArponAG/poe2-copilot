@@ -302,7 +302,7 @@ async function refresh() {
     $("conn").textContent = "Live"; $("conn").className = "conn ok";
   } catch (e) {
     console.error(e);
-    $("conn").textContent = "Not connected. Is webui.py running?"; $("conn").className = "conn down";
+    $("conn").textContent = "Copilot isn't running. Open it again from the Start menu"; $("conn").className = "conn down";
   }
 }
 
