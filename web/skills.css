@@ -668,3 +668,15 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
   .sk-gl-row:not(.src-spirit):not(.src-ascendancy):not(.src-item):not(.missing)::before,
   .sk-gl-row:not(.src-spirit):not(.src-ascendancy):not(.src-item):not(.missing) .sk-gl-ico::before { animation: none; }
 }
+
+/* soft smoke: the spirit wisps, quieter, black and white (plain gems) or gold (ascendancy) */
+.sk-smoke.soft { opacity: .6; }
+.sk-smoke.soft i { animation-duration: 6.4s; }
+.sk-smoke.soft.mono i { background: radial-gradient(circle, rgba(6, 6, 8, .9) 0%, rgba(34, 35, 40, .6) 40%, rgba(225, 228, 235, .2) 62%, transparent 72%); }
+.sk-smoke.soft.gold i { background: radial-gradient(circle, rgba(12, 9, 4, .85) 0%, rgba(60, 44, 18, .55) 40%, rgba(255, 205, 110, .24) 62%, transparent 72%); }
+.sk-smoke.front.soft { opacity: .5; }
+.sk-smoke.front.soft i { animation-duration: 4.6s; }
+.sk-smoke.front.soft.mono i { background: radial-gradient(ellipse, rgba(235, 238, 245, .3) 0%, rgba(70, 72, 80, .2) 45%, transparent 70%); }
+.sk-smoke.front.soft.gold i { background: radial-gradient(ellipse, rgba(255, 225, 160, .32) 0%, rgba(120, 90, 40, .2) 45%, transparent 70%); }
+.sk-hex.src-plain { position: relative; isolation: isolate; }
+@media (prefers-reduced-motion: reduce) { .sk-smoke.soft i { animation: none; opacity: 0; } }

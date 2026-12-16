@@ -106,7 +106,8 @@ const uncutLevel = (label) => +((label || "").match(/Level (\d+)/) || [])[1] || 
 function hexGem(name, lv, cls = "") {
   // a spirit, ascendancy or item skill brings its effect with it, wherever the gem shows
   const src = !/\bnofx\b/.test(cls) && typeof skSrcOf === "function" ? skSrcOf(name) : null;
-  return `<span class="sk-hex ${cls} ${src ? "fx src-" + src.from : ""}">${src ? skFx(src, name) : ""}${artFor("gem", name)}${lv != null ? `<span class="lv">Lv ${lv}</span>` : ""}</span>`;
+  const plain = !src && !/\bnofx\b/.test(cls) && typeof SK_SMOKE_SOFT === "function";
+  return `<span class="sk-hex ${cls} ${src ? "fx src-" + src.from : plain ? "fx src-plain" : ""}">${src ? skFx(src, name) : plain ? SK_SMOKE_SOFT("mono") : ""}${artFor("gem", name)}${lv != null ? `<span class="lv">Lv ${lv}</span>` : ""}</span>`;
 }
 const supIco = (name, cls = "") => `<span class="sg-sup ${cls}">${artFor("support", name)}</span>`;
 
@@ -340,9 +341,12 @@ const SK_SMOKE = `<span class="sk-smoke" aria-hidden="true"><i></i><i></i><i></i
 function skFx(src, name) {
   if (src?.from === "spirit") return SK_SMOKE + `<span class="sk-echo" aria-hidden="true">${artFor("gem", name)}</span><span class="sk-sigils" aria-hidden="true">${SK_SIGILS}</span>`
     + `<span class="sk-smoke front" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;  // wisps in front, so the smoke wraps the gem
-  if (src?.from === "ascendancy") return `<span class="sk-halo" aria-hidden="true"></span><span class="sk-runes" aria-hidden="true">${SK_RUNES}</span>`;
+  if (src?.from === "ascendancy") return `<span class="sk-halo" aria-hidden="true"></span><span class="sk-runes" aria-hidden="true">${SK_RUNES}</span>` + SK_SMOKE_SOFT("gold");
   return "";
 }
+// a quieter smoke: black and white on plain skill gems, gold on ascendancy skills
+const SK_SMOKE_SOFT = (tone) => `<span class="sk-smoke soft ${tone}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`
+  + `<span class="sk-smoke front soft ${tone}" aria-hidden="true"><i></i><i></i></span>`;
 const skSrcMark = (s) => (s ? `<i class="src-mark ${s.from}" title="${esc(skSrcTip(s))}">${SRC_SVG[s.from]}</i>` : "");
 
 // what your Strength, Dexterity or Intelligence lacks for a gem (S.gem_attrs, from live attributes):
