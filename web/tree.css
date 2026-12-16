@@ -150,16 +150,29 @@
 #tree-svg.far .ics { display: none; }
 #tree-svg.farther .lbl { display: none; }
 
-/* search, under the tools (the top bar sits over the side panel so the list shows) */
-#page-tree .tov-top { z-index: 4; }
-.tree-search { position: absolute; top: 52px; right: 0; width: 300px; display: none; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px;
-  background: rgba(14,15,19,.92); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.07); box-shadow: 0 14px 36px rgba(0,0,0,.45); }
-.tree-search.open { display: flex; }
-.tree-search input { font: inherit; font-size: 13px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
-.tree-search input:focus { border-color: var(--gold-line); }
-.ts-count, .ts-none { font-size: 11px; color: var(--dim); padding: 2px 4px; }
-.ts-hit { display: flex; align-items: center; gap: 9px; padding: 5px 6px; border: 0; border-radius: 8px; background: none; font: inherit; color: var(--text); cursor: pointer; text-align: left; }
-.ts-hit:hover { background: rgba(255,255,255,.04); }
+/* the tree's top bar: progress on one line, and a search box that looks like the other pills */
+#page-tree .tov-top { z-index: 4; right: 96px; }  /* leaves room for the act picker in the corner */
+#page-tree .tov-tools { margin-left: 0; }
+/* every pill in the bar the same height */
+#tree-progress, #tree-live, .tree-search, #page-tree .tov-tools { height: 40px; box-sizing: border-box; }
+#tree-progress { padding: 0 12px 0 7px; }
+#tree-live { padding-top: 0; padding-bottom: 0; }
+#tree-progress .mini-ring { width: 26px; height: 26px; }
+.tp-line { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.tp-line b { display: inline; font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
+.tree-search { position: relative; margin-left: auto; display: flex; align-items: center; gap: 8px; width: 280px; padding: 0 12px;
+  background: rgba(13,14,18,.8); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 10px; }
+.tree-search:focus-within { border-color: var(--gold-line); }
+.tree-search > svg { width: 15px; height: 15px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-linecap: round; }
+.tree-search input { flex: 1; min-width: 0; height: 100%; font: inherit; font-size: 13px; color: var(--text); background: none; border: 0; outline: none; padding: 0; }
+.tree-search input::placeholder { color: var(--dim); }
+.ts-list { position: absolute; top: calc(100% + 6px); left: 0; right: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px;
+  background: rgba(13,14,18,.94); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 10px; }
+.ts-list:empty { display: none; }
+.ts-count, .ts-none { font-size: 11px; color: var(--dim); padding: 3px 6px; }
+.ts-hit { display: flex; align-items: center; gap: 9px; padding: 6px; border: 0; border-radius: 7px; background: none; font: inherit; color: var(--text); cursor: pointer; text-align: left;
+  transition: background-color var(--t) var(--ease); }
+.ts-hit:hover { background: var(--panel-2); }
 .ts-txt { display: flex; flex-direction: column; min-width: 0; }
 .ts-txt b { font-size: 12.5px; font-weight: 600; }
 .ts-txt i { font-style: normal; font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

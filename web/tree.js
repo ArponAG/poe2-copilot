@@ -181,7 +181,7 @@
       const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
       g.setAttribute("class", "t-hits");
       g.setAttribute("pointer-events", "none");
-      g.innerHTML = list.map(({ n }) => `<circle cx="${n.x}" cy="${n.y}" r="${(R[n.t] || 26) + 22}" fill="none" stroke="#7cc7ff" stroke-width="10" opacity=".9"/>`).join("");
+      g.innerHTML = list.map(({ n }) => `<circle cx="${n.x}" cy="${n.y}" r="${(R[n.t] || 26) + 16}" fill="none" stroke="#e7e4dc" stroke-width="6"/>`).join("");
       svg.appendChild(g);
     }
     const box = $("tree-search-list");
@@ -191,17 +191,10 @@
       : `<div class="ts-count">${list.length} ${list.length === 1 ? "node" : "nodes"}</div>` + top.map(({ id, n }) => `<button class="ts-hit" data-focus="${id}">
           <span class="tp-ico xs">${img(n.icon, n.name)}</span><span class="ts-txt"><b>${esc(n.name)}</b><i>${esc((n.stats || [])[0] || "")}</i></span></button>`).join("");
   }
-  $("tree-search-btn")?.addEventListener("click", () => {
-    const wrap = $("tree-search");
-    const open = wrap.classList.toggle("open");
-    $("tree-search-btn").classList.toggle("on", open);
-    if (open) $("tree-search-in").focus();
-    else { query = ""; $("tree-search-in").value = ""; drawHits(); }
-  });
   $("tree-search-in")?.addEventListener("input", (e) => { query = e.target.value; drawHits(); });
   $("tree-search-in")?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { const f = $("tree-search-list").querySelector("[data-focus]"); if (f) centerOn(+f.dataset.focus); }
-    if (e.key === "Escape") $("tree-search-btn").click();
+    if (e.key === "Escape") { query = ""; e.target.value = ""; drawHits(); e.target.blur(); }
   });
 
   // ----- pan and zoom -----
@@ -351,7 +344,7 @@
     const have = V.guide.filter((id) => V._mine.has(id)).length, total = V.guide.length;
     const f = have / Math.max(1, total), C = 2 * Math.PI * 16;
     $("tree-progress").innerHTML = `<svg viewBox="0 0 40 40" class="mini-ring"><circle cx="20" cy="20" r="16" class="mr-bg"/><circle cx="20" cy="20" r="16" class="mr-fg" stroke-dasharray="${C * f} ${C}" transform="rotate(-90 20 20)"/></svg>
-      <div><b>${have}<small>/${total}</small></b><span>guide points${V.tree_act !== V.act ? ` · act ${V.tree_act} tree` : ""}</span></div>`;
+      <span class="tp-line"><b>${have}<small>/${total}</small></b> guide points${V.tree_act !== V.act ? ` · act ${V.tree_act} tree` : ""}</span>`;
 
     panel.classList.toggle("hidden", localStorage.getItem("treePanel") === "off");
     $("tree-panel-btn").classList.toggle("on", localStorage.getItem("treePanel") !== "off");
