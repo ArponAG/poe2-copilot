@@ -121,6 +121,7 @@ class MemSync:
     def __init__(self, on_build, character=lambda: "", class_name=lambda: "", tree=None, every: float = 2,
                  level=lambda: 0, log_path=None):
         self.on_build, self.character, self.class_name, self.tree, self.every = on_build, character, class_name, tree, every
+        self.on_character = None  # set by the app: switch to the character in game, True if it did
         self.level, self.log_path = level, log_path
         self.game = None
         self.last_sig = None
@@ -259,9 +260,13 @@ class MemSync:
                 if bad:
                     self._check_failed(bad)
                     return None
-            if want and player["name"] != want:
-                self.status.update(running=True, error=f"in game as {player['name']}, not {want}")
-                return None
+            if want and player["name"] != want and NAME_OK.match(player.get("name") or ""):
+                # the app follows the character you're playing, unless .env names one
+                if self.on_character and self.on_character(player["name"]):
+                    want = player["name"]
+                else:
+                    self.status.update(running=True, error=f"in game as {player['name']}, not {want}")
+                    return None
             b = Build(class_name=self.class_name() or "", level=player["level"])
             b.nodes = g.passives()
             start = self.tree.class_start(b.class_name) if self.tree and b.class_name else None

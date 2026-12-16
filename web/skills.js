@@ -416,13 +416,14 @@ function setupCard(g, n) {
 
 // ---------- your skills as the game lists them, with each socket marked: right, swap it, add one, needs a socket ----------
 function skillListHtml(n, cards) {
+  // with no live read (game closed, or live sync off) the rows come from your PoB save or what you marked
   const L = S.live || {}, order = L.gem_order || [];
   const want = Object.fromEntries(cards.map((g) => [g.skill, g]));
   const names = [...order.filter((x) => x !== "Dagger Stab"), ...cards.map((g) => g.skill).filter((x) => !order.includes(x))];
   const acts = S.actions || [];
   const drop = new Set(acts.filter((a) => a.kind === "drop_skill").map((a) => a.gem));
   const row = (name) => {
-    const g = want[name], has = order.includes(name), src = skSrcOf(name, g), lv = has ? liveLv(name) : null;
+    const g = want[name], has = order.length ? order.includes(name) : ownsGem(name), src = skSrcOf(name, g), lv = has ? liveLv(name) : null;
     const sockets = has ? (L.gem_sockets?.[name] || 2) : 0;
     const inn = has ? (L.gem_supports?.[name] || socketed(name)) : [];
     const wanted = g?.supports || [];
@@ -489,7 +490,7 @@ function drawSetup(n) {
   }
   let i = 0;
   const used = groups.filter((gr) => cards.some(gr.test)).length;  // one group only: its header would repeat the tally
-  if (n === S.act && (S.live?.gem_order || []).length && cards.length) {
+  if (n === S.act && cards.length) {
     $("skill-cards").innerHTML = skillListHtml(n, cards);
   } else $("skill-cards").innerHTML = cards.length ? groups.map((gr) => {
     const list = cards.filter(gr.test);
@@ -528,7 +529,7 @@ function drawSetup(n) {
     ${swaps ? `<span class="sk-t t-bad"><b>${swaps}</b> to swap</span>` : ""}` : "";
 
   // gems you have that this act's setup doesn't use
-  const listView = n === S.act && (S.live?.gem_order || []).length && cards.length;  // the list shows them itself
+  const listView = n === S.act && cards.length;  // the list shows them itself
   const extra = listView ? [] : S.owned.gems.filter((x) => !cards.some((g) => g.skill === x));
   $("sk-extra").innerHTML = extra.length ? `<span class="hint">Not in this setup</span>${extra.map((x) => {
     const s = skSrcOf(x);

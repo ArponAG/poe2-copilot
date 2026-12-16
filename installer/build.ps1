@@ -15,6 +15,7 @@ if (-not (Test-Path "$venv\Scripts\python.exe")) { python -m venv $venv }
 Push-Location $here
 try {
     & "$venv\Scripts\python.exe" make_icon.py
+    & "$venv\Scripts\python.exe" make_installer_art.py
     & "$venv\Scripts\python.exe" -m PyInstaller copilot.spec --noconfirm --distpath "$root\build\dist" --workpath "$root\build\work"
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
     # start with no saved data: each person's Copilot makes its own

@@ -68,15 +68,17 @@ def character_from_game() -> str | None:
 
 
 def character_from_log(log: Path) -> str | None:
-    """The character that levelled up last near the end of the log."""
+    """The character that levelled up most near the end of the log. Party members' level-ups are in
+    the log too, so the last one can be a friend's."""
+    from collections import Counter
     from .logparse import LevelUp, parse_line
     from .watcher import _read_tail
-    last = None
+    seen = Counter()
     for line in _read_tail(log):
         ev = parse_line(line)
         if isinstance(ev, LevelUp):
-            last = ev.name
-    return last
+            seen[ev.name] += 1
+    return seen.most_common(1)[0][0] if seen else None
 
 
 def _ask_log() -> Path | None:
@@ -119,11 +121,25 @@ def resolve(data_dir: Path, ask: bool = True) -> tuple[Path | None, str | None]:
         log = find_log() or (_ask_log() if ask else None)
     if not log or not log.is_file():
         return None, None
-    # a character in .env wins; else the one in the game now, else the saved one, else the log's latest
+    # a character in .env wins; else the one in the game now, else the saved one, else the one that levelled most in the log
     name = os.getenv("POE2_CHARACTER", "").strip() or character_from_game() or cfg.get("character") \
         or character_from_log(log) or (_ask_character() if ask else None)
     if name:
         cfg.update(log_path=str(log), character=name)
-        data_dir.mkdir(parents=True, exist_ok=True)
-        cfg_path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+        save_config(data_dir, cfg)
     return log, name
+
+
+def save_config(data_dir: Path, cfg: dict):
+    data_dir.mkdir(parents=True, exist_ok=True)
+    (data_dir / "config.json").write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+
+
+def save_character(data_dir: Path, name: str):
+    """Remember the character for the next start."""
+    try:
+        cfg = json.loads((data_dir / "config.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cfg = {}
+    cfg["character"] = name
+    save_config(data_dir, cfg)

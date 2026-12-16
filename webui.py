@@ -29,7 +29,7 @@ from poe2helper.buildcheck import base_class, compare, guide_act_for_level, guid
 from poe2helper import granted
 from poe2helper.gap import act_gap
 from poe2helper.guide import GUIDE_DIR, GuideError, available_guides, early_stage, guide_for_level, load_guide
-from poe2helper.logparse import LevelUp
+from poe2helper.logparse import LevelUp, parse_line
 from poe2helper import mobalytics
 from poe2helper import gearscore
 from poe2helper import guidecheck
@@ -93,6 +93,7 @@ class App:
         self.memsync = MemSync(self.on_mem_build, character=lambda: self.character,
                                class_name=lambda: self.watcher.state.get("class") or "", tree=self.tree,
                                level=lambda: self.watcher.state.get("level") or 0, log_path=log_path)
+        self.memsync.on_character = self.switch_character
         if memory_sync_on():
             self.memsync.start()
         else:
@@ -103,6 +104,29 @@ class App:
         from poe2helper.selfupdate import Updater
         self.updater = Updater(ROOT, DATA)
         self.updater.start()
+
+    def switch_character(self, name: str) -> bool:
+        """You're playing another character than the saved one: follow it. A name in .env stays."""
+        if os.getenv("POE2_CHARACTER", "").strip():
+            return False
+        from poe2helper.firstrun import save_character
+        from poe2helper.watcher import _read_tail
+        with self.lock:
+            self.character = name
+            w = self.watcher
+            w.character = name
+            keep = {k: w.state[k] for k in ("log_offset", "area_id", "area_level", "act", "zone", "entered_at") if k in w.state}
+            w.state = {**keep, "character": name}
+            for line in _read_tail(w.log_path):  # the new character's level and class from the log
+                ev = parse_line(line)
+                if isinstance(ev, LevelUp) and ev.name == name:
+                    w.state.update({"class": ev.cls, "level": ev.level, "last_level_up": {"level": ev.level, "time": ev.time}})
+            self.owned = Owned(DATA / "owned.json", name)
+            self.history = History(w.log_path, name)
+            self.use_guide(self.guide_name)
+        save_character(DATA, name)
+        self.add_alert("info", f"Following {name}, the character you're playing")
+        return True
 
     # ---- guide and progress ------------------------------------------
     def use_guide(self, name: str):
