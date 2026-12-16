@@ -9,19 +9,7 @@ HERE = Path(__file__).parent
 GOLD, GOLD2, BG1, BG2 = (222, 184, 100), (250, 232, 180), (13, 14, 18), (31, 34, 43)
 
 
-def mark(size: int) -> Image.Image:
-    """The Copilot mark (web/icons/copilot.svg): a gold hexagon with a compass needle, on transparent."""
-    k = size / 64
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    hexagon = [(32 * k, 8 * k), (52 * k, 19.5 * k), (52 * k, 44.5 * k), (32 * k, 56 * k), (12 * k, 44.5 * k), (12 * k, 19.5 * k)]
-    d.line(hexagon + hexagon[:2], fill=GOLD + (255,), width=max(2, int(3.5 * k)), joint="curve")
-    d.polygon([(43 * k, 21 * k), (35.5 * k, 35.5 * k), (21 * k, 43 * k), (28.5 * k, 28.5 * k)], fill=(214, 170, 82, 255))
-    d.polygon([(43 * k, 21 * k), (28.5 * k, 28.5 * k), (35.5 * k, 35.5 * k)], fill=GOLD2 + (255,))
-    r = 2.6 * k
-    d.ellipse([32 * k - r, 32 * k - r, 32 * k + r, 32 * k + r], fill=(0, 0, 0, 0))
-    return img
-
+from make_icon import mark  # the same hexagon mark as the app icon
 
 def font(size: int, bold: bool = True):
     for name in (("segoeuib.ttf" if bold else "segoeui.ttf"), "arialbd.ttf", "arial.ttf"):
@@ -58,7 +46,7 @@ def banner(scale: int) -> Image.Image:
 
 
 def small(scale: int) -> Image.Image:
-    return mark(55 * scale)  # no background: the page shows through
+    return mark(55 * scale)  # see-through outside the hexagon
 
 
 for sc, suffix in ((1, ""), (2, "@2x")):

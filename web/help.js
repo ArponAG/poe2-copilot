@@ -189,7 +189,8 @@ document.addEventListener("click", (e) => {
   }
   if (e.target.closest("#help-btn")) showTour(0);
 });
-if (!localStorage.getItem("tourDone")) setTimeout(() => showTour(0), 600);
+// the welcome tour is off for now; it comes back once the app is done
+// if (!localStorage.getItem("tourDone")) setTimeout(() => showTour(0), 600);
 
 // ---------- stash: check now, forget saved tabs ----------
 const stashButtons = (tabs) => `<span class="stash-btns"><button class="btn small" data-stash="check" title="Read your stash tabs again right now">Check now</button>${tabs ? `<button class="btn ghost small" data-stash="forget" title="Forget the saved tabs. Open them again in town to save them fresh">Forget saved</button>` : ""}</span>`;
