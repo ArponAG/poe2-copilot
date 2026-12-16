@@ -279,13 +279,16 @@ class MemSync:
                     self._remember_version()
             b.skills = [SkillGroup([x["name"]], x["supports"]) for x in gems]
             try:
+                st = g.stats()
                 attrs = g.attributes()
                 # a level 1 character has 7 or more of each, and no one has thousands
                 attrs = attrs if all(0 < v < 2000 for v in attrs.values()) else None
-                res = g.resistances()
+                res = g.resistances(st)
                 res = res if all(-500 < r["now"] <= r["max"] <= 100 for r in res.values()) else None
+                panel = g.panel(st)
+                panel = panel if 0 < panel["life"] + panel["energy_shield"] < 100000 else None
             except MemError:
-                attrs = res = None
+                attrs = res = panel = None
             gear = g.gear()
             b.items = {POB_SLOTS[s]: _item(it) for s, it in gear.items() if s in POB_SLOTS}
             bag = g.bag()
@@ -329,6 +332,10 @@ class MemSync:
             res = res or (self.live or {}).get("resistances")
             if res:
                 self._live["resistances"] = res
+            # the character panel's other numbers: life, energy_shield, mana, spirit, armour, evasion, block...
+            panel = panel or (self.live or {}).get("stats")
+            if panel:
+                self._live["stats"] = panel
         except MemError as e:
             # loading screen, or the game closed: try again next time, reopen if it's gone
             if "isn't running" in str(e) or "can't open" in str(e) or not _alive(g):

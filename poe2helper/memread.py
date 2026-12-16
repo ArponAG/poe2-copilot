@@ -84,6 +84,11 @@ STAT_KEYS = {"str": 562, "int": 565, "dex": 568}
 # resistances: (now, uncapped, maximum). A stat at 0 isn't in the lists, and the maximum is only there when it isn't 75.
 RES_KEYS = {"fire": (300, 2015, 139), "cold": (299, 2016, 141), "lightning": (301, 2017, 143), "chaos": (302, 2018, 145)}
 RES_MAX = 75
+# the character panel's other numbers, by name: (stat key, divisor). Per-minute rates become per second.
+PANEL_KEYS = {"life": (240, 1), "energy_shield": (242, 1), "mana": (241, 1), "spirit": (15851, 1),
+              "spirit_free": (28532, 1), "armour": (236, 1), "phys_reduction": (733, 1), "evasion": (277, 1),
+              "evade_chance": (692, 1), "block": (941, 1), "life_regen": (243, 60), "mana_regen": (244, 60),
+              "es_recharge": (245, 60), "accuracy": (23561, 1)}
 
 # The game version (log tag and build revision, see memsync.game_version) the offsets above last read right on.
 # Bump it when you check or fix them for a new patch.
@@ -346,6 +351,12 @@ class Game:
         """{"str": n, "dex": n, "int": n}, the totals the character panel shows."""
         st = self.stats()
         return {k: st.get(STAT_KEYS[k], 0) for k in ("str", "dex", "int")}
+
+    def panel(self, st: dict | None = None) -> dict[str, float]:
+        """Life, energy shield, mana, spirit, armour, evasion, block and the like, as the character panel shows them.
+        Percentages are whole numbers (evade_chance 15 is 15%). Buffs count, as in game."""
+        st = st if st is not None else self.stats()
+        return {k: (st.get(key, 0) if div == 1 else round(st.get(key, 0) / div, 1)) for k, (key, div) in PANEL_KEYS.items()}
 
     def resistances(self, st: dict | None = None) -> dict[str, dict]:
         """{"fire": {"now": n, "uncapped": n, "max": n}, ...} as the character panel shows them: fire 11% (11%)."""
@@ -612,6 +623,7 @@ if __name__ == "__main__":
     print(g.player())
     print("attributes", g.attributes())
     print("resistances", g.resistances())
+    print("panel", g.panel())
     for name, info in g.skills():
         print(f"  skill {name!r} info {info:#x}")
     import json

@@ -230,7 +230,7 @@ class App:
         return out
 
     # with the game closed, what stays true until you play again: your gear and skills. Not the bag or stash.
-    OFFLINE_KEYS = ("gear", "gem_from", "gem_order", "gem_supports", "gem_sockets", "gem_levels", "attributes", "resistances")
+    OFFLINE_KEYS = ("gear", "gem_from", "gem_order", "gem_supports", "gem_sockets", "gem_levels", "attributes", "resistances", "stats")
 
     def live_view(self) -> dict:
         live = self.memsync.live or {}
