@@ -139,6 +139,23 @@ def level_order(guide: dict, act: int) -> list[str]:
     return guide.get("gem_upgrade_priority", [])
 
 
+def level_priority(guide: dict, act: int, owned, live: dict) -> list[str]:
+    """Your skills in the order uncut gems should level them: the guide's level-up order first, then the
+    other guide skills you have. An uncut gem goes to the first one below its level. The wishlist and the
+    cut advice both use this, so they never disagree."""
+    cur = setup_act(guide, act)
+    lv_order = level_order(guide, act)
+    # level 1 in the act's setup means "keep it at level 1" (Shroud in act 1), unless the act's order levels it
+    keep1 = {g["skill"] for g in cur["gems"] if g.get("level") == 1 and g["skill"] not in lv_order}
+    out = [g for g in lv_order if g in owned.gems and not granted_by(g)]
+    # past the guide's own order, only a skill the guide keeps after this act is worth an uncut gem
+    kept = {g["skill"] for a in guide["acts"] if a["act"] > cur["act"] for g in a["gems"]}
+    out += [g for g, _ in _guide_gem_order(guide, act) if g in owned.gems and g not in out and g not in keep1 and (not kept or g in kept)]
+    # a skill a worn item grants (Shrapnel Trap from the Clay Trap) takes its level from the item
+    items = _item_skills(live)
+    return [g for g in out if g not in items]
+
+
 def _why_level(guide: dict, skill: str, from_level, act: int = 1) -> str:
     role = _role(guide, skill)
     head = f"{skill} is your {role} skill" if role else skill
@@ -218,15 +235,7 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
     # ---- uncut skill gems in your bag: a new guide gem if one fits, else level up a gem you have
     order = _guide_gem_order(guide, act)
     levels = dict(live.get("gem_levels") or {})
-    lv_order = level_order(guide, act)
-    # level 1 in the act's setup means "keep it at level 1" (Shroud in act 1), unless the act's order levels it
-    keep1 = {g["skill"] for g in cur["gems"] if g.get("level") == 1 and g["skill"] not in lv_order}
-    priority = [g for g in lv_order if g in owned.gems and not granted_by(g)]
-    # past the guide's own order, only a skill the guide keeps after this act is worth an uncut gem
-    kept = {g["skill"] for a in guide["acts"] if a["act"] > cur["act"] for g in a["gems"]}
-    priority += [g for g, _ in order if g in owned.gems and g not in priority and g not in keep1 and (not kept or g in kept)]
-    # a skill a worn item grants (Shrapnel Trap from the Clay Trap) takes its level from the item
-    priority = [g for g in priority if g not in _item_skills(live)]
+    priority = level_priority(guide, act, owned, live)
     taken_new = set()
     for u in sorted([x for x in pool if x["kind"] in ("skill", "spirit")], key=lambda x: (-(x["level"] or 0), x.get("where") == "stash")):
         lv = u["level"] or 1
@@ -516,11 +525,14 @@ def wishlist(guide: dict, act: int, owned, gap: dict, live: dict) -> list[dict]:
         g = wanted_sp[0]
         out.append({"kind": "spirit", "need_level": tier_of(g, "spirit") or 1, "make": g, "why": _why_cut(guide, g),
                     "then": [{"name": x, "need_level": tier_of(x, "spirit") or 1} for x in wanted_sp[1:3]]})
-    prio = [g for g in level_order(guide, act) if g in owned.gems and levels.get(g) and g not in spirit_names and not granted_by(g)]
+    # the same order the cut advice and the Level-up order card use: number 1 first
+    prio = [g for g in level_priority(guide, act, owned, live) if levels.get(g) and g not in spirit_names]
     if prio:
-        g = min(prio, key=lambda x: (levels[x], prio.index(x)))
+        g = prio[0]
         out.append({"kind": "level", "need_level": levels[g] + 1, "make": g, "from_level": levels[g],
-                    "why": _why_level(guide, g, levels[g], act)})
+                    "why": _why_level(guide, g, levels[g], act),
+                    # a lower uncut gem still helps: it goes to the next skill in the order below its level
+                    "then": [{"name": x, "need_level": levels[x] + 1} for x in prio[1:] if levels[x] < levels[g]][:1]})
     # support: the guide's next support for a skill you have
     sockets = dict(live.get("gem_sockets") or {})
     in_use = {}

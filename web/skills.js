@@ -262,11 +262,12 @@ function wishHtml(empty) {
     const sub = x.kind === "level" ? `Level ${x.from_level} to ${x.need_level}. Any uncut skill gem of level ${x.need_level} or higher does it.`
       : x.kind === "support" ? `Put it in ${esc(x.for)}. Needs an uncut support gem of level ${x.need_level} or higher.`
       : `Needs an uncut ${x.kind === "spirit" ? "spirit" : "skill"} gem of level ${x.need_level} or higher.`;
-    const then = (x.then || []).map((t) => `${esc(t.name)}${t.for ? ` in ${esc(t.for)}` : ""} (level ${t.need_level})`).join(", ");
+    const then = x.kind === "level" ? (x.then || []).map((t) => `a level ${t.need_level} gem goes to ${esc(t.name)}`).join(", ")
+      : (x.then || []).map((t) => `${esc(t.name)}${t.for ? ` in ${esc(t.for)}` : ""} (level ${t.need_level})`).join(", ");
     return `<div class="wl-card ${x.kind}" title="${esc(x.why || "")}">
       <div class="wl-head">${head}</div>
       <div class="wl-flow">${tok}${ARROW}${art}</div>
-      <b>${title}</b><span>${sub}</span>${then ? `<i>Then: ${then}</i>` : ""}</div>`;
+      <b>${title}</b><span>${sub}</span>${then ? `<i>${x.kind === "level" ? "Lower: " : "Then: "}${then}</i>` : ""}</div>`;
   };
   return `<div class="wl ${empty ? "empty" : ""}">
     <div class="wl-title">${!empty ? "When you find another uncut gem"
