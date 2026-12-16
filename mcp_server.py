@@ -24,8 +24,11 @@ mcp = MCPServer(
         "These tools read the user's live Path of Exile 2 progress (level, zone, act from the game log), "
         "what gems, supports and passive points they own, and the build guide they follow. "
         "Use them when the user asks what to do next (poe2_next_actions first), what their plan is for the rest of the build or the endgame (poe2_next_steps), what to do with an uncut gem, which gem or support to get next (poe2_gem_plan), which passive to take, which quest "
-        "reward to pick, or how to play their build. For gear questions call poe2_my_gear, and to find an upgrade "
-        "to buy call poe2_trade_search for the slot, then judge the listings against their build. Base answers on the guide's data and say clearly when "
+        "reward to pick, or how to play their build. For gear questions call poe2_my_gear. To find an upgrade to buy, "
+        "call poe2_trade_search for one slot with a budget in exalted orbs, or poe2_gear_scan for the best buy across all "
+        "slots; poe2_compare_item scores an item the user pastes. Judge the picks against their build and answer with a "
+        "short ranked list: price, why it's better, what's lost, link. Never buy or message sellers. "
+        "Base answers on the guide's data and say clearly when "
         "the guide doesn't cover something. Call poe2_status first. Only change their progress "
         "(poe2_mark_step, poe2_set_owned) when they ask you to."
     ),
@@ -45,9 +48,9 @@ def get(path: str):
     return r.json()
 
 
-def post(path: str, body: dict):
+def post(path: str, body: dict, timeout: int = 30):
     try:
-        r = requests.post(BASE + path, json=body, timeout=30)
+        r = requests.post(BASE + path, json=body, timeout=timeout)
     except requests.ConnectionError as e:
         raise HelperDown("PoE2 Copilot isn't running. Start it with start.bat (or python webui.py).") from e
     data = r.json()
@@ -178,27 +181,74 @@ def poe2_my_gear() -> dict:
     return get("/api/gear/report")
 
 
+TRADE_RULES = """
+
+    Limits: never buy, never message or whisper sellers, never open the trade site in a browser for the user.
+    Give the links; the user buys in game. The trade site allows about 15 searches a minute from this PC and
+    Copilot paces them. When a result says to wait, tell the user instead of retrying. Don't loop or poll."""
+
+
+def trade_tool(fn):
+    fn.__doc__ = (fn.__doc__ or "") + TRADE_RULES
+    return mcp.tool()(fn)
+
+
+@trade_tool
+def poe2_trade_search(slot: str, budget: float | None = None, tier: str = "cheap", sort: str = "score",
+                      sort_by: str | None = None, bands: bool = True, count: int = 20, top: int = 6, item_links: int = 0,
+                      stats: dict | None = None, min_stats: int | None = None, instant: bool = False,
+                      rarity: str = "nonunique", res_other: float = 0, price_max: float | None = None,
+                      currency: str | None = None, compact: bool = True) -> dict:
+    """Find upgrades for one gear slot on the PoE 2 trade site and rank them against what the character wears,
+    for what their guide wants in that slot. Use it for "find me boots under 3 exalts".
+
+    slot: Weapon 1, Weapon 2, Helmet, Body Armour, Gloves, Boots, Ring 1, Ring 2, Amulet or Belt (also "boots",
+    "ring", "dagger", "main hand"). Ring 1 and Weapon 1 compare with the weaker ring or dagger you wear.
+    budget: most you'd pay, in exalted orbs. With bands=true it searches up to 4 price ranges (10 ex: under 1,
+    1 to 4, 4 to 10) so cheap junk doesn't crowd out real upgrades. Each range is one search.
+    sort: score (best upgrade first), value (score per exalt) or price. sort_by: a stat key (life, move, res,
+    spirit, dps) to have the trade site return the highest of that stat in each range instead of the cheapest.
+    count: listings per range (up to 100; 20 is plenty). top: picks to return. item_links: a link that opens
+    just that listing for the best N picks. Each costs one search, so use 0 to 3.
+    tier: cheap, solid or top (stat minimums). stats: change a minimum or switch one off, like {"life": 50,
+    "spirit": 0}. res_other: resistance the character gets from quest rewards and passives (not in gear totals).
+    price_max with currency: a price cap in one currency instead of a budget (no ranges).
+
+    Each pick (compact): score, price as listed, ex (price in exalted orbs from poe.ninja), per_ex (score per
+    exalt), item, mods, gains, losses (resistances show the useful part below the 75% cap), band, seller and
+    item_url when asked. 'searches' has a trade_url per price range: the user finds a pick there by seller and
+    price. Read the mods yourself too, the score is a guide. Say what the user gives up (resistances they need,
+    life) and point out picks above the character's level."""
+    body = {"slot": slot, "budget": budget, "tier": tier, "sort": sort, "sort_by": sort_by, "bands": bands,
+            "count": count, "top": top, "item_links": item_links, "stats": stats or {}, "min_stats": min_stats,
+            "instant": instant, "rarity": rarity, "res_other": res_other, "price_max": price_max,
+            "currency": currency, "compact": compact}
+    return post("/api/trade/pick", body, timeout=120)
+
+
+@trade_tool
+def poe2_gear_scan(budget: float, slots: list[str] | None = None, count: int = 20, top: int = 6,
+                   res_other: float = 0, instant: bool = False) -> dict:
+    """Scan every gear slot for the best upgrade the user can buy within a budget, ranked by score per exalt.
+    Use it for "what's the best upgrade I can buy for 10 ex".
+
+    budget: most to spend on one item, in exalted orbs. slots: limit the scan (default all; rings and daggers
+    are searched once). One search per slot, sorted by the stat the guide ranks first there (damage per second
+    for weapons), so it takes 20 to 40 seconds. Returns best_per_exalt (the top picks across slots, each with
+    slot, score, price, ex, per_ex, gains, losses) and per slot the best two with that slot's trade_url.
+    Follow up on a promising slot with poe2_trade_search and item_links. Call it once per question."""
+    return post("/api/trade/scan", {"budget": budget, "slots": slots or [], "count": count, "top": top,
+                                    "res_other": res_other, "instant": instant}, timeout=180)
+
+
 @mcp.tool()
-def poe2_trade_search(slot: str, tier: str = "cheap", price_max: float | None = None, currency: str | None = None,
-                      instant: bool = False, stats: dict | None = None, min_stats: int | None = None,
-                      count: int = 20, top: int = 8, rarity: str = "nonunique") -> dict:
-    """Search the PoE 2 trade site for one gear slot and rank the cheapest listings by how much they improve on what
-    the character wears, for what the guide wants in that slot.
-
-    slot: Weapon 1, Weapon 2, Helmet, Body Armour, Gloves, Boots, Ring 1, Ring 2, Amulet or Belt (or "boots", "ring",
-    "main hand"). tier: cheap, solid or top (how high the stat minimums are). price_max with currency (exalted, chaos,
-    divine, alch; leave currency out for any currency at exalted value). instant: only instant buyout listings.
-    stats: change a stat minimum or switch it off, keys life, res, move, aspd, evasion, phys, lightning, coldfire,
-    melee, spirit, dps, pdps, edps, like {"life": 50, "spirit": 0}. min_stats: how many of the stats an item needs.
-    count: listings to fetch (cheapest first, up to 40). top: how many ranked picks to return.
-
-    Each pick has its price, mods, damage per second for weapons, upgrade_score and the change in each stat. Read
-    the mods yourself too: the score is a guide, not the final word. Weigh score against price, mention resistances
-    the character would lose, and give the trade_url so the user can open the search. Never buy or message sellers:
-    the user does that in the game. The trade site allows about 5 searches per 10 seconds, so don't loop."""
-    body = {"slot": slot, "tier": tier, "price_max": price_max, "currency": currency, "instant": instant,
-            "stats": stats or {}, "min_stats": min_stats, "count": count, "top": top, "rarity": rarity}
-    return post("/api/trade/pick", body)
+def poe2_compare_item(text: str, price: str | None = None, slot: str | None = None, res_other: float = 0) -> dict:
+    """Score an item the user pastes against what they wear in that slot. text: the item as copied in game or on
+    the trade site with Ctrl+C (starts with "Item Class:"). price: what it costs, like "3 ex", "1 divine" or
+    "5 regal", for the price in exalted orbs and score per exalt. slot: only when the item class doesn't say
+    (Ring 2, Weapon 2). Returns the score, gains and losses (resistances show the useful part below 75%) and
+    too_high_level when the character can't wear it yet. Uses no trade search."""
+    return post("/api/trade/compare", {"text": text, "price": price, "slot": slot, "res_other": res_other})
 
 
 @mcp.tool()
