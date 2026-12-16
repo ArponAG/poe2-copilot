@@ -634,3 +634,8 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
 /* "13+" in an uncut gem: the number full size, the + small and raised */
 .u-hex b { display: inline-flex; align-items: flex-start; letter-spacing: -.02em; }
 .u-hex b sup { font-size: .55em; line-height: 1; margin: -.05em 0 0 1px; font-weight: 700; opacity: .85; }
+/* setup rows don't clip: spirit smoke, sigils and ascendancy runes spill over the row's edge like on the advice cards.
+   The mist and haze stay inside, with the row's rounded corners. */
+.sk-gl-row.src-spirit, .sk-gl-row.src-ascendancy, .sk-gl-row.src-item { overflow: visible; }
+.sk-gl-row.src-spirit::before, .sk-gl-row.src-ascendancy::before, .sk-gl-row.src-item::before { border-radius: inherit; }
+.sk-gl-row.src-spirit .sk-gl-ico, .sk-gl-row.src-ascendancy .sk-gl-ico { z-index: 2; }
