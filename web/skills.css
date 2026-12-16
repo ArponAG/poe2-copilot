@@ -7,9 +7,9 @@
 
 /* ---------- page head ---------- */
 .sk-head { margin-bottom: 14px; }
-.sk-where { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 8px; }
-.sk-where b { color: var(--gold-2); font-size: 16px; }
-.sk-where .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--dim); }
+.sk-title { display: flex; flex-direction: column; gap: 3px; }
+.sk-title h1 { margin: 0; line-height: 1.15; }
+.sk-where { color: var(--muted); font-size: 13px; }
 #page-skills h3 { font-size: 13px; font-weight: 600; margin: 0 0 10px; color: var(--text); }
 
 /* ---------- section 1: what to do ---------- */

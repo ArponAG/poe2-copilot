@@ -65,19 +65,20 @@
 .lu-mini img, .lu-mini .ph { width: 22px; height: 22px; border-radius: 5px; }
 
 /* gear focus */
-.gf { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.gf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; }
 .gf.compact { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
-.gf-slot { background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; min-width: 0; }
-.gf-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.gf-slot { background: rgba(255, 255, 255, .02); border: 1px solid rgba(255, 255, 255, .025); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.gf-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .gf-h b { font-size: 13px; font-weight: 600; }
 .gf-ico { width: 22px; height: 22px; color: var(--muted); flex: none; }
-.gf-ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.gf-note { font-size: 11px; color: var(--gold); background: var(--gold-soft); padding: 1px 7px; border-radius: 8px; }
-.gf-stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.gf-ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; opacity: .8; }
+.gf-note { font-size: 10.5px; color: var(--gold-2); background: rgba(201,162,74,.1); padding: 1px 7px; border-radius: 6px; }
+.gf-stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
 .gf-stats li { display: flex; gap: 8px; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
-.gf-stats li span { flex: none; width: 17px; height: 17px; border-radius: 50%; background: var(--panel-3); color: var(--dim); font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+.gf-stats li span { flex: none; width: 12px; font-size: 11px; font-weight: 600; color: var(--muted); opacity: .55; text-align: right; font-variant-numeric: tabular-nums; }
 .gf-stats li.top { color: var(--text); }
-.gf-stats li.top span { background: var(--gold); color: #1b1408; }
+.gf-stats li.top { font-weight: 500; }
+.gf-stats li.top span { color: var(--gold-2); opacity: 1; }
 .gf.compact .gf-stats li { font-size: 12px; }
 .gf-more { margin-top: 8px; }
 .gf-tips { margin-top: 6px; padding-left: 16px; }

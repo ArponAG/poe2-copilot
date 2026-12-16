@@ -102,7 +102,7 @@ window.addEventListener("scroll", hideTip, true);
 // ---------- navigation ----------
 function showPage() {
   let page = (location.hash || "#skills").slice(1).split("/")[0];
-  if (!$("page-" + page)) { page = "skills"; history.replaceState(null, "", "#skills"); }  // old links, like #now or #steps
+  if (!$("page-" + page) || page === "build") { page = "skills"; history.replaceState(null, "", "#skills"); }  // Build check is gone  // old links, like #now or #steps
   document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + page));
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.page === page));
   if (page === "tree" && window.loadTree) loadTree(curAct("tree"));
@@ -358,8 +358,8 @@ function noticeItems() {
   const acts = S.actions || [], out = [];
   // the game was patched and live sync stopped (poe2helper/memsync.py): shown until you open the Build page, once per version
   const pt = S.sync?.game?.patched, ptKey = pt && `patch-seen:${pt.version || "?"}`;
-  if (pt && (location.hash || "").slice(1) === "build") localStorage.setItem(ptKey, "1");
-  if (pt && !localStorage.getItem(ptKey)) out.push({ page: "build", kind: "warn", n: 0, text: `The game was patched${pt.label ? ` (${pt.label})` : ""}`,
+  if (pt && (location.hash || "").slice(1) === "skills") localStorage.setItem(ptKey, "1");
+  if (pt && !localStorage.getItem(ptKey)) out.push({ page: "skills", kind: "warn", n: 0, text: `The game was patched${pt.label ? ` (${pt.label})` : ""}`,
     sub: pt.trying ? "Copilot can't read it yet. Your progress still comes from the game log and PoB" : "Live sync is off until Copilot is updated. Your progress still comes from the game log and PoB" });
   const pas = acts.find((a) => a.kind === "passive");
   if (pas) out.push({ page: "tree", kind: "tree", n: +(pas.title.match(/\d+/) || [1])[0], text: pas.title, sub: pas.nodes?.[0]?.name ? `Next: ${pas.nodes[0].name}` : "" });

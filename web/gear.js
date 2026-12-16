@@ -1,6 +1,6 @@
 // page markup lives here so this file owns the whole page
 $("page-gear").innerHTML = `
-      <div class="page-head"><h1>Gear</h1><div class="acts" data-for="gear"></div><span id="gear-info"></span><span class="g-src" id="g-src"></span></div>
+      <div class="page-head"><h1>Gear</h1><span id="gear-info"></span><span class="g-src" id="g-src"></span></div>
       <section class="g-next" id="g-next"></section>
       <div class="g-main">
         <div class="card g-doll-card">
@@ -249,14 +249,16 @@ function drawGear() {
   if (!gearSel) gearSel = ups[0]?.sl.key || "mainHand";
 
   $("gear-info").innerHTML = infoBtn(G.assets?.gear_tip || "", "Gear tip");
-  $("g-src").innerHTML = src === "live" && S.live.offline ? `<i class="dot"></i>From the game when you last played${S.live.last_read ? `, ${esc(S.live.last_read)}` : ""}`
-    : src === "live" ? `<i class="dot ok"></i>Live from the game${S.live.read_at ? `, ${esc(S.live.read_at)}` : ""}`
-    : src === "pob" ? `<i class="dot"></i>From your last PoB sync. Start the game for live gear` : `<i class="dot off"></i>No gear yet. Start the game or sync PoB`;
+  // where the gear comes from, short: the time only, the full date on hover
+  const lastT = (S.live?.last_read || "").split(" ").pop()?.slice(0, 5);
+  $("g-src").innerHTML = src === "live" && S.live.offline ? `<i class="dot"></i><span title="${esc(S.live.last_read || "")}">Last game read${lastT ? ` ${esc(lastT)}` : ""}</span>`
+    : src === "live" ? `<i class="dot ok"></i>Live from the game`
+    : src === "pob" ? `<i class="dot"></i>From your PoB save` : `<i class="dot off"></i>No gear yet. Start the game`;
 
   // upgrade next
   $("g-next").innerHTML = ups.length ? `<div class="g-next-head"><h2>Upgrade next</h2></div>
     <div class="g-next-row">${ups.map((u, i) => `<button class="g-up ${gearSel === u.sl.key ? "sel" : ""}" data-gslot="${u.sl.key}">
-      <span class="g-up-n">${i + 1}</span>
+      <span class="g-up-n">${i + 1}</span><span class="g-up-slot">${esc(u.sl.name)}</span>
       <span class="g-up-art ${rar(u.my)}">${artOf(u.my) ? `<img src="${artOf(u.my)}" alt="">` : SLOT_SVG[u.sl.svg]}</span>
       <span class="g-up-body">
         <span class="g-up-title">${esc(u.title)}</span>

@@ -18,7 +18,7 @@ document.body.insertAdjacentHTML("beforeend", `<svg class="sk-fx-defs" width="0"
 $("page-skills").innerHTML = `
 
       <div class="page-head sk-head">
-        <h1>Skills</h1><span class="sk-where" id="sk-where"></span>
+        <div class="sk-title"><h1>Skills</h1><span class="sk-where" id="sk-where"></span></div>
       </div>
 
       <section class="sk-play">
@@ -642,7 +642,8 @@ function drawPlay(n) {
 // ---------- page ----------
 function drawSkills() {
   const n = curAct("skills");
-  $("sk-where").innerHTML = `Level <b>${S.level ?? "?"}</b> <span class="dot"></span> Act ${S.act ?? "?"}`;
+  // a short line on what the page shows; your level and act are already in the sidebar and the act picker
+  $("sk-where").textContent = n === S.stage_auto ? "What to press, what to socket and what to cut next" : `The guide's skills for ${stageName(n).toLowerCase()}`;
   drawBag();
   drawActions();
   drawPlay(n);
