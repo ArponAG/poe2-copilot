@@ -65,12 +65,19 @@ async function drawPace() {
     if (last && last.act === p.act) last.to = p.min; else { if (last) last.to = p.min; spans.push({ act: p.act, from: p.min, to: p.min }); }
   }
   if (spans.length) spans[spans.length - 1].to = end;
+  // each act is labelled once, short when its stretch is narrow, so going back to an old town doesn't stack labels
+  const labelled = new Set();
+  let labelEnd = -Infinity;
   const band = spans.map((sp) => {
     const g = (PACE.acts || []).find((a) => a.act === sp.act), [lo, hi] = g?.levels || [];
     if (lo == null) return "";
     const top = y(Math.min(hi ?? yMax, yMax)), bot = y(lo);
-    return `<rect class="pc-band" x="${x(sp.from)}" y="${top}" width="${Math.max(2, x(sp.to) - x(sp.from))}" height="${bot - top}"/>
-      <text class="pc-act" x="${x(sp.from) + 6}" y="${T - 8}">Act ${sp.act} · guide level ${lo}-${hi ?? "+"}</text>
+    const wpx = x(sp.to) - x(sp.from), x0 = x(sp.from) + 6;
+    const full = `Act ${sp.act} · guide level ${lo}-${hi ?? "+"}`, short = `Act ${sp.act}`;
+    const text = labelled.has(sp.act) || x0 < labelEnd ? "" : wpx >= full.length * 6 ? full : wpx >= short.length * 6 + 6 ? short : "";
+    if (text) { labelled.add(sp.act); labelEnd = x0 + text.length * 6 + 8; }
+    return `<rect class="pc-band" x="${x(sp.from)}" y="${top}" width="${Math.max(2, wpx)}" height="${bot - top}"/>
+      ${text ? `<text class="pc-act" x="${x0}" y="${T - 8}">${text}</text>` : ""}
       <line class="pc-sep" x1="${x(sp.from)}" x2="${x(sp.from)}" y1="${T - 4}" y2="${H - B}"/>`;
   }).join("");
   const ticks = [];

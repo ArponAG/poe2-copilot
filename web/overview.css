@@ -74,9 +74,11 @@
 .ov-bars { display: flex; flex-direction: column; gap: 10px; }
 .ov-bar { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center; font-size: 12.5px; }
 .ov-bar-l { color: var(--muted); }
-.ov-bar-t { height: 10px; background: var(--panel-3); border-radius: 99px; overflow: hidden; }
-.ov-bar-t i { display: block; height: 100%; background: var(--dim); border-radius: 99px; }
-.ov-bar.cur .ov-bar-t i { background: var(--gold); }
+.ov-bar-t { height: 4px; background: rgba(255,255,255,.05); border-radius: 99px; overflow: hidden; }
+.ov-bar-t i { display: block; height: 100%; background: rgba(255,255,255,.18); border-radius: 99px; }
+.ov-bar.cur .ov-bar-t i { background: rgba(201,162,74,.65); }
+.ov-bar.cur .ov-bar-l { color: var(--text); }
+.ov-bar-v { color: var(--muted); font-size: 12px; }
 .ov-bar-v { font-variant-numeric: tabular-nums; }
 @media (max-width: 1000px) { .ov-two { grid-template-columns: 1fr; } }
 
