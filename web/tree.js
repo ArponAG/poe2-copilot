@@ -40,15 +40,6 @@
   const shownAsc = () => viewAsc || (own() ? V.asc : null);
   const clsOf = (name) => (MAP.classes || []).find((c) => c.name === name);
   const ascInfo = (id) => { for (const c of MAP.classes || []) for (const a of c.ascendancies) if (a.id === id) return { ...a, cls: c.name }; return null; };
-  // Lich and Abyssal Lich share a spot: show one
-  function ascHidden(id) {
-    const a = ascInfo(id), cur = shownAsc();
-    if (!a) return false;
-    if (a.replace_by) return a.replace_by === cur;
-    if (a.replace) return a.id !== cur;
-    return false;
-  }
-
   // a node as the shown ascendancy has it (Abyssal Lich renames some of Lich's)
   function eff(n) {
     const a = n?.alt?.[shownAsc()];
@@ -72,33 +63,35 @@
   };
 
   function draw() {
-    V.nodes = MAP.nodes;
+    // only the ascendancy you have (or picked) is drawn, moved from its spot on PoB's rim into the
+    // middle ring where the game shows it
+    const cur = shownAsc(), AS = ascInfo(cur);
+    V.nodes = {};
+    for (const [id, raw] of Object.entries(MAP.nodes)) {
+      if (!raw.ascendancy) { V.nodes[id] = raw; continue; }
+      const n = eff(raw);
+      if (AS && n.ascendancy === cur) V.nodes[id] = { ...n, x: +(raw.x - AS.x).toFixed(1), y: +(raw.y - AS.y).toFixed(1) };
+    }
     V._guide = new Set(own() ? V.guide : []);
     V._mine = new Set(own() ? V.mine : []);
     V._next = new Set(own() ? V.next : []);
     V._amine = new Set(own() ? V.asc_mine || [] : []);
     V._aguide = new Set(own() ? V.asc_guide || [] : []);
     V._order = new Map((own() ? V.guide : []).map((id, i) => [id, i + 1]));
-    const hidden = new Set(Object.entries(MAP.nodes).filter(([, n]) => n.ascendancy && ascHidden(eff(n).ascendancy)).map(([id]) => +id));
-    const cur = shownAsc(), cls = clsOf(MAP.cls), start = MAP.nodes[MAP.start];
+    const cls = clsOf(MAP.cls), start = MAP.nodes[MAP.start];
     const out = [];
     out.push(`<defs><clipPath id="clip-c" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>
       <radialGradient id="next-glow"><stop offset="0%" stop-color="#6cc48a" stop-opacity=".35"/><stop offset="100%" stop-color="#6cc48a" stop-opacity="0"/></radialGradient>
       <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`);
 
-    // art: your class (or ascendancy) in the middle with the ring, and each ascendancy on the rim, like PoB draws it
+    // art: your class, or the ascendancy, in the middle with the ring
     out.push(`<g class="t-art" pointer-events="none">`);
-    const mid = (cls?.ascendancies || []).find((a) => a.id === cur) || cls;
-    if (mid?.art) out.push(`<image href="${ART(mid.art)}" x="-1500" y="-1500" width="3000" height="3000" opacity=".5"/>`);
+    const mid = (cls?.ascendancies || []).find((a) => a.id === cur) || (AS?.art ? AS : cls);
+    if (mid?.art) out.push(`<image href="${ART(mid.art)}" x="-1500" y="-1500" width="3000" height="3000" opacity="${AS ? 0.75 : 0.5}"/>`);
     out.push(`<image href="${ART("BGTree")}" x="-2000" y="-2000" width="4000" height="4000" opacity=".8"/>`);
     if (start) {
       const deg = 90 + Math.atan2(start.y, start.x) * 180 / Math.PI;
       out.push(`<image href="${ART("BGTreeActive")}" x="-2000" y="-2000" width="4000" height="4000" transform="rotate(${deg.toFixed(1)})"/>`);
-    }
-    for (const c of MAP.classes || []) for (const a of c.ascendancies) {
-      if (!a.art || ascHidden(a.id)) continue;
-      const op = a.id === cur ? 1 : c.name === MAP.cls ? 0.6 : 0.25;
-      out.push(`<image href="${ART(a.art)}" x="${a.x - 1500}" y="${a.y - 1500}" width="3000" height="3000" opacity="${op}"/>`);
     }
     out.push(`</g>`);
 
@@ -106,8 +99,8 @@
     const onPath = (id) => ["taken", "todo", "next", "off"].includes(status(id));
     out.push(`<g class="t-edges" fill="none" stroke-linecap="round">`);
     for (const [a, b, arc] of MAP.edges) {
-      if (hidden.has(a) || hidden.has(b)) continue;
-      const A = MAP.nodes[a], B = MAP.nodes[b];
+      const A = V.nodes[a], B = V.nodes[b];
+      if (!A || !B) continue;
       let col = A.ascendancy ? "#3b3426" : "#252a33", w = 8, dash = "", glow = false;
       if (owned(a) && owned(b)) { col = "#d9b257"; w = 18; glow = true; }
       else if ((V._next.has(a) || V._next.has(b)) && (owned(a) || owned(b) || V._next.has(a) && V._next.has(b))) { col = "#6cc48a"; w = 14; }
@@ -115,7 +108,8 @@
       else if ((A.unlock && A.unlock !== cur) || (B.unlock && B.unlock !== cur)) dash = "10 16";
       let d;
       if (arc) {
-        const [cx, cy] = arc;
+        let [cx, cy] = arc;
+        if (A.ascendancy && AS) { cx -= AS.x; cy -= AS.y; }
         // radius from the nodes themselves, so a rounding gap never stretches the arc into a U
         const r = ((Math.hypot(A.x - cx, A.y - cy) + Math.hypot(B.x - cx, B.y - cy)) / 2).toFixed(1);
         const cross = (A.x - cx) * (B.y - cy) - (A.y - cy) * (B.x - cx);
@@ -126,9 +120,8 @@
     out.push(`</g>`);
 
     const low = [], top = [];
-    for (const [idStr, raw] of Object.entries(MAP.nodes)) {
-      const id = +idStr, n = eff(raw);
-      if (hidden.has(id)) continue;
+    for (const [idStr, n] of Object.entries(V.nodes)) {
+      const id = +idStr;
       const st = status(id), big = n.t === "notable" || n.t === "keystone";
       let r = R[n.t] || 26;
       const isStart = n.t === "start";
@@ -203,7 +196,7 @@
       viewAsc = own() && id === V.asc ? null : id;
       draw();
       // centre on the ascendancy's nodes: its art's point is off to one side of them
-      const pts = Object.values(MAP.nodes).filter((n) => eff(n).ascendancy === id);
+      const pts = Object.values(V.nodes).filter((n) => n.ascendancy === id);
       if (pts.length) zoomTo(pts.reduce((s, n) => s + n.x, 0) / pts.length, pts.reduce((s, n) => s + n.y, 0) / pts.length, 3600);
       return;
     }
@@ -241,22 +234,22 @@
   function zoomTo(cx, cy, size) { setView(aspect(size, size, cx - size / 2, cy - size / 2)); }
   function fit() {
     if (!MAP) return;
-    const ids = own() ? [...V.guide, ...V.mine, ...V.next].filter((id) => MAP.nodes[id]) : [];
+    const ids = own() ? [...V.guide, ...V.mine, ...V.next].filter((id) => V.nodes[id]) : [];
     if (!ids.length) { const s = MAP.nodes[MAP.start] || { x: 0, y: 0 }; return zoomTo(s.x, s.y, 6000); }
-    const pts = ids.map((id) => MAP.nodes[id]);
+    const pts = ids.map((id) => V.nodes[id]);
     const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
     const pad = 180;
     const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad;
     setView(aspect(Math.max(...xs) - x + pad, Math.max(...ys) - y + pad, x, y));
   }
   function centerOn(id) {
-    const n = MAP?.nodes[id];
+    const n = V?.nodes?.[id];
     if (!n || !view) return;
     const w = Math.min(view.w, 2200), h = w * (view.h / view.w);
     setView({ x: n.x - w / 2, y: n.y - h / 2, w, h });
   }
   $("tree-fit").addEventListener("click", fit);
-  $("tree-whole")?.addEventListener("click", () => zoomTo(0, 0, 34000));
+  $("tree-whole")?.addEventListener("click", () => zoomTo(0, 0, 27000));
   $("tree-next-btn")?.addEventListener("click", () => { if (own() && V?.next?.length) centerOn(V.next[0]); });
   $("show-order-btn").addEventListener("click", () => {
     $("show-order").checked = !$("show-order").checked;
@@ -285,7 +278,7 @@
     // a click without dragging: mark the node taken or not taken (only on your own tree)
     const g = e.target.closest && e.target.closest("g[data-id]");
     if (!g || !V || !own()) return;
-    const id = +g.dataset.id, n = MAP.nodes[id];
+    const id = +g.dataset.id, n = V.nodes[id];
     if (id === V.start || n?.t === "start" || n?.t === "ascstart") return;
     if (n?.ascendancy && n.ascendancy !== V.asc) return;
     const has = n?.ascendancy ? V._amine.has(id) : V._mine.has(id);
@@ -304,7 +297,7 @@
     }
     const g = e.target.closest && e.target.closest("g[data-id]");
     if (!g || !V) { tip.style.display = "none"; return; }
-    const id = +g.dataset.id, n = eff(MAP.nodes[id]), st = status(id);
+    const id = +g.dataset.id, n = V.nodes[id], st = status(id);
     let label;
     if (n.t === "start") label = (n.classes || []).join(" and ") + " start";
     else if (n.ascendancy) label = `${n.ascendancy} ascendancy` + (own() ? { taken: ", you have it", todo: ", in the guide", none: "" }[st] || "" : "");
