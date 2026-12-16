@@ -7,9 +7,6 @@ from pathlib import Path
 from .buildcheck import next_nodes
 from .pob import Tree
 
-MARGIN = 900  # tree units around the interesting nodes
-
-
 def node_type(n: dict) -> str:
     if n.get("class_start"):
         return "start"
@@ -52,11 +49,56 @@ def _arc(a: dict, b: dict, aid: int, bid: int, radii: list, groups: dict):
     return [round(first["x"] + dx / 2 + perp * (dy / dist), 1), round(first["y"] + dy / 2 - perp * (dx / dist), 1), r]
 
 
-def tree_view(tree: Tree, tree_data_path: Path, guide_tree_file: Path, act: int, class_name: str,
-              mine: list[int] | None) -> dict:
+_maps: dict = {}
+
+
+def tree_map(tree: Tree, tree_data_path: Path, class_name: str) -> dict:
+    """The whole tree for one class: every node, every line, and where the class and ascendancy art goes.
+    Lines follow PoB (PassiveTree.lua): none between an ascendancy and the main tree, and none into a
+    class start except your own class's."""
+    key = (class_name, tree_data_path.stat().st_mtime)
+    if key in _maps:
+        return _maps[key]
     data = json.loads(tree_data_path.read_text(encoding="utf-8"))
     radii, groups = data["orbit_radii"], data["groups"]
+    start = tree.class_start(class_name)
+    nodes = {}
+    for nid, n in tree.nodes.items():
+        if "x" not in n:
+            continue
+        e = {"x": n["x"], "y": n["y"], "t": node_type(n), "name": tree.name(nid, class_name),
+             "stats": tree.stats(nid, class_name), "icon": n.get("icon")}
+        for k in ("ascendancy", "unlock", "alt"):
+            if n.get(k):
+                e[k] = n[k]
+        if n.get("ascendancystart"):
+            e["t"] = "ascstart"
+        if n.get("class_start"):
+            e["classes"] = n["class_start"]
+        nodes[nid] = e
+    edges = []
+    for nid, n in nodes.items():
+        for other in tree.nodes[nid]["links"]:
+            if other not in nodes or other <= nid:
+                continue
+            a, b = tree.nodes[nid], tree.nodes[other]
+            if a.get("ascendancy") != b.get("ascendancy"):
+                continue
+            if (a.get("class_start") and nid != start) or (b.get("class_start") and other != start):
+                continue
+            e = [nid, other]
+            arc = _arc(a, b, nid, other, radii, groups)
+            if arc:
+                e.append(arc)
+            edges.append(e)
+    out = {"cls": class_name, "start": start, "classes": data.get("classes", []), "nodes": nodes, "edges": edges}
+    _maps.clear()
+    _maps[key] = out
+    return out
 
+
+def tree_view(tree: Tree, tree_data_path: Path, guide_tree_file: Path, act: int, class_name: str,
+              mine: list[int] | None, asc: str = "") -> dict:
     guide_acts = json.loads(guide_tree_file.read_text(encoding="utf-8"))["acts"] if guide_tree_file.exists() else []
     usable = [a for a in guide_acts if a["act"] <= act]
     gt = usable[-1] if usable else None
@@ -100,45 +142,28 @@ def tree_view(tree: Tree, tree_data_path: Path, guide_tree_file: Path, act: int,
         next_act = {"act": na["act"], "points": len(new), "more": len(new - cur), "add": big(new - cur),
                     "drop": big(cur - new), "drop_count": len(cur - new), "ascendancy": na.get("ascendancy", [])}
 
-    focus = [n for n in set(guide_nodes) | set(mine) | set(nxt) | ({start} if start else set())
-             if "x" in tree.nodes.get(n, {})]
-    if not focus:
-        return {"nodes": {}, "edges": [], "guide": [], "mine": [], "next": [], "act": act}
-    xs = [tree.nodes[n]["x"] for n in focus]
-    ys = [tree.nodes[n]["y"] for n in focus]
-    box = (min(xs) - MARGIN, min(ys) - MARGIN, max(xs) + MARGIN, max(ys) + MARGIN)
-
-    nodes = {}
-    for nid, n in tree.nodes.items():
-        if "x" not in n or n.get("ascendancy"):
-            continue
-        if not (box[0] <= n["x"] <= box[2] and box[1] <= n["y"] <= box[3]):
-            continue
-        t = node_type(n)
-        if t == "start" and nid != start:
-            continue
-        nodes[nid] = {"x": n["x"], "y": n["y"], "t": t, "name": tree.name(nid, class_name),
-                      "stats": tree.stats(nid, class_name), "icon": n.get("icon")}
-
-    edges = []
-    for nid in nodes:
-        for other in tree.nodes[nid]["links"]:
-            if other in nodes and nid < other:
-                a, b = tree.nodes[nid], tree.nodes[other]
-                e = [nid, other]
-                arc = _arc(a, b, nid, other, radii, groups)
-                if arc:
-                    e.append(arc)
-                edges.append(e)
+    # the guide's ascendancy picks as node ids, in your ascendancy (or the guide's)
+    asc_name = asc
+    asc_guide = []
+    for name in (gt.get("ascendancy", []) if gt else []):
+        ids = [i for i in tree.ids_by_name(name) if tree.nodes[i].get("ascendancy")]
+        pick = [i for i in ids if tree.nodes[i]["ascendancy"] == asc_name] or ids[:1]
+        asc_guide += pick
+    if not asc_name and asc_guide:
+        asc_name = tree.nodes[asc_guide[0]]["ascendancy"]
+    mine_asc = sorted(n for n in all_mine if tree.is_ascendancy(n))
+    if not asc_name and mine_asc:
+        asc_name = tree.nodes[mine_asc[0]]["ascendancy"]
 
     return {
         "act": act,
         "tree_act": gt["act"] if gt else None,
-        "box": box,
-        "nodes": nodes,
-        "edges": edges,
+        "cls": class_name,
+        "asc": asc_name,
+        "asc_guide": asc_guide,
+        "asc_mine": mine_asc,
         "guide": guide_nodes,
-        "mine": [n for n in mine if n in nodes],
+        "mine": mine,
         "next": nxt,
         "start": start,
         "ascendancy": ascendancy,

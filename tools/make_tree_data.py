@@ -95,6 +95,32 @@ def as_list(t):
     return []
 
 
+def art_name(image):
+    # "classShadow:Class1" is cropped to web/data/tree/classShadow_Class1.webp by make_tree_art.py
+    return image.replace(":", "_") if image else None
+
+
+def classes(tree, nodes):
+    """Each class with its start node, centre art and ascendancies. An ascendancy's art is drawn
+    3000 wide, centred on its x and y, the way PoB's PassiveTreeView does."""
+    out = []
+    for c in as_list(tree["classes"]):
+        name = c["name"]
+        start = next((nid for nid, n in nodes.items() if name in n.get("class_start", [])), None)
+        ascs = []
+        for a in as_list(c.get("ascendancies")):
+            bg = a.get("background") or {}
+            ascs.append({"id": a["id"], "name": a["name"], "internal": a.get("internalId"),
+                         "x": round(bg.get("x", 0), 1), "y": round(bg.get("y", 0), 1), "art": art_name(bg.get("image")),
+                         "start": next((nid for nid, n in nodes.items() if n.get("ascendancy") == a["id"] and n.get("ascendancystart")), None),
+                         **({"replace": a["replace"]} if a.get("replace") else {}),
+                         **({"replace_by": a["replaceBy"]} if a.get("replaceBy") else {})})
+        out.append({"name": name, "start": start, "art": art_name((c.get("background") or {}).get("image")),
+                    "attr": {"str": c.get("base_str"), "dex": c.get("base_dex"), "int": c.get("base_int")},
+                    "ascendancies": ascs})
+    return out
+
+
 def main():
     src = Path(sys.argv[1])
     text = src.read_text(encoding="utf-8")
@@ -104,8 +130,10 @@ def main():
     radii, angles = const["orbitRadii"], const["orbitAnglesByOrbit"]
     groups = tree["groups"]
     nodes = {}
+    # mastery pictures: PoB never draws or links these, they're art behind a group
+    images = {nid for nid, n in tree["nodes"].items() if isinstance(n, dict) and n.get("isOnlyImage")}
     for nid, n in tree["nodes"].items():
-        if not isinstance(nid, int) or not isinstance(n, dict):
+        if not isinstance(nid, int) or not isinstance(n, dict) or nid in images:
             continue
         entry = {"name": n.get("name", "")}
         # Position, the way PoB2 does it (PassiveTree.lua): group centre plus a point on the orbit
@@ -120,9 +148,13 @@ def main():
             entry["orbit"] = o
         if n.get("icon"):
             entry["icon"] = n["icon"]
-        for flag in ("isNotable", "isKeystone", "isAttribute", "isJewelSocket", "isAscendancyStart"):
+        for flag in ("isNotable", "isKeystone", "isAttribute", "isJewelSocket", "isAscendancyStart", "isFreeAllocate",
+                     "isMultipleChoice", "isMultipleChoiceOption"):
             if n.get(flag):
                 entry[flag[2:].lower()] = True
+        # main tree nodes only one ascendancy can reach (Oracle's)
+        if isinstance(n.get("unlockConstraint"), dict) and n["unlockConstraint"].get("ascendancy"):
+            entry["unlock"] = n["unlockConstraint"]["ascendancy"]
         if n.get("ascendancyName"):
             entry["ascendancy"] = n["ascendancyName"]
         if n.get("classesStart"):
@@ -134,12 +166,17 @@ def main():
             entry["options"] = {cls: o.get("name") for cls, o in n["options"].items() if isinstance(o, dict)}
             entry["option_stats"] = {cls: as_list(o.get("stats")) for cls, o in n["options"].items()
                                      if isinstance(o, dict) and o.get("stats")}
+        # Abyssal Lich reuses Lich's nodes, some with another name, icon and stats
+        alt = {k: {"name": o.get("name"), "stats": as_list(o.get("stats")), "icon": o.get("icon")}
+               for k, o in (n.get("options") or {}).items() if isinstance(o, dict) and o.get("ascendancyName")}
+        if alt:
+            entry["alt"] = {k: {f: v for f, v in a.items() if v} for k, a in alt.items()}
         links = [c["id"] if isinstance(c, dict) else c for c in as_list(n.get("connections"))]
         links += [x for x in as_list(n.get("out")) + as_list(n.get("in")) if isinstance(x, (int, str))]
-        entry["links"] = sorted({int(x) for x in links})
+        entry["links"] = sorted({int(x) for x in links} - images - {nid})
         # each link's curve: 0 is a straight line; otherwise the orbit radius index, and its sign says which way it bends
         arcs = {str(int(c["id"])): int(c["orbit"]) for c in as_list(n.get("connections"))
-                if isinstance(c, dict) and c.get("orbit") not in (None, 0)}
+                if isinstance(c, dict) and c.get("orbit") not in (None, 0) and int(c["id"]) not in images}
         if arcs:
             entry["arcs"] = arcs
         nodes[nid] = entry
@@ -150,6 +187,7 @@ def main():
                 nodes[other]["links"].append(nid)
     out = Path(__file__).parent.parent / "poe2helper" / "tree_data.json"
     out.write_text(json.dumps({"source": f"Path of Building PoE2 {src.parent.name}/tree.lua",
+                               "classes": classes(tree, nodes),
                                "orbit_radii": [radii[k] for k in sorted(radii)],
                                "groups": {gid: [round(g["x"], 1), round(g["y"], 1)] for gid, g in groups.items()
                                           if isinstance(g, dict) and "x" in g},

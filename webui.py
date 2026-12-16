@@ -41,7 +41,7 @@ from poe2helper.advisor import next_actions, wishlist as gem_wishlist, tier_of, 
 from poe2helper.bagcheck import check as bag_check, weapon_dps
 from poe2helper import trade
 from poe2helper.progress import Progress
-from poe2helper.treeview import tree_view
+from poe2helper.treeview import tree_map, tree_view
 from poe2helper.roadmap import roadmap
 from poe2helper.history import History
 from poe2helper import maxroll
@@ -601,7 +601,14 @@ class App:
         act = min(act, self.guide["acts"][-1]["act"])  # the endgame uses the last act's tree
         cls = self.guide["guide"].get("class", "")
         mine = sorted(self.owned.nodes)
-        return tree_view(self.tree, TREE_PATH, GUIDE_DIR / self.guide_name / "tree.json", act, cls, mine)
+        asc = self.update_ascendancy()
+        out = tree_view(self.tree, TREE_PATH, GUIDE_DIR / self.guide_name / "tree.json", act, cls, mine,
+                        asc["mine"] or asc["guide"])
+        out["asc_own"] = asc["mine"]
+        return out
+
+    def tree_map_json(self, cls: str) -> dict:
+        return tree_map(self.tree, TREE_PATH, cls or self.guide["guide"].get("class", ""))
 
     # ---- guide update -------------------------------------------------
     def _fetch_guide(self, url: str) -> tuple[dict, dict]:
@@ -1312,6 +1319,8 @@ def make_handler(app: App):
                 if path == "/api/tree":
                     act = q.get("act", [""])[0]
                     return self.send_json(app.tree_json(int(act) if act.isdigit() else None))
+                if path == "/api/tree-map":
+                    return self.send_json(app.tree_map_json(q.get("cls", [""])[0]))
                 if path == "/api/gap":
                     act = q.get("act", [""])[0]
                     return self.send_json(app.gap(int(act) if act.isdigit() else None))

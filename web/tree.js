@@ -1,153 +1,257 @@
-// Passive tree view: draws the part of the real tree around the guide's path.
+// Passive tree view: the whole tree, your guide's path and points on top, and every class's ascendancies.
 (() => {
   const svg = $("tree-svg"), box = $("tree-box"), tip = $("tree-tip");
-  const NS = "http://www.w3.org/2000/svg";
-  const R = { small: 26, attribute: 26, jewel: 34, notable: 50, keystone: 62, start: 64 };
-  let V = null, view = null, loadedFor = null;
+  const R = { small: 26, attribute: 26, jewel: 34, notable: 50, keystone: 62, start: 64, ascstart: 40 };
+  const ART = (name) => `/data/tree/${name}.webp`;
+  const FAR = 9000, LABELS = 14000;  // view widths where small icons, then names, stop drawing
+  let V = null, MAP = null, view = null, loadedFor = null;
+  let viewCls = null, viewAsc = null;  // another class or ascendancy to look at; null is your own
 
   window.treeNeedsReload = () => {
     if (document.querySelector("#page-tree.active")) loadTree(curAct("tree"));
     else loadedFor = null;
   };
 
+  async function getMap(cls) {
+    if (MAP && MAP.cls === cls) return MAP;
+    MAP = await (await fetch("/api/tree-map?cls=" + encodeURIComponent(cls))).json();
+    return MAP;
+  }
+
   window.loadTree = async (act, force) => {
-    const key = act + "|" + (S?.owned?.updated_at || "") + "|" + (S?.owned?.nodes?.length || 0);
+    const key = act + "|" + (S?.owned?.updated_at || "") + "|" + (S?.owned?.nodes?.length || 0) + "|" + (viewCls || "") + "|" + (viewAsc || "");
     if (!force && key === loadedFor) return;
-    const sameAct = loadedFor && loadedFor.split("|")[0] === String(act);
+    const same = loadedFor && loadedFor.split("|")[0] === String(act) && loadedFor.split("|")[3] === (viewCls || "");
     loadedFor = key;
     V = await (await fetch("/api/tree?act=" + act)).json();
+    await getMap(viewCls || V.cls);
     draw();
     side();
-    if (!sameAct || !view) fit(); else setView(view);  // keep your zoom when only your points changed
+    if (!same || !view) fit(); else setView(view);  // keep your zoom when only your points changed
   };
 
+  const own = () => !viewCls || viewCls === V.cls;
+  const shownAsc = () => viewAsc || (own() ? V.asc : null);
+  const clsOf = (name) => (MAP.classes || []).find((c) => c.name === name);
+  const ascInfo = (id) => { for (const c of MAP.classes || []) for (const a of c.ascendancies) if (a.id === id) return { ...a, cls: c.name }; return null; };
+  // Lich and Abyssal Lich share a spot: show one
+  function ascHidden(id) {
+    const a = ascInfo(id), cur = shownAsc();
+    if (!a) return false;
+    if (a.replace_by) return a.replace_by === cur;
+    if (a.replace) return a.id !== cur;
+    return false;
+  }
+
+  // a node as the shown ascendancy has it (Abyssal Lich renames some of Lich's)
+  function eff(n) {
+    const a = n?.alt?.[shownAsc()];
+    return a ? { ...n, ...a, ascendancy: shownAsc() } : n;
+  }
+
   function status(id) {
-    const guide = V._guide, mine = V._mine;
+    if (!own()) return id === MAP.start ? "taken" : "none";
+    const n = V.nodes[id];
+    if (n?.t === "ascstart" && n.ascendancy === V.asc && V._amine.size) return "taken";  // you start there once you ascend
+    if (n?.ascendancy) return V._amine.has(id) ? "taken" : V._aguide.has(id) ? "todo" : "none";
     if (V._next.has(id)) return "next";
-    if (mine.has(id) || id === V.start) return guide.has(id) || id === V.start ? "taken" : "off";
-    if (guide.has(id)) return "todo";
+    if (V._mine.has(id) || id === V.start) return V._guide.has(id) || id === V.start ? "taken" : "off";
+    if (V._guide.has(id)) return "todo";
     return "none";
   }
 
-  function el(tag, attrs, parent) {
-    const e = document.createElementNS(NS, tag);
-    for (const k in attrs) e.setAttribute(k, attrs[k]);
-    if (parent) parent.appendChild(e);
-    return e;
-  }
+  const COLORS = {
+    taken: ["#c9a24a", "#f0d27e"], todo: ["#15171c", "#a88a43"], next: ["#6cc48a", "#a6e5bb"],
+    off: ["#e06a5f", "#f09a91"], none: ["#1b1e25", "#3a404c"], asc: ["#1d1a14", "#7a6436"],
+  };
 
   function draw() {
-    svg.innerHTML = "";
-    if (!V.nodes || !Object.keys(V.nodes).length) {
-      svg.innerHTML = `<text x="50%" y="50%" fill="#8e8a80" text-anchor="middle" font-size="14">The guide has no tree for this act yet.</text>`;
-      svg.removeAttribute("viewBox");
-      return;
+    V.nodes = MAP.nodes;
+    V._guide = new Set(own() ? V.guide : []);
+    V._mine = new Set(own() ? V.mine : []);
+    V._next = new Set(own() ? V.next : []);
+    V._amine = new Set(own() ? V.asc_mine || [] : []);
+    V._aguide = new Set(own() ? V.asc_guide || [] : []);
+    V._order = new Map((own() ? V.guide : []).map((id, i) => [id, i + 1]));
+    const hidden = new Set(Object.entries(MAP.nodes).filter(([, n]) => n.ascendancy && ascHidden(eff(n).ascendancy)).map(([id]) => +id));
+    const cur = shownAsc(), cls = clsOf(MAP.cls), start = MAP.nodes[MAP.start];
+    const out = [];
+    out.push(`<defs><clipPath id="clip-c" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>
+      <radialGradient id="next-glow"><stop offset="0%" stop-color="#6cc48a" stop-opacity=".35"/><stop offset="100%" stop-color="#6cc48a" stop-opacity="0"/></radialGradient>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`);
+
+    // art: your class (or ascendancy) in the middle with the ring, and each ascendancy on the rim, like PoB draws it
+    out.push(`<g class="t-art" pointer-events="none">`);
+    const mid = (cls?.ascendancies || []).find((a) => a.id === cur) || cls;
+    if (mid?.art) out.push(`<image href="${ART(mid.art)}" x="-1500" y="-1500" width="3000" height="3000" opacity=".5"/>`);
+    out.push(`<image href="${ART("BGTree")}" x="-2000" y="-2000" width="4000" height="4000" opacity=".8"/>`);
+    if (start) {
+      const deg = 90 + Math.atan2(start.y, start.x) * 180 / Math.PI;
+      out.push(`<image href="${ART("BGTreeActive")}" x="-2000" y="-2000" width="4000" height="4000" transform="rotate(${deg.toFixed(1)})"/>`);
     }
-    V._guide = new Set(V.guide);
-    V._mine = new Set(V.mine);
-    V._next = new Set(V.next);
-    V._order = new Map(V.guide.map((id, i) => [id, i + 1]));
-    const defs = el("defs", {}, svg);
-    const cp = el("clipPath", { id: "clip-c", clipPathUnits: "objectBoundingBox" }, defs);
-    el("circle", { cx: 0.5, cy: 0.5, r: 0.5 }, cp);
-    const ng = el("radialGradient", { id: "next-glow" }, defs);
-    el("stop", { offset: "0%", "stop-color": "#6cc48a", "stop-opacity": 0.35 }, ng);
-    el("stop", { offset: "100%", "stop-color": "#6cc48a", "stop-opacity": 0 }, ng);
-    const glow = el("filter", { id: "glow", x: "-50%", y: "-50%", width: "200%", height: "200%" }, defs);
-    el("feGaussianBlur", { stdDeviation: 14, result: "b" }, glow);
-    const merge = el("feMerge", {}, glow);
-    el("feMergeNode", { in: "b" }, merge);
-    el("feMergeNode", { in: "SourceGraphic" }, merge);
+    for (const c of MAP.classes || []) for (const a of c.ascendancies) {
+      if (!a.art || ascHidden(a.id)) continue;
+      const op = a.id === cur ? 1 : c.name === MAP.cls ? 0.6 : 0.25;
+      out.push(`<image href="${ART(a.art)}" x="${a.x - 1500}" y="${a.y - 1500}" width="3000" height="3000" opacity="${op}"/>`);
+    }
+    out.push(`</g>`);
 
-    const gEdges = el("g", {}, svg), gNodes = el("g", {}, svg), gTop = el("g", {}, svg);
-    const onPath = (id) => V._guide.has(id) || V._mine.has(id) || id === V.start;
-    const owned = (id) => V._mine.has(id) || id === V.start;
-
-    for (const e of V.edges) {
-      const [a, b, arc] = e, A = V.nodes[a], B = V.nodes[b];
-      let cls = "#252a33", w = 8, dash = "", glowOn = false;
-      if (owned(a) && owned(b)) { cls = "#d9b257"; w = 18; glowOn = true; }
-      else if ((V._next.has(a) || V._next.has(b)) && (owned(a) || owned(b) || V._next.has(a) && V._next.has(b))) { cls = "#6cc48a"; w = 14; }
-      else if (onPath(a) && onPath(b)) { cls = "#8a7238"; w = 12; dash = "26 18"; }
+    const owned = (id) => status(id) === "taken";
+    const onPath = (id) => ["taken", "todo", "next", "off"].includes(status(id));
+    out.push(`<g class="t-edges" fill="none" stroke-linecap="round">`);
+    for (const [a, b, arc] of MAP.edges) {
+      if (hidden.has(a) || hidden.has(b)) continue;
+      const A = MAP.nodes[a], B = MAP.nodes[b];
+      let col = A.ascendancy ? "#3b3426" : "#252a33", w = 8, dash = "", glow = false;
+      if (owned(a) && owned(b)) { col = "#d9b257"; w = 18; glow = true; }
+      else if ((V._next.has(a) || V._next.has(b)) && (owned(a) || owned(b) || V._next.has(a) && V._next.has(b))) { col = "#6cc48a"; w = 14; }
+      else if (onPath(a) && onPath(b)) { col = "#8a7238"; w = 12; dash = "26 18"; }
+      else if ((A.unlock && A.unlock !== cur) || (B.unlock && B.unlock !== cur)) dash = "10 16";
       let d;
       if (arc) {
         const [cx, cy] = arc;
-        // the radius from the node itself: the orbit table can be off for some groups, and a radius
-        // smaller than half the gap makes the browser stretch the arc into a U
-        const r = (Math.hypot(A.x - cx, A.y - cy) + Math.hypot(B.x - cx, B.y - cy)) / 2;
+        // radius from the nodes themselves, so a rounding gap never stretches the arc into a U
+        const r = ((Math.hypot(A.x - cx, A.y - cy) + Math.hypot(B.x - cx, B.y - cy)) / 2).toFixed(1);
         const cross = (A.x - cx) * (B.y - cy) - (A.y - cy) * (B.x - cx);
-        d = `M${A.x} ${A.y} A${r} ${r} 0 0 ${cross > 0 ? 1 : 0} ${B.x} ${B.y}`;
-      } else d = `M${A.x} ${A.y} L${B.x} ${B.y}`;
-      el("path", { d, stroke: cls, "stroke-width": w, fill: "none", "stroke-linecap": "round", "stroke-dasharray": dash, filter: glowOn ? "url(#glow)" : "" }, gEdges);
+        d = `M${A.x} ${A.y}A${r} ${r} 0 0 ${cross > 0 ? 1 : 0} ${B.x} ${B.y}`;
+      } else d = `M${A.x} ${A.y}L${B.x} ${B.y}`;
+      out.push(`<path d="${d}" stroke="${col}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ""}${glow ? ` filter="url(#glow)"` : ""}/>`);
     }
+    out.push(`</g>`);
 
-    for (const [idStr, n] of Object.entries(V.nodes)) {
-      const id = +idStr, st = status(id), r = R[n.t] || 17;
-      const g = el("g", { "data-id": id, style: "cursor:pointer" }, n.t === "notable" || n.t === "keystone" || st === "next" ? gTop : gNodes);
-      const colors = {
-        taken: { fill: "#c9a24a", stroke: "#f0d27e" }, todo: { fill: "#15171c", stroke: "#a88a43" },
-        next: { fill: "#6cc48a", stroke: "#a6e5bb" }, off: { fill: "#e06a5f", stroke: "#f09a91" }, none: { fill: "#1b1e25", stroke: "#3a404c" },
-      }[st];
-      if (st === "next") el("circle", { cx: n.x, cy: n.y, r: r + 6, fill: "none", stroke: "#6cc48a", class: "pulse" }, g);
-      if (id === V.next[0]) {
+    const low = [], top = [];
+    for (const [idStr, raw] of Object.entries(MAP.nodes)) {
+      const id = +idStr, n = eff(raw);
+      if (hidden.has(id)) continue;
+      const st = status(id), big = n.t === "notable" || n.t === "keystone";
+      let r = R[n.t] || 26;
+      const isStart = n.t === "start";
+      // a class start isn't a node: the ring's start marker shows it, like in the game
+      if (isStart) continue;
+      const locked = n.unlock && n.unlock !== cur;
+      const [fill, stroke] = st === "none" && n.ascendancy ? COLORS.asc : COLORS[st];
+      const parts = [];
+      if (st === "next") parts.push(`<circle cx="${n.x}" cy="${n.y}" r="${r + 6}" fill="none" stroke="#6cc48a" class="pulse"/>`);
+      if (own() && id === V.next[0]) {
         // the very next point: a wide soft ring and a "Next" tag, readable even zoomed out
-        el("circle", { cx: n.x, cy: n.y, r: r + 70, fill: "url(#next-glow)", "pointer-events": "none" }, g);
-        el("circle", { cx: n.x, cy: n.y, r: r + 26, fill: "none", stroke: "#a6e5bb", "stroke-width": 6, opacity: 0.8 }, g);
-        const t = el("text", { x: n.x, y: n.y - r - 64, "text-anchor": "middle", "font-size": 64, "font-weight": 700, fill: "#a6e5bb",
-          "paint-order": "stroke", stroke: "#0c0d10", "stroke-width": 12, class: "tn-next" }, g);
-        t.textContent = "Next";
+        parts.push(`<circle cx="${n.x}" cy="${n.y}" r="${r + 70}" fill="url(#next-glow)" pointer-events="none"/>
+          <circle cx="${n.x}" cy="${n.y}" r="${r + 26}" fill="none" stroke="#a6e5bb" stroke-width="6" opacity=".8"/>
+          <text x="${n.x}" y="${n.y - r - 64}" text-anchor="middle" font-size="64" font-weight="700" fill="#a6e5bb" paint-order="stroke" stroke="#0c0d10" stroke-width="12" class="tn-next">Next</text>`);
       }
-      el("circle", { cx: n.x, cy: n.y, r, fill: colors.fill, stroke: colors.stroke, "stroke-width": n.t === "notable" || n.t === "keystone" ? 6 : 4,
-        opacity: st === "none" ? 0.7 : 1, filter: st === "taken" && (n.t === "notable" || n.t === "keystone") ? "url(#glow)" : "" }, g);
-      if (n.icon && n.t !== "start" && (n.t === "notable" || n.t === "keystone" || st !== "none")) {
+      if (n.ascendancy && st === "taken") parts.push(`<circle cx="${n.x}" cy="${n.y}" r="${r + 16}" fill="none" stroke="#ffd27a" stroke-width="3" opacity=".55" filter="url(#glow)"/>`);
+      parts.push(`<circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${big || n.ascendancy ? 6 : 4}"${st === "none" ? ` opacity="${locked ? 0.35 : 0.8}"` : ""}${locked ? ` stroke-dasharray="8 8"` : ""}${st === "taken" && (big || n.ascendancy) ? ` filter="url(#glow)"` : ""}/>`);
+      if (n.icon && !isStart) {
         const s = (r - 5) * 2;
-        el("image", { href: icon(n.icon), x: n.x - s / 2, y: n.y - s / 2, width: s, height: s, "clip-path": "url(#clip-c)",
-          opacity: st === "none" ? 0.4 : st === "todo" ? 0.6 : 1, preserveAspectRatio: "xMidYMid slice" }, g);
+        const op = st === "none" ? (locked ? 0.25 : n.ascendancy ? 0.75 : 0.55) : st === "todo" ? 0.7 : 1;
+        parts.push(`<image href="${icon(n.icon)}" x="${n.x - s / 2}" y="${n.y - s / 2}" width="${s}" height="${s}" clip-path="url(#clip-c)" opacity="${op}" preserveAspectRatio="xMidYMid slice"${big || n.ascendancy || st !== "none" ? "" : ` class="ics"`}/>`);
       }
       if (st === "next") {
-        const num = V.next.indexOf(id) + 1;
-        el("circle", { cx: n.x + r, cy: n.y - r, r: 28, fill: "#6cc48a", stroke: "#0c0d10", "stroke-width": 5 }, g);
-        const t = el("text", { x: n.x + r, y: n.y - r + 11, "text-anchor": "middle", "font-size": 32, "font-weight": 700, fill: "#0c1a10" }, g);
-        t.textContent = num;
+        parts.push(`<circle cx="${n.x + r}" cy="${n.y - r}" r="28" fill="#6cc48a" stroke="#0c0d10" stroke-width="5"/>
+          <text x="${n.x + r}" y="${n.y - r + 11}" text-anchor="middle" font-size="32" font-weight="700" fill="#0c1a10">${V.next.indexOf(id) + 1}</text>`);
       }
-      if (n.t === "notable" || n.t === "keystone") {
-        const t = el("text", { x: n.x, y: n.y + r + 50, "text-anchor": "middle", "font-size": 46,
-          fill: st === "none" ? "#5f5c55" : st === "taken" ? "#e3c06a" : "#e7e4dc", "paint-order": "stroke", stroke: "#0c0d10", "stroke-width": 8 }, g);
-        t.textContent = n.name;
+      // names only on your path; the rest are in the tooltip
+      if (big && st !== "none") {
+        const col = st === "none" ? (n.ascendancy ? "#b39a62" : "#6f6b63") : st === "taken" ? "#e3c06a" : "#e7e4dc";
+        parts.push(`<text x="${n.x}" y="${n.y + r + 50}" text-anchor="middle" font-size="46" fill="${col}" paint-order="stroke" stroke="#0c0d10" stroke-width="8" class="lbl">${esc(n.name)}</text>`);
       }
-      if ($("show-order").checked && V._order.has(id) && st !== "next") {
-        const t = el("text", { x: n.x, y: n.y + 9, "text-anchor": "middle", "font-size": 30, "font-weight": 700,
-          fill: st === "taken" ? "#1b1408" : "#e3c06a", "pointer-events": "none" }, gTop);
-        if (n.t !== "notable") t.textContent = V._order.get(id);
+      const g = `<g data-id="${id}" style="cursor:pointer">${parts.join("")}</g>`;
+      (big || n.ascendancy || st === "next" || st === "taken" ? top : low).push(g);
+      if ($("show-order").checked && V._order.has(id) && st !== "next" && n.t !== "notable") {
+        top.push(`<text x="${n.x}" y="${n.y + 9}" text-anchor="middle" font-size="30" font-weight="700" fill="${st === "taken" ? "#1b1408" : "#e3c06a"}" pointer-events="none">${V._order.get(id)}</text>`);
       }
     }
+    out.push(`<g>${low.join("")}</g><g>${top.join("")}</g>`);
+    svg.innerHTML = out.join("");
+    if (view) setView(view);
+    drawClassPicker();
   }
 
+  // ----- class and ascendancy picker -----
+  function drawClassPicker() {
+    const host = $("tree-class");
+    if (!host || !MAP) return;
+    const mineCls = V.cls, cur = shownAsc(), cls = clsOf(MAP.cls);
+    const runes = typeof SK_RUNES !== "undefined" ? SK_RUNES : "";
+    const opts = (MAP.classes || []).map((c) => `<option value="${esc(c.name)}"${c.name === MAP.cls ? " selected" : ""}>${esc(c.name)}${c.name === mineCls ? " (you)" : ""}</option>`).join("");
+    const ascs = (cls?.ascendancies || []).map((a) => {
+      const on = a.id === cur, you = own() && a.id === V.asc_own;
+      return `<button class="tc-asc ${on ? "on" : ""}" data-asc="${esc(a.id)}" title="${esc(a.name)}${you ? " (your ascendancy)" : ""}">
+        <span class="tp-asc-ico ${on ? "taken" : ""}"><span class="sk-halo" aria-hidden="true"></span>${on ? `<span class="sk-runes" aria-hidden="true">${runes}</span>` : ""}<img src="${ART(a.art)}" alt=""></span>
+        <span class="tc-name">${esc(a.name)}</span></button>`;
+    }).join("");
+    host.innerHTML = `<div class="tc-row"><span class="tc-lbl">Class</span><select id="tree-cls" class="tc-sel">${opts}</select></div>
+      <div class="tc-ascs">${ascs}</div>
+      ${own() ? "" : `<button class="tc-back" id="tree-back">Back to your tree</button>`}`;
+  }
+  document.addEventListener("change", async (e) => {
+    if (e.target.id !== "tree-cls") return;
+    const c = e.target.value;
+    viewCls = c === V.cls ? null : c;
+    viewAsc = null;
+    await loadTree(curAct("tree"), true);
+  });
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest(".tc-asc");
+    if (b && V) {
+      const id = b.dataset.asc;
+      viewAsc = own() && id === V.asc ? null : id;
+      draw();
+      // centre on the ascendancy's nodes: its art's point is off to one side of them
+      const pts = Object.values(MAP.nodes).filter((n) => eff(n).ascendancy === id);
+      if (pts.length) zoomTo(pts.reduce((s, n) => s + n.x, 0) / pts.length, pts.reduce((s, n) => s + n.y, 0) / pts.length, 3600);
+      return;
+    }
+    if (e.target.id === "tree-back") { viewCls = null; viewAsc = null; await loadTree(curAct("tree"), true); }
+  });
+
   // ----- pan and zoom -----
-  function setView(v) { view = v; svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`); }
-  function fit() {
-    if (!V.nodes || !Object.keys(V.nodes).length) return;
-    const ids = [...V.guide, ...V.mine, ...V.next].filter((id) => V.nodes[id]);
-    const pts = ids.length ? ids.map((id) => V.nodes[id]) : Object.values(V.nodes);
-    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-    const pad = 180;
-    let x = Math.min(...xs) - pad, y = Math.min(...ys) - pad, w = Math.max(...xs) - x + pad, h = Math.max(...ys) - y + pad;
+  // the whole tree is ~20k shapes, too many to redraw each frame: while you drag or scroll the drawn
+  // picture just moves with a CSS transform, and it's redrawn at the new spot once you stop
+  let drawn = null, settle = null;
+  function setView(v, live) {
+    view = v;
+    clearTimeout(settle);
+    if (live && drawn) {
+      const k = drawn.w / v.w, px = svg.clientWidth / v.w;
+      svg.style.transform = `translate(${(drawn.x - v.x) * px}px, ${(drawn.y - v.y) * px}px) scale(${k})`;
+      settle = setTimeout(() => setView(view), 140);
+      return;
+    }
+    drawn = { ...v };
+    svg.style.transform = "";
+    svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+    svg.classList.toggle("far", v.w > FAR);
+    svg.classList.toggle("farther", v.w > LABELS);
+  }
+  function aspect(w, h, x, y) {
     const panel = $("tree-panel");
     const covered = panel && !panel.classList.contains("hidden") && panel.offsetWidth ? panel.offsetWidth + 24 : 0;
     const usable = Math.max(200, box.clientWidth - covered);
     const ratio = usable / Math.max(1, box.clientHeight);
     if (w / h > ratio) { const nh = w / ratio; y -= (nh - h) / 2; h = nh; } else { const nw = h * ratio; x -= (nw - w) / 2; w = nw; }
     w *= box.clientWidth / usable;  // leave room on the right for the panel
-    setView({ x, y, w, h });
+    return { x, y, w, h };
+  }
+  function zoomTo(cx, cy, size) { setView(aspect(size, size, cx - size / 2, cy - size / 2)); }
+  function fit() {
+    if (!MAP) return;
+    const ids = own() ? [...V.guide, ...V.mine, ...V.next].filter((id) => MAP.nodes[id]) : [];
+    if (!ids.length) { const s = MAP.nodes[MAP.start] || { x: 0, y: 0 }; return zoomTo(s.x, s.y, 6000); }
+    const pts = ids.map((id) => MAP.nodes[id]);
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const pad = 180;
+    const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad;
+    setView(aspect(Math.max(...xs) - x + pad, Math.max(...ys) - y + pad, x, y));
   }
   function centerOn(id) {
-    const n = V.nodes[id];
+    const n = MAP?.nodes[id];
     if (!n || !view) return;
     const w = Math.min(view.w, 2200), h = w * (view.h / view.w);
     setView({ x: n.x - w / 2, y: n.y - h / 2, w, h });
   }
   $("tree-fit").addEventListener("click", fit);
-  $("tree-next-btn")?.addEventListener("click", () => { if (V?.next?.length) centerOn(V.next[0]); });
+  $("tree-whole")?.addEventListener("click", () => zoomTo(0, 0, 34000));
+  $("tree-next-btn")?.addEventListener("click", () => { if (own() && V?.next?.length) centerOn(V.next[0]); });
   $("show-order-btn").addEventListener("click", () => {
     $("show-order").checked = !$("show-order").checked;
     $("show-order-btn").classList.toggle("on", $("show-order").checked);
@@ -157,12 +261,12 @@
   box.addEventListener("wheel", (e) => {
     if (!view || e.target.closest(".tov")) return;
     e.preventDefault();
-    const rect = svg.getBoundingClientRect();
+    const rect = box.getBoundingClientRect();
     const mx = view.x + ((e.clientX - rect.left) / rect.width) * view.w;
     const my = view.y + ((e.clientY - rect.top) / rect.height) * view.h;
     const k = e.deltaY > 0 ? 1.15 : 1 / 1.15;
-    const w = Math.max(600, Math.min(30000, view.w * k)), h = w * (view.h / view.w), kk = w / view.w;
-    setView({ x: mx - (mx - view.x) * kk, y: my - (my - view.y) * kk, w, h });
+    const w = Math.max(600, Math.min(40000, view.w * k)), h = w * (view.h / view.w), kk = w / view.w;
+    setView({ x: mx - (mx - view.x) * kk, y: my - (my - view.y) * kk, w, h }, true);
   }, { passive: false });
 
   let drag = null;
@@ -172,12 +276,14 @@
     drag = null;
     box.classList.remove("dragging");
     if (!d || d.moved) return;
-    // a click without dragging: mark the node taken or not taken
+    // a click without dragging: mark the node taken or not taken (only on your own tree)
     const g = e.target.closest && e.target.closest("g[data-id]");
-    if (!g || !V) return;
-    const id = +g.dataset.id;
-    if (id === V.start) return;
-    await post("/api/owned", { kind: "node", key: id, owned: !V._mine.has(id) });
+    if (!g || !V || !own()) return;
+    const id = +g.dataset.id, n = MAP.nodes[id];
+    if (id === V.start || n?.t === "start" || n?.t === "ascstart") return;
+    if (n?.ascendancy && n.ascendancy !== V.asc) return;
+    const has = n?.ascendancy ? V._amine.has(id) : V._mine.has(id);
+    await post("/api/owned", { kind: "node", key: id, owned: !has });
     await refresh();
     loadTree(curAct("tree"));
   });
@@ -185,18 +291,24 @@
     if (drag) {
       if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 5 && !drag.moved) return;
       drag.moved = true;
-      const rect = svg.getBoundingClientRect();
-      setView({ ...drag.v, x: drag.v.x - ((e.clientX - drag.x) / rect.width) * drag.v.w, y: drag.v.y - ((e.clientY - drag.y) / rect.height) * drag.v.h });
+      const rect = box.getBoundingClientRect();
+      setView({ ...drag.v, x: drag.v.x - ((e.clientX - drag.x) / rect.width) * drag.v.w, y: drag.v.y - ((e.clientY - drag.y) / rect.height) * drag.v.h }, true);
       tip.style.display = "none";
       return;
     }
     const g = e.target.closest && e.target.closest("g[data-id]");
     if (!g || !V) { tip.style.display = "none"; return; }
-    const id = +g.dataset.id, n = V.nodes[id], st = status(id);
-    const label = { taken: "You have it", todo: `In the guide (point ${V._order.get(id) || "?"})`, next: `Spend point #${V.next.indexOf(id) + 1} here`,
-      off: "You have it, but the guide doesn't take it", none: "Not in the guide" }[st];
-    tip.innerHTML = `<b>${esc(n.name)}</b>${(n.stats || []).map((s) => `<div class="st">${esc(s)}</div>`).join("")}<div class="tg">${esc(label)}</div>
-      ${id !== V.start ? `<div class="tg">Click to mark ${V._mine.has(id) ? "not taken" : "taken"}</div>` : ""}`;
+    const id = +g.dataset.id, n = eff(MAP.nodes[id]), st = status(id);
+    let label;
+    if (n.t === "start") label = (n.classes || []).join(" and ") + " start";
+    else if (n.ascendancy) label = `${n.ascendancy} ascendancy` + (own() ? { taken: ", you have it", todo: ", in the guide", none: "" }[st] || "" : "");
+    else if (!own()) label = n.unlock ? `Only ${n.unlock} can reach this` : "";
+    else label = { taken: "You have it", todo: `In the guide (point ${V._order.get(id) || "?"})`, next: `Spend point #${V.next.indexOf(id) + 1} here`,
+      off: "You have it, but the guide doesn't take it", none: n.unlock ? `Only ${n.unlock} can reach this` : "Not in the guide" }[st];
+    const canClick = own() && id !== V.start && n.t !== "start" && n.t !== "ascstart" && (!n.ascendancy || n.ascendancy === V.asc);
+    const has = n.ascendancy ? V._amine.has(id) : V._mine.has(id);
+    tip.innerHTML = `<b>${esc(n.name)}</b>${(n.stats || []).map((s) => `<div class="st">${esc(s)}</div>`).join("")}${label ? `<div class="tg">${esc(label)}</div>` : ""}
+      ${canClick ? `<div class="tg">Click to mark ${has ? "not taken" : "taken"}</div>` : ""}`;
     const r = box.getBoundingClientRect();
     tip.style.display = "block";
     tip.style.left = Math.min(e.clientX - r.left + 16, r.width - 290) + "px";
@@ -229,8 +341,11 @@
       : `<span class="lv-dot off"></span>Not live`;
     $("tree-live").title = isLive() ? "Your points come straight from the game. Spend one and the tree updates within 2 seconds." : why.text;
     const panel = $("tree-panel");
-    if (!V.nodes || !Object.keys(V.nodes).length) {
+    // the panel and the strip are about your build, so they go away while you look at another class
+    panel.classList.toggle("other", !own());
+    if (!own() || !V.guide.length) {
       $("tree-progress").innerHTML = ""; panel.innerHTML = ""; $("tree-notables").innerHTML = "";
+      panel.classList.add("hidden");
       return;
     }
     const have = V.guide.filter((id) => V._mine.has(id)).length, total = V.guide.length;
@@ -301,7 +416,7 @@
     const nxt = list.find((x) => !x.taken);
     return `<section class="tp-sec tp-asc">
       <div class="tp-head gold">Ascendancy<span class="tp-more">${list.filter((x) => x.taken).length}/${list.length}</span></div>
-      ${list.map((x) => `<div class="tp-asc-row ${x.taken ? "taken" : x === nxt ? "nx" : ""}" title="${esc((x.stats || []).join("\n"))}">
+      ${list.map((x, i) => `<div class="tp-asc-row ${x.taken ? "taken" : x === nxt ? "nx" : ""}"${V.asc_guide?.[i] ? ` data-focus="${V.asc_guide[i]}"` : ""} title="${esc((x.stats || []).join("\n"))}">
         ${ascIco(x, x === nxt ? "nx" : "")}
         <span class="tp-txt"><b>${esc(x.name)}</b><i>${esc(x.taken ? "Taken" : x === nxt ? "Take it at your next trial" : "Later")}</i></span></div>`).join("")}
     </section>`;
