@@ -340,6 +340,12 @@ function skFx(src, name) {
 }
 const skSrcMark = (s) => (s ? `<i class="src-mark ${s.from}" title="${esc(skSrcTip(s))}">${SRC_SVG[s.from]}</i>` : "");
 
+// an uncut gem you have (bag or stash) that would take this skill to the guide's level
+const uncutCloses = (skill, target, lv) => {
+  const kind = skSrcOf(skill)?.from === "spirit" ? "spirit" : "skill";
+  return [...(S.live?.uncut || []), ...(S.live?.stash_uncut || [])].some((u) => u.kind === kind && (u.level || 0) >= target && (u.level || 0) > (lv ?? 0));
+};
+
 function setupCard(g, n) {
   const has = ownsGem(g.skill), inf = info(g.skill), st = stepFor(g.skill);
   const lv = has ? liveLv(g.skill) : null;
@@ -356,6 +362,7 @@ function setupCard(g, n) {
   const status = { other: `From the ${otherAsc} ascendancy, not yours`, optional: "Optional. Add it once the rest feels easy", missing: inBag ? ((S.actions || []).find((x) => x.kind === "socket_gem" && x.gem === g.skill && x.locked)
     ? `In your bag. Needs level ${(S.actions || []).find((x) => x.kind === "socket_gem" && x.gem === g.skill).req.level}` : "In your bag. Socket it") : "Get this gem", wrong: allMove ? "Move a support" : "Swap a support", partial: `${missing.length} support${missing.length > 1 ? "s" : ""} to get`, ready: "Ready" }[state];
   const low = has && g.level && lv != null && lv < g.level;
+  const fix = low && uncutCloses(g.skill, g.level, lv);  // red only when you can do something about it now
   // level 1 means "keep it at level 1", unless this act's level-up order levels it again (Shroud in act 2)
   const keep1 = g.level <= 1 && !levelOrderFor(n).includes(g.skill);
 
@@ -375,10 +382,10 @@ function setupCard(g, n) {
 
   return `<div class="sk-card ${state} ${src ? "src-" + src.from : ""}">
     <div class="sc-top">
-      <button class="sc-gem" ${ownBtn("gem", g.skill, !has)} title="${has ? "You have it. Click to untick" : "Click to tick it by hand"}">${hexGem(g.skill, lv, low ? "low" : "")}</button>
+      <button class="sc-gem" ${ownBtn("gem", g.skill, !has)} title="${has ? "You have it. Click to untick" : "Click to tick it by hand"}">${hexGem(g.skill, lv, fix ? "low" : "")}</button>
       <div class="sc-id">
         <div class="sc-name">${esc(g.skill)}</div>
-        <div class="sc-tags">${inf.role ? `<span class="role">${esc(inf.role)}</span>` : ""}${src ? `<span class="badge src ${src.from}" title="${esc(skSrcTip(src))}">${esc(skSrcLabel(src))}</span>` : ""}${badge ? `<span class="badge">${esc(badge)}</span>` : ""}${g.level && (g.level > 1 || keep1) ? `<span class="badge ${low ? "bad" : "gold"}" title="${g.level <= 1 ? "The guide keeps it at level 1 for now, or it costs too much mana" : `The guide's level for this gem in this act. Yours is ${lv ?? "unknown"}`}">${g.level <= 1 ? "Keep at Lv 1" : `Aim for Lv ${g.level}`}</span>` : ""}</div>
+        <div class="sc-tags">${inf.role ? `<span class="role">${esc(inf.role)}</span>` : ""}${src ? `<span class="badge src ${src.from}" title="${esc(skSrcTip(src))}">${esc(skSrcLabel(src))}</span>` : ""}${badge ? `<span class="badge">${esc(badge)}</span>` : ""}${g.level && (g.level > 1 || keep1) ? `<span class="badge ${fix ? "bad" : ""}" title="${g.level <= 1 ? "The guide keeps it at level 1 for now, or it costs too much mana" : `The guide's level for this gem in this act. Yours is ${lv ?? "unknown"}.${fix ? " An uncut gem you have can raise it." : ""}`}">${g.level <= 1 ? "Keep at Lv 1" : `Aim for Lv ${g.level}`}</span>` : ""}</div>
         <div class="sc-status">${status}${g.supports.length && has ? `<span class="sc-pips" title="${g.supports.length - missing.length} of ${g.supports.length} supports in">${g.supports.map((sp) => `<i class="${ownsSup(g.skill, sp) ? "on" : ""}"></i>`).join("")}</span>` : ""}</div>
       </div>
       <span class="sc-info">${infoBtn(skillNote(n, g.skill), g.skill)}</span>
@@ -433,7 +440,7 @@ function skillListHtml(n, cards) {
     else [note, tone] = ["Ready", "good"];
     return `<div class="sk-gl-row ${has ? "" : "missing"} ${tone} ${src ? "src-" + src.from : ""}">
       <div class="sk-gl-head">
-        <span class="sk-gl-ico">${hexGem(name, lv, g && lv != null && g.level && lv < g.level ? "low" : "")}</span>
+        <span class="sk-gl-ico">${hexGem(name, lv, g && lv != null && g.level && lv < g.level && uncutCloses(name, g.level, lv) ? "low" : "")}</span>
         <span class="sk-gl-name"><b>${esc(name)}</b><small>${[skTypeLine(src), lv != null ? `Level ${lv}` : has ? "" : "Not socketed", g?.level > 1 ? `aim for ${g.level}` : ""].filter(Boolean).join(" · ")}</small></span>
         <div class="sk-gl-socks">${socks.join("")}</div>
         <span class="sk-gl-note ${tone}">${esc(note)}</span>
