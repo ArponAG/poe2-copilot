@@ -124,8 +124,10 @@ function fixList(r, guideGems) {
   if (off) out.push({ tone: "bad", icon: KIND_SVG.level, title: `${off} passive point${off === 1 ? " isn't" : "s aren't"} on the guide's path`, detail: "Refund with gold at a respec, or keep them if you like the stat.", href: "#tree", cta: "Tree" });
   for (const s of r.skills) {
     if (!s.have) {
-      const st = stepFor(s.skill);
-      out.push({ tone: "warn", art: skillArt(s.skill), title: `Get ${s.skill}`, detail: st ? `Act ${st.act}: ${st.text}` : "Cut it from an uncut skill gem.", href: "#skills", cta: "Skills" });
+      const st = stepFor(s.skill), src = (S?.skill_sources || {})[s.skill];
+      const how = src?.from === "item" && src.label ? `It comes from ${src.label}. No gem gives it.`
+        : src?.from === "ascendancy" ? `It comes from ${src.what || "a node"} in your ascendancy.` : "Cut it from an uncut skill gem.";
+      out.push({ tone: "warn", art: skillArt(s.skill), title: `Get ${s.skill}`, detail: src && src.from !== "spirit" ? how : st ? `Act ${st.act}: ${st.text}` : how, href: "#skills", cta: "Skills" });
     }
   }
   const items = r.items || {};

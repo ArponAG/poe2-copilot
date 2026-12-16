@@ -6,6 +6,7 @@ from pathlib import Path
 from .buildcheck import next_nodes
 from .owned import Owned
 from .pob import Tree
+from . import gamedata
 from .granted import granted_by, node_taken, other_ascendancy
 from .guide import optional_skills, setup_act
 
@@ -21,7 +22,7 @@ def act_gap(guide: dict, guide_dir: Path, act: int, owned: Owned, tree: Tree, st
         for ac in guide["acts"]:
             for s in ac["steps"]:
                 if s.get("gem") == skill:
-                    return {"step": s["id"], "text": s["text"], "act": ac["act"],
+                    return {"step": s["id"], "text": gamedata.step_text(skill, s["text"]), "act": ac["act"],
                             "status": step_status(s["id"]) if step_status else None}
         return None
 
@@ -93,7 +94,7 @@ def make_gem_plan(guide: dict, guide_dir: Path, a: dict, owned: Owned, how_to_ge
     gem_steps = [s for ac in guide["acts"] for s in ac["steps"] if s.get("kind") == "gem" and s.get("gem")]
     for s in gem_steps:
         if s["gem"] in act_skills and s["gem"] not in owned.gems:
-            get_next.append({"kind": "gem", "name": s["gem"], "for": None, "why": s["text"]})
+            get_next.append({"kind": "gem", "name": s["gem"], "for": None, "why": gamedata.step_text(s["gem"], s["text"])})
     for name in act_skills:
         if name not in owned.gems and not any(x["name"] == name for x in get_next):
             get_next.append({"kind": "gem", "name": name, "for": None, "why": "In the guide's setup for this act"})
@@ -101,8 +102,11 @@ def make_gem_plan(guide: dict, guide_dir: Path, a: dict, owned: Owned, how_to_ge
     get_next = [x for x in get_next if not node_taken(x["name"], owned.nodes, tree) and not other_ascendancy(x["name"])]
     for x in get_next:
         info = granted_by(x["name"])
+        src = None if info else gamedata.item_source(x["name"])
         if info:
             x.update(kind="ascendancy", node=info["node"], why=f"Take {info['node']} in your ascendancy. No gem gives it.")
+        elif src:
+            x.update(kind="item", item=src["what"], why=f"Comes from {gamedata.item_label(src)}. No gem gives it.")
     # the author calls these optional: they go last and the page doesn't count them as missing
     opt = optional_skills(guide, a["act"])
     for x in get_next:

@@ -21,6 +21,7 @@ used here were checked against a real copy of the Scorpius Shadow guide:
 import json
 import re
 import time
+from . import gamedata
 from .granted import granted_by
 from pathlib import Path
 
@@ -716,6 +717,11 @@ def _auto_step(act: int, skill: str) -> dict:
     if info:  # an ascendancy skill: you take the node, there's no gem to cut
         return {"id": sid, "kind": "ascendancy", "gem": skill, "node": info["node"],
                 "text": f"Take {info['node']} in your ascendancy to get {skill}", "short": f"Take {info['node']}"}
+    src = gamedata.item_source(skill)
+    if src:  # only an item gives it: no gem to cut
+        what = gamedata.item_label(src)
+        return {"id": sid, "kind": "gem", "gem": skill, "item": src["what"],
+                "text": f"Equip {what} to get {skill}. The guide uses it from act {act}", "short": f"Equip {what}"}
     return {"id": sid, "kind": "gem", "gem": skill, "text": f"Get {skill}. The guide uses it from act {act}", "short": f"Get {skill}"}
 
 

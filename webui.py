@@ -203,11 +203,13 @@ class App:
         folder = GUIDE_DIR / self.guide_name
         read = lambda f: json.loads((folder / f).read_text(encoding="utf-8")) if (folder / f).exists() else None
         assets = read("assets.json") or {}
-        # gems the guide has no picture for (new or renamed): use poe2db's art from gem_ids.json
+        # gems the guide has no picture for (new or renamed): the bundled icons, else poe2db's art from gem_ids.json
+        from poe2helper import gamedata
         try:
-            icons = json.loads((ROOT / "poe2helper" / "gem_ids.json").read_text(encoding="utf-8")).get("icons", {})
+            old_icons = json.loads((ROOT / "poe2helper" / "gem_ids.json").read_text(encoding="utf-8")).get("icons", {})
         except (OSError, ValueError):
-            icons = {}
+            old_icons = {}
+        icon_for = lambda n: gamedata.icon(n) or old_icons.get(n)
         skills, sups = assets.setdefault("skills", {}), assets.setdefault("supports", {})
         # every skill the guide has, had, or that you own (a gem the author dropped still needs its picture)
         names = {g["skill"] for a in self.guide.get("acts", []) for g in a.get("gems", [])}
@@ -215,13 +217,20 @@ class App:
         names.discard(None)
         for name in names:
             art = skills.setdefault(name, {})
-            if not art.get("icon") and icons.get(name):
-                art["icon"] = icons[name]
-            if not art.get("gem_icon") and icons.get(name):
-                art["gem_icon"] = icons[name]
-        for name in {s for a in self.guide.get("acts", []) for g in a.get("gems", []) for s in g.get("supports", [])}:
-            if not sups.get(name) and icons.get(name):
-                sups[name] = icons[name]
+            if not art.get("icon") and icon_for(name):
+                art["icon"] = icon_for(name)
+            if not art.get("gem_icon") and icon_for(name):
+                art["gem_icon"] = icon_for(name)
+        sup_names = {s for a in self.guide.get("acts", []) for g in a.get("gems", []) for s in g.get("supports", [])}
+        for name in sup_names:
+            if not sups.get(name) and icon_for(name):
+                sups[name] = icon_for(name)
+        # what each gem is (type, tags, a short line), so pages know it with the game closed
+        info = assets.setdefault("gem_info", {})
+        for name in names | sup_names:
+            s = gamedata.skill(name)
+            if s:
+                info[name] = {k: s[k] for k in ("kind", "type", "tags", "desc", "supports", "weapons") if s.get(k)}
         return {"folder": self.guide_name, "steps": self.guide, "assets": assets, "tree": read("tree.json")}
 
     def add_alert(self, kind: str, text: str):
@@ -298,6 +307,12 @@ class App:
         for k in ("gem", "trigger", "before_zone", "min_level", "short"):
             if k in step:
                 out[k] = step[k]
+        # an older auto step says "Get Shrapnel Trap": only an item gives it, so say which
+        if step.get("gem"):
+            from poe2helper import gamedata
+            txt = gamedata.step_text(step["gem"], out["text"])
+            if txt != out["text"]:
+                out["text"], out["short"] = txt, txt.split(" to get ")[0]
         return out
 
     # with the game closed, what stays true until you play again: your gear and skills. Not the bag or stash.
@@ -328,25 +343,35 @@ class App:
     def skill_sources(self) -> dict:
         """{skill: {"from": "spirit" | "ascendancy" | "item", "what": node or item name}} for skills that
         aren't a plain skill gem, so the Skills page can mark them."""
+        from poe2helper import gamedata
         from poe2helper.advisor import tiers
         from poe2helper.granted import granted_by
         live = self.memsync.live or self.live_view() or {}  # the game now, else your last game read
-        gear = live.get("gear") or {}
+        gear = live.get("gear") or (self.last_build or {}).get("items") or {}  # else your last saved build
         # your gems, the guide's, and every skill the game lists (item skills like Release Toxins included)
         names = set(self.owned.gems) | {g["skill"] for a in self.guide.get("acts", []) for g in a.get("gems", [])} \
             | set(live.get("gem_from") or {})
         spirit = set(tiers().get("spirit", {}))
         out = {}
         for nm in names:
-            info, src = granted_by(nm), (live.get("gem_from") or {}).get(nm)
+            # the bundled data first, the game read second
+            info, src = granted_by(nm) or gamedata.ascendancy(nm), (live.get("gem_from") or {}).get(nm)
+            from_item = gamedata.item_source(nm)
             if info or src == "ascendancy":
                 out[nm] = {"from": "ascendancy", "what": (info or {}).get("node")}
-            elif src == "item":
-                # the worn item that shows "Grants Skill: <name>", else any weapon on set 2
+            elif from_item or src == "item":
+                # the worn item that shows "Grants Skill: <name>", if you wear one
                 key = "ImplicitDisplay" + nm.replace(" ", "").replace("'", "")
-                item = next((it.get("base") for it in gear.values() if any(key in (m.get("id") or "") for m in it.get("implicit") or [])), None)
-                out[nm] = {"from": "item", "what": item or (gear.get("Weapon 1 Swap") or {}).get("base")}
-            elif nm in spirit:
+                worn = next((it.get("base") for it in gear.values() if any(key in (m.get("id") or "") for m in it.get("implicit") or [])), None)
+                worn = worn or next((it.get("base") for it in gear.values() if it.get("base") in (from_item or {}).get("items", [])), None)
+                if worn:
+                    out[nm] = {"from": "item", "what": worn, "worn": True}
+                elif from_item:
+                    out[nm] = {"from": "item", "what": from_item["what"], "label": gamedata.item_label(from_item),
+                               "items": from_item["items"][:8], "worn": False}
+                else:
+                    out[nm] = {"from": "item", "what": (gear.get("Weapon 1 Swap") or {}).get("base")}
+            elif nm in spirit or gamedata.is_spirit(nm):
                 out[nm] = {"from": "spirit"}
         return out
 
@@ -1278,6 +1303,9 @@ def get_icon(path: str) -> tuple[bytes, str] | None:
     path = path.replace(".png", ".webp").split("?")[0]
     if not ICON_PATH.match(path) or ".." in path:
         return None
+    bundled = ROOT / "web" / "data" / "icons" / path  # skill icons that ship with the app
+    if bundled.exists():
+        return bundled.read_bytes(), TYPES.get(bundled.suffix, "image/webp")
     local = ICON_CACHE / path
     if not local.exists():
         try:

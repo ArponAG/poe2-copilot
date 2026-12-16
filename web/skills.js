@@ -241,7 +241,7 @@ function actionRow(a) {
 }
 
 function drawActions() {
-  const acts = (S.actions || []).filter((a) => ["ascendancy", "socket_gem", "socket_support", "cut_gem", "level_gem", "cut_support", "swap_support", "drop_skill"].includes(a.kind));
+  const acts = (S.actions || []).filter((a) => ["ascendancy", "item_skill", "socket_gem", "socket_support", "cut_gem", "level_gem", "cut_support", "swap_support", "drop_skill"].includes(a.kind));
   // order: what your uncut gems do first, then swaps, then old skills to remove
   const later = (a) => (a.kind === "swap_support" ? 1 : a.kind === "drop_skill" ? 2 : 0);
   acts.sort((a, b) => later(a) - later(b));

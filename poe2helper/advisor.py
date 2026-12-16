@@ -10,6 +10,7 @@ import json
 import re
 from pathlib import Path
 
+from . import gamedata
 from .granted import granted_by, other_ascendancy
 from .guide import optional_skills, setup_act
 
@@ -113,10 +114,10 @@ def _guide_gem_order(guide: dict, act: int) -> list[tuple[str, int]]:
         mine = {g["skill"] for g in a["gems"]}
         for s in a["steps"]:
             if (s.get("kind") == "gem" and s.get("gem") in mine and "-auto-" not in str(s.get("id"))
-                    and not granted_by(s["gem"]) and s["gem"] not in [x[0] for x in out]):
+                    and not granted_by(s["gem"]) and not gamedata.item_source(s["gem"]) and s["gem"] not in [x[0] for x in out]):
                 out.append((s["gem"], a["act"]))
         for g in a["gems"]:
-            if not granted_by(g["skill"]) and g["skill"] not in [x[0] for x in out]:
+            if not granted_by(g["skill"]) and not gamedata.item_source(g["skill"]) and g["skill"] not in [x[0] for x in out]:
                 out.append((g["skill"], a["act"]))
     # acts before yours that you skipped still count, but after this act's gems.
     # A skill the guide no longer uses from your act on (traps after act 1, or one the author dropped) isn't wanted.
@@ -139,6 +140,9 @@ def _item_skills(live: dict) -> set[str]:
             hit = re.search(r"ImplicitDisplay([A-Z][A-Za-z]+?)\d*$", m.get("id") or "")
             if hit:
                 out.add(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", hit.group(1)))
+        # the bundled data knows every base and unique that grants a skill, linked ones included
+        for nm in (it.get("base"), it.get("name")):
+            out |= {x["skill"] for x in (gamedata.item(nm or "") or {}).get("grants", [])}
     out.discard("Raise Shield")
     # and any skill the game said comes from an item (Release Toxins from the Urn Trap has no display implicit)
     out |= {k for k, v in ((live or {}).get("gem_from") or {}).items() if v == "item"}
@@ -246,6 +250,27 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
                         "icon": {"type": "skill", "name": g["skill"]}, "node": info["node"],
                         "why": _why_cut(guide, g["skill"]), "unsure": False})
 
+    # ---- skills only an item gives (Release Toxins from an Urn Trap): no gem to cut, so say which item
+    from_items = _item_skills(live)
+    seen_item = set()
+    for a in sorted((x for x in guide["acts"] if x["act"] <= act), key=lambda x: -x["act"]):
+        for g in a["gems"]:
+            sk = g["skill"]
+            src = gamedata.item_source(sk)
+            if not src or sk in owned.gems or sk in from_items or sk in seen_item or granted_by(sk):
+                continue
+            seen_item.add(sk)
+            what = gamedata.item_label(src)
+            cls = (gamedata.item(src["items"][0]) or {}).get("class", "")
+            swap = " (weapon set 2 works)" if cls not in ("Amulet", "Ring", "Belt", "Body Armour", "Helmet", "Gloves", "Boots", "Jewel") else ""
+            more = f" Any of these works: {', '.join(src['items'][:6])}." if len(src["items"]) > 1 else ""
+            out.append({"id": f"item-skill-{sk.lower().replace(' ', '-')}", "kind": "item_skill",
+                        "title": f"Equip {what} to get {sk}",
+                        "detail": f"{sk} isn't a gem you can find or cut. It comes from {what}.{more} "
+                                  f"Wear it{swap} and the skill shows up in your skills list.",
+                        "icon": {"type": "skill", "name": sk}, "item": src["what"], "items": src["items"],
+                        "why": _why_cut(guide, sk), "unsure": False})
+
     # ---- cut gems in your bag: socket them instead of cutting another
     bag_skills = {g["name"] for g in live.get("bag_gems") or [] if g["kind"] == "skill"}
     bag_level = {g["name"]: g.get("level") for g in live.get("bag_gems") or []}
@@ -331,8 +356,8 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
     if cur["gems"]:
         from_items = _item_skills(live)
         for skill in sorted(owned.gems):
-            if skill in act_gems or skill in from_items:
-                continue
+            if skill in act_gems or skill in from_items or gamedata.item_source(skill):
+                continue  # an item's skill goes when you take the item off
             past = [a["act"] for a in guide["acts"] if a["act"] < cur["act"] and any(g["skill"] == skill for g in a["gems"])]
             later = any(a["act"] > cur["act"] and any(g["skill"] == skill for g in a["gems"]) for a in guide["acts"])
             if past and not later:

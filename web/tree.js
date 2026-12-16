@@ -59,7 +59,7 @@
 
   const COLORS = {
     taken: ["#c9a24a", "#f0d27e"], todo: ["#15171c", "#a88a43"], next: ["#6cc48a", "#a6e5bb"],
-    off: ["#e06a5f", "#f09a91"], none: ["#1b1e25", "#3a404c"], asc: ["#1d1a14", "#7a6436"],
+    off: ["#e06a5f", "#f09a91"], later: ["#4a3f27", "#8a7238"], none: ["#1b1e25", "#3a404c"], asc: ["#1d1a14", "#7a6436"],
   };
 
   function draw() {
@@ -128,7 +128,9 @@
       // a class start isn't a node: the ring's start marker shows it, like in the game
       if (isStart) continue;
       const locked = n.unlock && n.unlock !== cur;
-      const [fill, stroke] = st === "none" && n.ascendancy ? COLORS.asc : COLORS[st];
+      // many "off" points on an early act are just ones you took later: muted, not red
+      const later = st === "off" && (V.off || []).length > 6;
+      const [fill, stroke] = st === "none" && n.ascendancy ? COLORS.asc : later ? COLORS.later : COLORS[st];
       const parts = [];
       if (st === "next") parts.push(`<circle cx="${n.x}" cy="${n.y}" r="${r + 6}" fill="none" stroke="#6cc48a" class="pulse"/>`);
       if (own() && id === V.next[0]) {
@@ -431,18 +433,28 @@
     </section>`;
   }
 
+  // points you have that this act's guide tree doesn't: a quiet list, same names grouped, the rest folded away
+  let warnOpen = false;
   function drawWarn() {
     const off = (V.off || []).filter((id) => V.nodes[id]);
     if (!off.length) return "";
-    const names = off.map((id) => V.nodes[id].name);
+    const groups = [];
+    for (const id of off) {
+      const m = V.nodes[id], g = groups.find((x) => x.name === m.name);
+      if (g) g.ids.push(id); else groups.push({ name: m.name, m, ids: [id] });
+    }
+    // a long list on an early act is just what you took later, not a mistake
+    const later = off.length > 6;
+    const shown = warnOpen ? groups : groups.slice(0, 4);
+    const names = groups.map((g) => g.name);
     const ask = `My Path of Exile 2 passive tree has ${names.join(", ")}, which my build guide doesn't take. Should I refund ${off.length === 1 ? "it" : "them"} or keep ${off.length === 1 ? "it" : "them"}? Use poe2_status and poe2_live_build to see my build.`;
     return `<section class="tp-sec tp-warn">
-      <div class="tp-head bad">Not on the guide's path</div>
-      ${off.map((id) => { const m = V.nodes[id]; return `<div class="tp-row off" data-focus="${id}">
-        <span class="tp-ico sm">${img(m.icon, m.name)}</span>
-        <span class="tp-txt"><b>${esc(m.name)}</b><i>${esc(shortStat(m))}</i></span></div>`; }).join("")}
-      <p class="tp-note">Refund ${off.length === 1 ? "it" : "them"} at a passive respec, or keep ${off.length === 1 ? "it" : "them"} if you like the stat.</p>
-      <button class="ask-btn" data-ask="${esc(ask)}" title="Copies a question for Claude. The helper's MCP server lets Claude read your live build."><svg viewBox="0 0 20 20"><path d="M4 5h12v8H9l-4 3v-3H4z"/></svg>Ask Claude</button>
+      <div class="tp-head">${later ? "Taken after this act" : "Not on the guide's path"}<span class="tp-more muted">${off.length}</span></div>
+      <div class="tp-offs">${shown.map((g) => `<div class="tp-off" data-focus="${g.ids[0]}" title="${esc(shortStat(g.m))}">
+        <span class="tp-ico xs">${img(g.m.icon, g.name)}</span><span class="tp-off-n">${esc(g.name)}</span>${g.ids.length > 1 ? `<i>×${g.ids.length}</i>` : ""}</div>`).join("")}</div>
+      ${groups.length > 4 ? `<button class="tp-fold" id="tp-fold">${warnOpen ? "Show less" : `Show ${groups.length - 4} more`}</button>` : ""}
+      ${later ? "" : `<p class="tp-note muted">Refund ${off.length === 1 ? "it" : "them"} at a respec, or keep ${off.length === 1 ? "it" : "them"} if you like the stat.</p>
+      <button class="ask-btn" data-ask="${esc(ask)}" title="Copies a question for Claude. The helper's MCP server lets Claude read your live build."><svg viewBox="0 0 20 20"><path d="M4 5h12v8H9l-4 3v-3H4z"/></svg>Ask Claude</button>`}
     </section>`;
   }
 
@@ -500,6 +512,7 @@
       return;
     }
     if (e.target.closest("[data-ask]")) return;
+    if (e.target.id === "tp-fold") { warnOpen = !warnOpen; side(); return; }
     const f = e.target.closest("[data-focus]");
     if (f && V) centerOn(+f.dataset.focus);
   });
