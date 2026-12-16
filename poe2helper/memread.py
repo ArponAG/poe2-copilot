@@ -81,6 +81,9 @@ OFF = {
 
 # Stat keys: the Stats.dat row plus one, as in GameHelper2 RemoteEnums/GameStats.cs
 STAT_KEYS = {"str": 562, "int": 565, "dex": 568}
+# resistances: (now, uncapped, maximum). A stat at 0 isn't in the lists, and the maximum is only there when it isn't 75.
+RES_KEYS = {"fire": (300, 2015, 139), "cold": (299, 2016, 141), "lightning": (301, 2017, 143), "chaos": (302, 2018, 145)}
+RES_MAX = 75
 
 # The game version (log tag and build revision, see memsync.game_version) the offsets above last read right on.
 # Bump it when you check or fix them for a new patch.
@@ -344,6 +347,12 @@ class Game:
         st = self.stats()
         return {k: st.get(STAT_KEYS[k], 0) for k in ("str", "dex", "int")}
 
+    def resistances(self, st: dict | None = None) -> dict[str, dict]:
+        """{"fire": {"now": n, "uncapped": n, "max": n}, ...} as the character panel shows them: fire 11% (11%)."""
+        st = st if st is not None else self.stats()
+        return {el: {"now": st.get(now, 0), "uncapped": st.get(unc, st.get(now, 0)), "max": st.get(mx, RES_MAX)}
+                for el, (now, unc, mx) in RES_KEYS.items()}
+
     def skills(self) -> list[str]:
         actor = self.components(self.player_entity()).get("Actor")
         if not actor:
@@ -602,6 +611,7 @@ if __name__ == "__main__":
     print(f"{g.exe} pid {g.pid}, base {g.base:#x}, GameStates static {g.game_states_static:#x}")
     print(g.player())
     print("attributes", g.attributes())
+    print("resistances", g.resistances())
     for name, info in g.skills():
         print(f"  skill {name!r} info {info:#x}")
     import json

@@ -282,8 +282,10 @@ class MemSync:
                 attrs = g.attributes()
                 # a level 1 character has 7 or more of each, and no one has thousands
                 attrs = attrs if all(0 < v < 2000 for v in attrs.values()) else None
+                res = g.resistances()
+                res = res if all(-500 < r["now"] <= r["max"] <= 100 for r in res.values()) else None
             except MemError:
-                attrs = None
+                attrs = res = None
             gear = g.gear()
             b.items = {POB_SLOTS[s]: _item(it) for s, it in gear.items() if s in POB_SLOTS}
             bag = g.bag()
@@ -323,6 +325,10 @@ class MemSync:
             attrs = attrs or (self.live or {}).get("attributes")
             if attrs:
                 self._live["attributes"] = attrs
+            # resistances as the character panel shows them: {"fire": {"now": 11, "uncapped": 11, "max": 75}, ...}
+            res = res or (self.live or {}).get("resistances")
+            if res:
+                self._live["resistances"] = res
         except MemError as e:
             # loading screen, or the game closed: try again next time, reopen if it's gone
             if "isn't running" in str(e) or "can't open" in str(e) or not _alive(g):
