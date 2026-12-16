@@ -188,3 +188,5 @@
 /* the side panel is as tall as what's in it, up to the strip at the bottom */
 .tp { bottom: auto; max-height: calc(100% - 190px); }
 .tp-foot { margin-top: 0; }
+
+.tp::-webkit-scrollbar-track { margin: 16px 0; }  /* clear of the panel's 16px corners */
