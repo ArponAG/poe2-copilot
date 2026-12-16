@@ -475,7 +475,7 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
         behind = [w for w in worn if not _base_ok(w, bases, level)]
         if best and behind:
             slot = next(s for s in ("Weapon 1", "Weapon 2") if gear.get(s) is behind[0])
-            out.append({"id": "dagger", "kind": "gear", "title": f"Look for a {best['base']}",
+            out.append({"id": "dagger", "kind": "gear", "title": f"Look for {'an' if best['base'][:1] in 'AEIOU' else 'a'} {best['base']}",
                         "detail": f"Your {behind[0].get('base') or 'weapon'} is an older base than the guide's {best['base']} for level {level}. "
                                   "Check vendors with the regex on the Gear page.",
                         "icon": {"type": "item", "slot": slot}, "slot": slot, "unsure": False})

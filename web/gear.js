@@ -214,7 +214,7 @@ function pickUpgrades(mine, guide) {
     else {
       const dag = c.rows.find((r) => r.behind !== undefined);
       if (dag && !dag.isDagger) reasons.push("Not a dagger");
-      if (dag?.behind) { reasons.push(`Old base for level ${S.level || 1}`); title = `Look for a ${dag.label}`; need += 0.3; }
+      if (dag?.behind) { reasons.push(`Old base for level ${S.level || 1}`); title = `Look for ${/^[AEIOU]/.test(dag.label) ? "an" : "a"} ${dag.label}`; need += 0.3; }
       if (my.rarity === "Normal" && !my.explicit.length) { reasons.push("White item, no mods"); need += 0.15; }
       c.rows.filter((r) => !r.ok && r.cats).slice(0, 2).forEach((r) => reasons.push("No " + CATS[r.cats[0]].label.toLowerCase()));
       if (sl.key === "boots" && c.rows.some((r) => r.cats?.includes("move") && !r.ok)) need += 0.3;
