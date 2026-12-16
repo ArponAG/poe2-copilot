@@ -112,3 +112,9 @@
   .bp-bars { grid-column: 1 / -1; }
   .bp-grid { grid-template-columns: 1fr; }
 }
+/* skill rows tinted by where the skill comes from, like the Skills list */
+.bp-sk[class*="src-"] { border-radius: 10px; padding: 4px 6px; margin: 0 -6px; }
+.bp-sk.src-spirit { background: radial-gradient(120% 160% at 0% 50%, rgba(120, 255, 220, .09), transparent 55%); }
+.bp-sk.src-ascendancy { background: linear-gradient(90deg, rgba(201, 162, 74, .09), transparent 45%); }
+.bp-sk.src-item { background: linear-gradient(90deg, rgba(140, 170, 215, .08), transparent 45%); }
+.bp-sk.src-spirit .bp-sk-main b { color: #d4fff3; text-shadow: 0 0 8px rgba(120, 255, 220, .45); }

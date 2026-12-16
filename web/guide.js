@@ -50,7 +50,7 @@ async function drawGuide() {
   const picks = A.nodes.filter((n) => n.pick).sort((a, b) => a.pick - b.pick);
   const cands = A.nodes.filter((n) => !n.pick && n.candidate), others = A.nodes.filter((n) => !n.pick && !n.candidate);
   const asc = (n, cls) => `<div class="ac ${cls} ${n.taken ? "taken" : ""}" title="${esc(n.stats.join("\n"))}">
-      <span class="ac-ico">${img(n.icon, n.name)}${n.pick ? `<span class="ac-n">${n.pick}</span>` : ""}</span>
+      <span class="ac-ico">${n.pick && typeof SK_RUNES !== "undefined" ? `<span class="sk-halo" aria-hidden="true"></span><span class="sk-runes" aria-hidden="true">${SK_RUNES}</span>` : ""}${img(n.icon, n.name)}${n.pick ? `<span class="ac-n">${n.pick}</span>` : ""}</span>
       <span class="ac-name">${esc(n.name)}</span>
       <span class="ac-tag">${n.taken ? "taken" : n.pick ? "pick " + n.pick : n.candidate ? "option" : ""}</span>
       ${infoBtn([n.why, n.stats.join(" ")].filter(Boolean).join(" "), n.name)}</div>`;
@@ -162,7 +162,7 @@ function drawActDetail(n) {
       <div class="gd-act-side">
         <div class="bp-sub">Skills by the end of act ${n}</div>
         <div class="gd-gems">${a.gems.map((g) => `<span class="gd-gem ${ownsGemG(g.skill) ? "own" : ""}" title="${esc(g.skill)}${g.supports?.length ? "\nSupports: " + esc(g.supports.join(", ")) : ""}">
-          <span class="ms-hex">${img(skillArt(g.skill), g.skill, "gemph")}</span><i>${esc(g.skill)}</i></span>`).join("")}</div>
+          ${hexGem(g.skill, null, "ms")}<i>${esc(g.skill)}</i></span>`).join("")}</div>
         ${tp ? `<div class="gd-tp"><span>Passive tree</span><b>${tp.nodes.length} points</b><a href="#tree" class="link">Tree</a></div>` : ""}
         ${otherSetups(a)}
       </div>
@@ -208,7 +208,7 @@ function otherSetups(a) {
       const kind = early ? "Early setup" : "For reference";
       const lv = levelText(x);
       return `<div class="gd-oth"><div class="hint"><b>${kind}</b> · ${esc(x.title.trim())}${lv && !/\d/.test(x.title) ? ` · ${esc(lv)}` : ""}</div>
-        <div class="gd-gems small">${x.skills.map((sk) => `<span class="gd-gem ${ownsGemG(sk) ? "own" : ""}" title="${esc(sk)}"><span class="ms-hex">${img(skillArt(sk), sk, "gemph")}</span><i>${esc(sk)}</i></span>`).join("")}</div></div>`;
+        <div class="gd-gems small">${x.skills.map((sk) => `<span class="gd-gem ${ownsGemG(sk) ? "own" : ""}" title="${esc(sk)}">${hexGem(sk, null, "ms")}<i>${esc(sk)}</i></span>`).join("")}</div></div>`;
     }).join("")}
     <p class="hint">Copilot follows ${esc((used?.title || "the act's setup").trim())}${used?.level_range && !/\d/.test(used.title) ? ` (${esc(levelText(used))})` : ""}.</p></details>`;
 }

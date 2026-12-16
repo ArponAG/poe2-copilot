@@ -27,7 +27,7 @@ function drawEnd() {
       <div>
         <div class="bp-sub">${e.title ? `The guide's endgame setup (${esc(e.title)})` : `Your last setup in the guide${e.setup_act ? ` (act ${e.setup_act})` : ""}`}</div>
         <div class="ns-setup">${e.setup.map((g) => `<div class="ns-sk">
-          <span class="ms-hex">${img(skillArt(g.skill), g.skill, "gemph")}</span>
+          ${hexGem(g.skill, null, "ms")}
           <div><b>${esc(g.skill)}</b><div class="bp-sups">${g.supports.map((x) => `<span class="bp-sup have">${img(supportArt(x), x, "gemph")}<i>${esc(x)}</i></span>`).join("") || `<span class="hint">No supports</span>`}</div></div></div>`).join("")}</div>
       </div>
       <div class="ns-end-side">

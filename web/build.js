@@ -190,8 +190,9 @@ function drawReport(r) {
         const sup = want.map((x) => { const miss = !s.have || s.missing_supports.includes(x);
           return `<span class="bp-sup ${miss ? "need" : "have"}" title="${esc(x)}${miss ? " (missing)" : ""}">${img(supportArt(x), x, "gemph")}<i>${esc(x)}</i></span>`; }).join("")
           + s.extra_supports.map((x) => `<span class="bp-sup extra" title="${esc(x)} isn't in the guide">${img(supportArt(x), x, "gemph")}<i>${esc(x)}</i></span>`).join("");
-        return `<div class="bp-sk ${s.have ? "" : "no"}">
-          <span class="ms-hex">${img(skillArt(s.skill), s.skill, "gemph")}</span>
+        const src = typeof skSrcOf === "function" ? skSrcOf(s.skill) : null;  // tint the row like the Skills list
+        return `<div class="bp-sk ${s.have ? "" : "no"} ${src ? "src-" + src.from : ""}">
+          ${hexGem(s.skill, null, "ms")}
           <div class="bp-sk-main"><b>${esc(s.skill)}</b>${s.have ? "" : `<span class="tag warn">Not yet</span>`}
             <div class="bp-sups">${sup || `<span class="hint">No supports in the guide</span>`}</div></div></div>`;
       }).join("")}

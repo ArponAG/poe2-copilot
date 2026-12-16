@@ -142,3 +142,15 @@
 .gd-gems.small .ms-hex { transform: scale(.85); }
 .gd-steps li.other { opacity: .55; }
 .gd-otherasc { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
+/* the guide's ascendancy picks get the ascendancy look: a golden haze drifting across the card, a halo and runes */
+.ac.pick { overflow: hidden; isolation: isolate; }
+.ac.pick > * { position: relative; }
+.ac.pick::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: screen; z-index: 0;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.006 0.014' numOctaves='3' seed='11'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 0.78  0 0 0 0 0.38  0 0 0 0.7 -0.25'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  background-size: 600px 400px; background-repeat: no-repeat; animation: ac-haze 20s ease-in-out infinite alternate; }
+@keyframes ac-haze { from { background-position: -20px -40px; } to { background-position: -260px -180px; } }
+.ac.pick .ac-ico { isolation: isolate; }
+.ac.pick .ac-ico .sk-halo { width: 110px; height: 110px; margin: -55px 0 0 -55px; top: 50%; }
+.ac.pick .ac-ico .sk-runes { inset: -12px -16px -4px; }
+.ac.pick .ac-ico .sk-runes i { width: 12px; height: 15px; }
+@media (prefers-reduced-motion: reduce) { .ac.pick::before { animation: none; } }
