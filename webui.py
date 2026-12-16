@@ -37,7 +37,7 @@ from poe2helper.owned import Owned
 from poe2helper.pob import TREE_PATH, PobError, Tree, decode_code, parse_build
 from poe2helper.pobsync import PobSync
 from poe2helper.memsync import MemSync
-from poe2helper.advisor import next_actions, wishlist as gem_wishlist, tier_of
+from poe2helper.advisor import next_actions, wishlist as gem_wishlist, tier_of, attr_warnings
 from poe2helper.bagcheck import check as bag_check, weapon_dps
 from poe2helper import trade
 from poe2helper.progress import Progress
@@ -321,6 +321,8 @@ class App:
                 lg = self.level_guide(out["act"])
                 out["actions"] = next_actions(lg, out["act"], self.owned, out["gap"], out["live"], out, self.tree)
                 out["gem_wishlist"] = gem_wishlist(lg, out["act"], self.owned, out["gap"], out["live"] or {})
+                # gems your Strength, Dexterity or Intelligence can't hold, now or at the guide's level
+                out["gem_attrs"] = attr_warnings(lg, out["act"], out["live"] or {})
             except Exception as e:  # the advisor must never break the page
                 out["actions"] = []
                 out["actions_error"] = str(e)
@@ -1036,7 +1038,7 @@ class App:
                 if "pacing" in str(e) or "wait" in str(e):
                     break
                 continue
-            ups = [x for x in r["picks"] if x["score"] > 0]
+            ups = [x for x in r["picks"] if x["score"] > 0 and not x.get("cant_wear")]  # attributes you can't meet
             per_slot.append({"slot": slot, "compared_with": r["compared_with"]["base"], "trade_url": r["trade_url"],
                              "sorted_by": sort_by, "scored": r["scored"], "upgrades": r["upgrades"], "best": ups})
             best.extend({**x, "slot": slot} for x in ups)
@@ -1057,7 +1059,8 @@ class App:
         scan = self.trade_scan({**body, "league": league, "budget": budget, "budget_currency": "exalted",
                                 "per_slot": int(body.get("per_slot") or 4), "top": 99})
         # each slot's upgrades with a known price; a 0.1 ex grid keeps the mix exact enough
-        opts = [[{**x, "slot": s["slot"]} for x in s["best"] if x.get("ex") is not None and x["score"] > 0] for s in scan["slots"]]
+        opts = [[{**x, "slot": s["slot"]} for x in s["best"] if x.get("ex") is not None and x["score"] > 0 and not x.get("cant_wear")]
+                for s in scan["slots"]]
         best = {0: (0, [])}  # total cost in tenths of an exalt -> (total score, picks)
         cap = int(round(budget * 10))
         for slot_opts in opts:

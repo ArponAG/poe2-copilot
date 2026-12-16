@@ -210,6 +210,11 @@ function actionRow(a) {
     const at = ["str", "dex", "int"].filter((k) => a.req[k]).map((k) => `${a.req[k]} ${{ str: "Str", dex: "Dex", int: "Int" }[k]}`).join(", ");
     title += ` <span class="sa-req" title="This gem level needs character level ${a.req.level}${at ? ` and ${at}` : ""}. You're level ${S.level}">Needs Lv ${a.req.level}</span>`;
   }
+  if (a.attr_short?.length) {  // your Strength, Dexterity or Intelligence is too low for this gem level
+    const at = a.attr_short.map(([k, need]) => `${need} ${ATTR_ABBR[k]}`).join(", ");
+    title += ` <span class="sa-req" title="${esc(a.attr_short.map(([k, need, have]) => `${need} ${ATTR_ABBR[k]}, you have ${have}`).join(". "))}. The gem won't work until you have them: take attribute points on the tree or find them on gear">Needs ${at}</span>`;
+    if (a.kind === "level_gem") sub += ` At level ${a.to_level} it needs ${esc(at)}, more than you have.`;
+  }
   const unsure = a.unsure || a.ask;
   if (unsure) title += ` <span class="sa-call" title="The guide doesn't settle this one. Open the panel to ask Claude">Your call</span>`;
   const open = !!howOpen[a.id];
@@ -340,6 +345,18 @@ function skFx(src, name) {
 }
 const skSrcMark = (s) => (s ? `<i class="src-mark ${s.from}" title="${esc(skSrcTip(s))}">${SRC_SVG[s.from]}</i>` : "");
 
+// what your Strength, Dexterity or Intelligence lacks for a gem (S.gem_attrs, from live attributes):
+// red when the gem at its level now won't work, calm when only the guide's level for the act needs more
+const ATTR_ABBR = { str: "Str", dex: "Dex", int: "Int" };
+function attrLine(n, skill, small = false) {
+  const w = S.gem_attrs?.[String(n)]?.[skill];
+  if (!w) return "";
+  const txt = (list) => list.map(([k, need, have]) => `${need} ${ATTR_ABBR[k]} (you have ${have})`).join(", ");
+  if (w.now?.length) return `<div class="sk-attr bad ${small ? "sm" : ""}" title="A gem whose attribute needs you don't meet can't be used. Take attribute points on the tree or find them on gear.">Needs ${txt(w.now)}. It won't work until then</div>`;
+  if (w.aim?.length) return `<div class="sk-attr ${small ? "sm" : ""}" title="Before you level this gem to the guide's level, get these attributes on the tree or on gear.">Lv ${w.aim_level} needs ${txt(w.aim)}</div>`;
+  return "";
+}
+
 // an uncut gem you have (bag or stash) that would take this skill to the guide's level
 const uncutCloses = (skill, target, lv) => {
   const kind = skSrcOf(skill)?.from === "spirit" ? "spirit" : "skill";
@@ -359,7 +376,8 @@ function setupCard(g, n) {
   const src = skSrcOf(g.skill, g);
   const badge = g.set === "set2" ? "Weapon set 2" : g.set === "set1" ? "Weapon set 1" : "";
   const allMove = wrong.length && wrong.every((sp) => (S.actions || []).some((a) => a.kind === "swap_support" && a.move_to && a.for === g.skill && a.icon?.name === sp));
-  const status = { other: `From the ${otherAsc} ascendancy, not yours`, optional: "Optional. Add it once the rest feels easy", missing: inBag ? ((S.actions || []).find((x) => x.kind === "socket_gem" && x.gem === g.skill && x.locked)
+  const attrLow = has && S.gem_attrs?.[String(setupData(n).act ?? n)]?.[g.skill]?.now?.length;
+  const status = attrLow ? "Attributes too low" : { other: `From the ${otherAsc} ascendancy, not yours`, optional: "Optional. Add it once the rest feels easy", missing: inBag ? ((S.actions || []).find((x) => x.kind === "socket_gem" && x.gem === g.skill && x.locked)
     ? `In your bag. Needs level ${(S.actions || []).find((x) => x.kind === "socket_gem" && x.gem === g.skill).req.level}` : "In your bag. Socket it") : "Get this gem", wrong: allMove ? "Move a support" : "Swap a support", partial: `${missing.length} support${missing.length > 1 ? "s" : ""} to get`, ready: "Ready" }[state];
   const low = has && g.level && lv != null && lv < g.level;
   const fix = low && uncutCloses(g.skill, g.level, lv);  // red only when you can do something about it now
@@ -390,6 +408,7 @@ function setupCard(g, n) {
       </div>
       <span class="sc-info">${infoBtn(skillNote(n, g.skill), g.skill)}</span>
     </div>
+    ${has ? attrLine(setupData(n).act ?? n, g.skill) : ""}
     ${rows.length ? `<div class="sc-socks">${rows.join("")}</div>` : has ? `<div class="sc-nosup">No supports in this setup</div>` : ""}
     ${!has && st && !inBag ? `<div class="sc-how">${KIND_SVG.gem}<span>${esc(/-auto-/.test(st.id || "") ? st.short || st.text : st.text)}${st.act !== n ? ` <span class="hint">(act ${st.act})</span>` : ""}</span></div>` : ""}
   </div>`;
@@ -434,6 +453,7 @@ function skillListHtml(n, cards) {
       : src && src.from !== "spirit" ? [`Not in the guide now. ${skSrcLabel(src)}`, "muted"] : drop.has(name) ? ["Remove it", "bad"] : ["Not in the guide now", "muted"];
     else if (!has && !bag && optionalFor(n).has(name)) [note, tone] = ["Optional. Add it once the rest feels easy", "muted"];
     else if (!has) [note, tone] = bag ? [lock ? `In your bag. Needs level ${lock.req.level}` : "In your bag. Socket it", lock ? "warn" : "add"] : ["Get this gem", "add"];
+    else if (S.gem_attrs?.[String(setupData(n).act ?? n)]?.[name]?.now?.length) [note, tone] = ["Attributes too low", "bad"];
     else if (swaps) [note, tone] = [`${swaps} support${swaps > 1 ? "s" : ""} to swap`, "bad"];
     else if (adds) [note, tone] = [`${adds} support${adds > 1 ? "s" : ""} to add`, "add"];
     else if (needs) [note, tone] = [`Needs a socket: Lesser Jeweller's Orb`, "warn"];
@@ -444,7 +464,7 @@ function skillListHtml(n, cards) {
         <span class="sk-gl-name"><b>${esc(name)}</b><small>${[skTypeLine(src), lv != null ? `Level ${lv}` : has ? "" : "Not socketed", g?.level > 1 ? `aim for ${g.level}` : ""].filter(Boolean).join(" · ")}</small></span>
         <div class="sk-gl-socks">${socks.join("")}</div>
         <span class="sk-gl-note ${tone}">${esc(note)}</span>
-      </div>
+      </div>${has && g ? attrLine(setupData(n).act ?? n, name, true) : ""}
     </div>`;
   };
   return `<div class="sk-gl">${names.map(row).join("")}</div>`;

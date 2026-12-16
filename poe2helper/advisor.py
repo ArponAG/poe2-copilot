@@ -52,6 +52,43 @@ def _req_note(req: dict | None, level: int) -> str:
     return f" At this gem level it needs character level {req['level']}, and you're {level}. It won't work until then."
 
 
+ATTR_NAME = {"str": "Strength", "dex": "Dexterity", "int": "Intelligence"}
+
+
+def attr_short(req: dict | None, attrs: dict | None) -> list[list]:
+    """[[stat, need, have]] for each attribute a gem level needs and you lack. Empty when attrs is unknown."""
+    if not req or not attrs:
+        return []
+    return [[k, req[k], attrs.get(k) or 0] for k in ("str", "dex", "int") if req.get(k) and req[k] > (attrs.get(k) or 0)]
+
+
+def _attr_note(short: list) -> str:
+    """" At this gem level it needs 46 Intelligence and you have 40." or ""."""
+    if not short:
+        return ""
+    parts = [f"{need} {ATTR_NAME[k]} and you have {have}" for k, need, have in short]
+    return " At this gem level it needs " + "; ".join(parts) + ". Take attribute points on the tree or find them on gear first."
+
+
+def attr_warnings(guide: dict, act: int, live: dict) -> dict:
+    """What your attributes lack, per act with gems and per gem: {"3": {skill: {"now": [[stat, need, have]],
+    "aim": [...], "aim_level": n}}}. now is at the gem's current level (the skill won't work), aim at the guide's
+    level for that act. Empty when the game hasn't given your attributes."""
+    attrs = (live or {}).get("attributes")
+    if not attrs:
+        return {}
+    levels = (live or {}).get("gem_levels") or {}
+    out = {}
+    for a in guide.get("acts", []):
+        for g in a.get("gems") or []:
+            sk = g["skill"]
+            now = attr_short(gem_req(sk, levels.get(sk)), attrs) if levels.get(sk) else []
+            aim = attr_short(gem_req(sk, g.get("level")), attrs) if (g.get("level") or 0) > (levels.get(sk) or 0) else []
+            if now or aim:
+                out.setdefault(str(a["act"]), {})[sk] = {"now": now, "aim": aim, "aim_level": g.get("level")}
+    return out
+
+
 def tiers() -> dict:
     global _tiers
     if _tiers is None:
@@ -223,6 +260,8 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
                 if old:
                     detail += f" If you're short on spirit, take out {old[0]}. The guide swaps it for {sk} here."
             req = gem_req(sk, bag_level.get(sk))
+            short = attr_short(req, live.get("attributes"))
+            detail += _attr_note(short)
             locked = bool(req and req.get("level") and level < req["level"])
             if locked:  # you can't use it yet: say when
                 detail = (f"{sk} is in your bag, already cut. At gem level {bag_level.get(sk)} it needs character level "
@@ -230,7 +269,7 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
             out.append({"id": f"socket-{sk.lower().replace(' ', '-')}", "kind": "socket_gem",
                         "title": f"Keep {sk} until level {req['level']}" if locked else f"Socket {sk}",
                         "detail": detail, "icon": {"type": "skill", "name": sk}, "gem": sk, "spirit": sk in spirit_all,
-                        "req": req, "locked": locked, "why": _why_cut(guide, sk), "unsure": False})
+                        "req": req, "locked": locked, "attr_short": short, "why": _why_cut(guide, sk), "unsure": False})
 
     # ---- uncut skill gems in your bag: a new guide gem if one fits, else level up a gem you have
     order = _guide_gem_order(guide, act)
@@ -251,21 +290,24 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
             g, a = fits[0]
             taken_new.add(g)
             req = gem_req(g, lv)
-            detail = f"You have {label}. The guide wants {g}" + (f" for act {a}" if a != act else "") + "." + _req_note(req, level)
+            short = attr_short(req, live.get("attributes"))
+            detail = f"You have {label}. The guide wants {g}" + (f" for act {a}" if a != act else "") + "." + _req_note(req, level) + _attr_note(short)
             if blocked and blocked[0][0] != g and order.index(blocked[0]) < order.index(fits[0]):
                 b = blocked[0][0]
                 detail += f" {b} comes first in the guide, but it needs a Level {tier_of(b, 'skill')} uncut gem."
             out.append({"id": f"cut-gem-{lv}", "kind": "cut_gem", "title": f"Cut {g}", "detail": detail,
-                        "icon": {"type": "skill", "name": g}, "uncut": label, "req": req,
+                        "icon": {"type": "skill", "name": g}, "uncut": label, "req": req, "attr_short": short,
                         "choices": [{"name": x, "tier": tier_of(x, "skill"), "act": ac} for x, ac in fits[:4]],
                         "why": _why_cut(guide, g), "unsure": False})
         elif level_up:
             need = ", ".join(f"{g} (Level {tier_of(g, 'skill')})" for g, _ in blocked[:2])
+            short = attr_short(gem_req(level_up, lv), live.get("attributes"))
             out.append({"id": f"cut-gem-{lv}", "kind": "level_gem", "title": f"Level up {level_up} to {lv}",
                         "detail": (f"Use one of your {u['count']} Level {lv} uncut {u['kind']} gems" + (" in your stash" if u.get("where") == "stash" else "")
                                    if u["count"] > 1 else f"Use your {label}") + f" on {level_up} (level {levels[level_up]} now)."
-                                  + (f" No new guide gem fits it. Next: {need}." if need else ""),
+                                  + (f" No new guide gem fits it. Next: {need}." if need else "") + _attr_note(short),
                         "icon": {"type": "skill", "name": level_up}, "uncut": label, "gem": level_up, "req": gem_req(level_up, lv),
+                        "attr_short": short,
                         "from_level": levels[level_up], "to_level": lv,
                         "next_new": [{"name": g, "tier": tier_of(g, "skill")} for g, _ in blocked[:3]],
                         "choices": [{"name": g, "level": levels[g]} for g in priority if same(g) and levels.get(g) and levels[g] < lv][:4],
