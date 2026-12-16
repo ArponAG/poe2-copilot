@@ -62,11 +62,11 @@ async function drawGuide() {
 
   $("quest-info").innerHTML = infoBtn("Every campaign quest reward in the guide. Gold rows are choices, with the guide's pick. Free rows have no choice, but don't skip them: they give passive points, spirit or resistances.");
   const qs = A.quest_rewards || [];
-  const row = (q) => `<div class="qr ${q.act < S.act ? "past" : q.act === S.act ? "cur" : ""} ${q.free ? "free" : "choice"}"><span class="qr-act">A${q.act}</span>
+  const row = (q) => `<div class="qr ${q.act < S.game_act ? "past" : q.act === S.game_act ? "cur" : ""} ${q.free ? "free" : "choice"}"><span class="qr-act">A${q.act}</span>
       <span class="qr-name"><span>${esc(q.quest)}<span class="hint"> · ${esc(q.zone)}</span></span>
       <span class="qr-pick ${q.pick ? "" : "none"} ${q.free ? "free" : ""}" title="${q.free ? "No choice here, everyone gets this. Don't skip the quest" : "The guide's pick"}">${q.free ? "<i>Free</i>" : "<i>Pick</i>"}${esc(q.pick || "Not picked yet")}</span></span></div>`;
   // rewards from acts you finished are folded away; the rest stay in view
-  const done = qs.filter((q) => q.act < S.act), open = qs.filter((q) => q.act >= S.act);
+  const done = qs.filter((q) => q.act < S.game_act), open = qs.filter((q) => q.act >= S.game_act);
   $("quests").innerHTML = qs.length ? open.map(row).join("")
     + (done.length ? `<details class="pl-why qr-done"><summary>${done.length} from acts you finished</summary>${done.map(row).join("")}</details>` : "")
     + (qs.every((q) => !q.pick) ? `<p class="hint gd-q-note">The author hasn't picked any rewards yet. The helper shows them here after a guide update.</p>` : "")
@@ -96,22 +96,22 @@ function drawAbout() {
 // the act cards and the open act's steps; redrawn when your progress changes
 async function drawRoad() {
   if (!G || !$("gd-acts")) return;
-  const key = [S.act, G.folder, JSON.stringify((S.act_steps || []).map((x) => x.status)), S.level, gdAct].join("|");
+  const key = [S.game_act, S.act, G.folder, JSON.stringify((S.act_steps || []).map((x) => x.status)), S.level, gdAct].join("|");
   if (key === gdKey) return;
   gdKey = key;
   try { gdSteps = await (await fetch("/api/act-steps")).json(); } catch { /* keep the last */ }
-  const open = gdAct ?? S.act ?? 1;
+  const open = gdAct ?? campAct();
   const total = G.steps.acts.length;
-  const doneActs = G.steps.acts.filter((a) => a.act < S.act).length;
-  const cur = gdSteps[String(S.act)] || [];
-  $("gh-stats").innerHTML = `<span><b>Act ${S.act}</b> of ${total}</span><span><b>${cur.filter((x) => x.status === "done").length}/${cur.filter((x) => x.status !== "other").length}</b> steps this act</span><span><b>Level ${S.level ?? "?"}</b></span>`;
+  const doneActs = G.steps.acts.filter((a) => a.act < S.game_act).length;
+  const cur = gdSteps[String(S.game_act)] || [];
+  $("gh-stats").innerHTML = `<span><b>Act ${S.game_act}</b> of ${total}</span><span><b>${cur.filter((x) => x.status === "done").length}/${cur.filter((x) => x.status !== "other").length}</b> steps this act</span><span><b>Level ${S.level ?? "?"}</b></span>`;
 
   $("gd-acts").innerHTML = G.steps.acts.map((a) => {
     const st = gdSteps[String(a.act)] || [];
     const done = st.filter((x) => x.status === "done").length;
     const empty = !a.steps.length && !a.gems.length;
-    const state = a.act < S.act ? "past" : a.act === S.act ? "cur" : "later";
-    const f = st.length ? done / st.length : a.act < S.act ? 1 : 0;
+    const state = a.act < S.game_act ? "past" : a.act === S.game_act ? "cur" : "later";
+    const f = st.length ? done / st.length : a.act < S.game_act ? 1 : 0;
     return `<button class="gd-ac ${state} ${a.act === open ? "open" : ""} ${empty ? "empty" : ""}" data-gd-act="${a.act}">
       <span class="gd-ac-top"><b>Act ${a.act}</b>${state === "cur" ? `<span class="gd-here">You are here</span>` : state === "past" ? `<span class="gd-done">Done</span>` : ""}</span>
       <span class="gd-ac-lv">${esc(actLevels(a))}</span>
@@ -126,7 +126,7 @@ PAGES.push(drawRoad);
 function drawActDetail(n) {
   const a = actData(n);
   // a step in a later act isn't "now" yet, even when it has no trigger of its own
-  const st = (gdSteps[String(n)] || []).map((x) => (n > (S.act || 1) && x.status === "now" ? { ...x, status: "later" } : x));
+  const st = (gdSteps[String(n)] || []).map((x) => (n > (S.game_act || 1) && x.status === "now" ? { ...x, status: "later" } : x));
   const notes = cleanNotes(a.notes);
   if (!a.steps.length && !a.gems.length) {
     $("gd-act").innerHTML = `<div class="gd-empty">${esc(a.title)}: the author hasn't written this act yet.${notes.length ? ` <br>${notes.map(esc).join("<br>")}` : ""}</div>`;
@@ -189,7 +189,7 @@ const ownsGemG = (name) => (S?.owned?.gems || []).includes(name);
 
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-gd-tab]");
-  if (t) { gdTab = t.dataset.gdTab; drawActDetail(gdAct ?? S.act ?? 1); return; }
+  if (t) { gdTab = t.dataset.gdTab; drawActDetail(gdAct ?? campAct()); return; }
   const b = e.target.closest("[data-gd-act]");
   if (!b) return;
   gdAct = +b.dataset.gdAct;

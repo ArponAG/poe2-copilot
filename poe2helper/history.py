@@ -58,6 +58,12 @@ class History:
             elif isinstance(ev, AreaEntered) and self.owner == self.character:
                 self.events.append((t, "area", {"area_id": ev.area_id, "area_level": ev.area_level, "act": ev.act}))
 
+    def reached_endgame(self) -> bool:
+        """True once this character entered a map, the endgame town or any area of level 65 or more."""
+        self._read()
+        return any(kind == "area" and (d["area_id"].startswith("Map") or "Endgame" in d["area_id"] or (d.get("area_level") or 0) >= 65)
+                   for _t, kind, d in self.events)
+
     def speakers(self) -> tuple[list[str], list[str]]:
         """NPCs and bosses this character heard talk (a boss talks when the fight starts and when it dies),
         and the names any character in the log heard."""

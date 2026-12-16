@@ -571,3 +571,19 @@ details[open] > :not(summary) { animation: fold-in .3s var(--ease); }
 .nt.update .nt-ico { background: rgba(108, 196, 138, .15); }
 .nt.update .nt-ico svg { stroke: var(--good); }
 .nt.update:disabled { opacity: .7; cursor: default; }
+
+/* the stage picker: sticky at the top right of every page */
+.stage-pick { position: fixed; top: 14px; right: 18px; z-index: 40; }
+.stage-pick .sp-cur { display: flex; align-items: center; gap: 7px; padding: 5px 9px; border: 0; border-radius: 6px; cursor: pointer;
+  background: none; color: var(--muted); font: 600 12.5px/1 inherit; transition: color .25s ease, background .25s ease; }
+.stage-pick .sp-cur:hover, .stage-pick.open .sp-cur { color: var(--text); background: rgba(255, 255, 255, .05); }
+.stage-pick .sp-dot { width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid #c9a24a; box-sizing: border-box; flex: none; }
+.stage-pick .sp-cur.auto .sp-dot { background: #c9a24a; box-shadow: 0 0 6px rgba(201, 162, 74, .6); }
+.stage-pick .sp-list { position: absolute; right: 0; top: calc(100% + 4px); min-width: 150px; padding: 4px; border-radius: 8px; display: grid; gap: 1px;
+  background: rgba(20, 22, 27, .97); border: 1px solid rgba(255, 255, 255, .06); box-shadow: 0 10px 26px rgba(0, 0, 0, .45);
+  opacity: 0; transform: translateY(-3px); pointer-events: none; transition: opacity .18s ease, transform .18s ease; }
+.stage-pick.open .sp-list { opacity: 1; transform: none; pointer-events: auto; }
+.stage-pick .sp-list button { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 9px; border: 0; border-radius: 5px; background: none; color: var(--muted); font: 12.5px/1.2 inherit; text-align: left; cursor: pointer; }
+.stage-pick .sp-list button:hover { background: rgba(255, 255, 255, .05); color: var(--text); }
+.stage-pick .sp-list button.on { color: #f0d68f; }
+.stage-pick .sp-list .sp-dot { background: #c9a24a; }

@@ -109,24 +109,26 @@ function showPage() {
 }
 window.addEventListener("hashchange", showPage);
 
-function curAct(page) { return pageAct[page] ?? S?.act ?? 1; }
+// one stage for every page: S.act is the picked stage, or your progress (S.stage_auto); S.game_act is the act you're in
+function curAct(page) { return S?.act ?? 1; }
+// the campaign act a page about zones and quests opens on: the picked act, or your act while an endgame stage is picked
+const campAct = () => (S?.act && S.act < END_ACT ? S.act : S?.game_act) ?? 1;
+async function setStage(n) {
+  await post("/api/stage", { act: n === S?.stage_auto ? null : n }).catch(() => ({}));
+  await refresh(true);
+}
 function drawActTabs() {
   document.querySelectorAll(".acts").forEach((box) => {
     const page = box.dataset.for, cur = curAct(page);
     const list = page === "skills" ? allStages() : G.steps.acts;  // only Skills has the endgame setups
-    box.innerHTML = list.map((a) => `<button data-act="${a.act}" class="${a.act === cur ? "on" : ""} ${a.act === S?.act ? "cur" : ""} ${a.endgame ? "end" : ""}"
-      title="${a.act === S?.act ? "Your act" : ""}">${esc(stageName(a.act))}</button>`).join("");
+    box.innerHTML = list.map((a) => `<button data-act="${a.act}" class="${a.act === cur ? "on" : ""} ${a.act === S?.stage_auto ? "cur" : ""} ${a.endgame ? "end" : ""}"
+      title="${a.act === S?.stage_auto ? "Where you are" : ""}">${esc(stageName(a.act))}</button>`).join("");
   });
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".acts button");
   if (!b) return;
-  const page = b.closest(".acts").dataset.for;
-  pageAct[page] = +b.dataset.act === S?.act ? null : +b.dataset.act;
-  drawActTabs();
-  if (page === "skills") drawSkills();
-  if (page === "gear") drawGear();
-  if (page === "tree") loadTree(curAct("tree"));
+  setStage(+b.dataset.act);  // every page follows
 });
 
 // ---------- sound ----------
@@ -170,8 +172,8 @@ function drawSide() {
   $("char-sub").textContent = [S.class, G.steps.guide.ascendancy && `${G.steps.guide.ascendancy} build`].filter(Boolean).join(" · ");
   $("level").textContent = S.level ?? "?";
   $("zone").textContent = S.zone || "?";
-  const lv = levelText(actData(S.act));
-  $("zone-sub").textContent = `Act ${S.act ?? "?"}` + (lv ? ` (${lv.replace("Level ", "")})` : "") + (S.area_level ? ` · area level ${S.area_level}` : "");
+  const lv = levelText(actData(S.game_act));
+  $("zone-sub").textContent = `Act ${S.game_act ?? "?"}` + (lv ? ` (${lv.replace("Level ", "")})` : "") + (S.area_level ? ` · area level ${S.area_level}` : "");
   const gap = $("gap"), g = S.level_gap;
   if (g == null) gap.style.display = "none";
   else {
@@ -294,7 +296,7 @@ async function refresh() {
       G.version = S.guide_version;
       lastKey = ""; drawGuide();
     }
-    diffToasts(); drawSide(); drawAlerts(); drawSync(); drawNotice(); drawVersion();
+    diffToasts(); drawSide(); drawAlerts(); drawSync(); drawNotice(); drawVersion(); drawStagePick();
     // redraw the rest only when something changed, so hover and scroll positions stay put
     const key = JSON.stringify([S.level, S.area_id, S.act, S.next, S.act_steps.map((s) => s.status), S.build?.saved_at, S.owned, pageAct,
       S.live?.uncut, S.live?.gem_levels, S.live?.gear, S.actions]);
@@ -413,6 +415,25 @@ function levelText(a) {
   const [lo, hi] = Array.isArray(a?.level_range) ? a.level_range : [];
   return lo == null ? "" : hi == null ? `Level ${lo}+` : `Level ${lo}-${hi}`;
 }
+
+// the stage every page shows, at the top right: click to pick another, or go back to your progress
+function drawStagePick() {
+  const box = $("stage-pick");
+  if (!box || !G) return;
+  const auto = !S.stage_pick, open = box.classList.contains("open");
+  // the dot: filled gold follows your progress, hollow means you picked a stage yourself
+  const html = `<button class="sp-cur ${auto ? "auto" : ""}" data-sp-toggle title="${auto ? "Every page follows your progress" : "Every page shows the stage you picked"}"><i class="sp-dot"></i>${esc(stageName(S.act))}</button>
+    <div class="sp-list">${allStages().map((a) => `<button data-sp="${a.act}" class="${a.act === S.act ? "on" : ""}">${esc(stageName(a.act))}${a.act === S.stage_auto ? '<i class="sp-dot" title="Where you are"></i>' : ""}</button>`).join("")}</div>`;
+  if (box.innerHTML !== html) { box.innerHTML = html; box.classList.toggle("open", open); }
+}
+document.addEventListener("click", (e) => {
+  const box = $("stage-pick");
+  if (!box) return;
+  if (e.target.closest("[data-sp-toggle]")) { box.classList.toggle("open"); return; }
+  const b = e.target.closest("[data-sp]");
+  if (b) { box.classList.remove("open"); setStage(b.dataset.sp === "auto" ? S.stage_auto : +b.dataset.sp); return; }
+  if (!e.target.closest("#stage-pick")) box.classList.remove("open");
+});
 
 // why Copilot isn't reading the game right now, in plain words
 function liveWhy() {

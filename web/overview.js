@@ -31,7 +31,7 @@ let ovHist = null, ovKey = "", ovAct = null, ovOptional = {};
 let ovMode = localStorage.getItem("ovRouteMode") || "main";  // main story only unless you pick Full
 // zones you can skip, from the wiki's quest pages (web/data/optional_zones.json)
 fetch("/data/optional_zones.json").then((r) => r.json()).then((d) => { ovOptional = d; ovKey = ""; drawOverview(); }).catch(() => {});
-const ovRouteAct = () => ovAct ?? S.act ?? 1;
+const ovRouteAct = () => ovAct ?? campAct();
 async function loadOvHistory() {
   try { ovHist = await (await fetch("/api/history")).json(); } catch { /* keep the last */ }
   ovKey = ""; drawOverview();
@@ -66,7 +66,7 @@ function questState(q, reached) {
   const who = hits(ovHist?.heard);
   if (who) { q._who = who; return "done"; }
   const checkable = hits(ovHist?.heard_any);
-  if (checkable && q.act < S.act) return "missed";
+  if (checkable && q.act < S.game_act) return "missed";
   if (reached(q)) return checkable ? "open" : "reached";
   return "later";
 }
@@ -74,7 +74,7 @@ const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${String(Math.round(m %
 
 function drawOverview() {
   if (!S || !G || !$("ov-route")) return;
-  const key = JSON.stringify([ovAct, ovMode, S.area_id, S.level, S.act, S.visited?.length, S.act_steps?.map((x) => x.status), ovHist?.points?.length, ovHist?.heard?.length, G.folder, S.owned?.nodes?.length]);
+  const key = JSON.stringify([ovAct, ovMode, S.area_id, S.level, S.game_act, S.act, S.visited?.length, S.act_steps?.map((x) => x.status), ovHist?.points?.length, ovHist?.heard?.length, G.folder, S.owned?.nodes?.length]);
   if (key === ovKey) return;
   ovKey = key;
   const acts = G.steps.acts.filter((a) => a.gems?.length || a.steps?.length);
@@ -95,7 +95,7 @@ function drawOverview() {
   const qs = (G.steps.quest_rewards || []).filter((q) => q.act <= (acts[acts.length - 1]?.act || 99) || q.free);
   const zoneId = {};
   G.steps.acts.forEach((a) => (a.zones || []).forEach((z) => { zoneId[z.name] = z.area_id; }));
-  const reached = (q) => q.act < S.act || (q.act === S.act && visited.has(zoneId[q.zone]));
+  const reached = (q) => q.act < S.game_act || (q.act === S.game_act && visited.has(zoneId[q.zone]));
   const tot = {}, state = new Map(qs.map((q) => [q, questState(q, reached)]));
   const has = (q) => ["done", "reached"].includes(state.get(q));
   qs.forEach((q) => {
@@ -117,7 +117,7 @@ function drawOverview() {
   const byAct = {};
   qs.forEach((q) => (byAct[q.act] = byAct[q.act] || []).push(q));
   $("ov-buffs").innerHTML = Object.keys(byAct).sort((a, b) => a - b).map((n) => `
-    <div class="ov-bact ${+n < S.act ? "past" : +n === S.act ? "cur" : ""}"><div class="ov-bact-h">Act ${n}</div>
+    <div class="ov-bact ${+n < S.game_act ? "past" : +n === S.game_act ? "cur" : ""}"><div class="ov-bact-h">Act ${n}</div>
       ${byAct[n].map((q) => {
         const b = buffOf(q.pick), st = state.get(q);
         const ico = b ? (BUFF_SVG[b.k] || BUFF_SVG.res) : BUFF_SVG.other;
@@ -133,7 +133,7 @@ function drawOverview() {
   // ---- time per act
   const maxT = Math.max(1, ...Object.values(perAct));
   $("ov-time").innerHTML = Object.keys(perAct).length ? `<div class="ov-bars">${Object.keys(perAct).sort((a, b) => a - b).map((n) =>
-    `<div class="ov-bar ${+n === S.act ? "cur" : ""}"><span class="ov-bar-l">Act ${n}</span>
+    `<div class="ov-bar ${+n === S.game_act ? "cur" : ""}"><span class="ov-bar-l">Act ${n}</span>
       <span class="ov-bar-t"><i style="width:${Math.max(2, (perAct[n] / maxT) * 100)}%"></i></span><span class="ov-bar-v">${fmtMin(perAct[n])}</span></div>`).join("")}</div>`
     : `<p class="empty">No history yet. Play a bit and it fills in.</p>`;
 }
@@ -146,8 +146,8 @@ const OV_PIN = {
 function drawOvRoute(acts) {
   const n = ovRouteAct(), a = actData(n);
   // act tabs, and the main story / full switch
-  $("ov-acts").innerHTML = acts.map((x) => `<button data-ov-act="${x.act}" class="${x.act === n ? "on" : ""} ${x.act === S.act ? "cur" : ""} ${x.act < S.act ? "past" : ""}"
-    title="${x.act === S.act ? "Your act" : x.act < S.act ? "Done" : ""}">Act ${x.act}${x.level_range?.[0] != null ? `<small>${x.level_range[0]}${x.level_range[1] ? `-${x.level_range[1]}` : "+"}</small>` : ""}</button>`).join("");
+  $("ov-acts").innerHTML = acts.map((x) => `<button data-ov-act="${x.act}" class="${x.act === n ? "on" : ""} ${x.act === S.game_act ? "cur" : ""} ${x.act < S.game_act ? "past" : ""}"
+    title="${x.act === S.game_act ? "Your act" : x.act < S.game_act ? "Done" : ""}">Act ${x.act}${x.level_range?.[0] != null ? `<small>${x.level_range[0]}${x.level_range[1] ? `-${x.level_range[1]}` : "+"}</small>` : ""}</button>`).join("");
   $("ov-mode").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.ovMode === ovMode));
   $("ov-route-title").textContent = `Act ${a.act} route`;
   if (!a.zones?.length) {
@@ -186,12 +186,12 @@ function drawOvRoute(acts) {
   $("ov-route-pos").innerHTML = at >= 0 ? `Zone <b>${at + 1}</b> of ${real.length}` : `${seen} of ${real.length} zones visited`;
   // where to go next: the first zone after you that you haven't been to, and what's waiting there
   let next = null;
-  if (a.act === S.act) {
+  if (a.act === S.game_act) {
     const after = zones.slice(Math.max(0, hereIdx + 1)).filter((z) => !z.town);
     next = after.find((z) => !visited.has(z.area_id)) || null;
-  } else if (a.act > S.act) next = real[0];
+  } else if (a.act > S.game_act) next = real[0];
   const np = next ? (pinsAt[next.area_id] || []).filter((p) => !p.done) : [];
-  $("ov-next").innerHTML = next ? `<div class="ov-next"><span class="ov-next-k">${a.act === S.act ? "Next" : "Starts in"}</span><b>${esc(next.name)}</b>
+  $("ov-next").innerHTML = next ? `<div class="ov-next"><span class="ov-next-k">${a.act === S.game_act ? "Next" : "Starts in"}</span><b>${esc(next.name)}</b>
     ${next.area_level ? `<span class="hint">area level ${next.area_level}</span>` : ""}${np.length ? `<span class="ov-next-do">${np.slice(0, 2).map((p) => esc(p.title)).join(" · ")}</span>` : ""}</div>` : "";
   // what main story leaves out, so a reward isn't lost without you knowing
   const lost = skipped.map((z) => {
@@ -205,7 +205,7 @@ document.addEventListener("click", (e) => {
   if (m) { ovMode = m.dataset.ovMode; localStorage.setItem("ovRouteMode", ovMode); drawOverview(); return; }
   const b = e.target.closest("[data-ov-act]");
   if (!b) return;
-  ovAct = +b.dataset.ovAct === S.act ? null : +b.dataset.ovAct;
+  ovAct = +b.dataset.ovAct === campAct() ? null : +b.dataset.ovAct;
   drawOverview();
 });
 const TICK_SVG = '<svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></svg>';

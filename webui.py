@@ -78,6 +78,10 @@ class App:
         except (OSError, ValueError):
             self.guide_checks = {}
         self.last_build = json.loads(LAST_BUILD.read_text(encoding="utf-8")) if LAST_BUILD.exists() else None
+        try:
+            self.stage_pick = json.loads(UI_SETTINGS.read_text(encoding="utf-8")).get("stage")
+        except (OSError, ValueError, AttributeError):
+            self.stage_pick = None
         self.owned = Owned(DATA / "owned.json", character)
         self.watcher = LogWatcher(log_path, DATA / "state.json", character, on_event=self.on_event)
         self.history = History(log_path, character)
@@ -144,7 +148,11 @@ class App:
             self.progress.sync(self.watcher.state)
             self.progress.save()
         DATA.mkdir(exist_ok=True)
-        UI_SETTINGS.write_text(json.dumps({"guide": name}), encoding="utf-8")
+        try:
+            cur = json.loads(UI_SETTINGS.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            cur = {}
+        UI_SETTINGS.write_text(json.dumps({**cur, "guide": name}), encoding="utf-8")
         # the build check compares with the guide you follow, so compare the last build again
         mine = getattr(self, "last_mine", None)
         if mine is not None:
@@ -229,13 +237,51 @@ class App:
                 if nxt and self.owned.nodes:
                     self.add_alert("info", f"Passive point: take {nxt[0]['name']}")
 
+    # ---- the stage every page shows: an act, or an endgame stage as act 7, 8...
+    END_ACT = 7
+
+    def end_stages(self) -> list[dict]:
+        e = self.guide.get("endgame") or {}
+        return [{**x, "act": self.END_ACT + i, "zones": [], "steps": [], "endgame": True}
+                for i, x in enumerate(e.get("stages") or ([e] if e.get("gems") else []))]
+
+    def auto_stage(self) -> int:
+        """Your act, or the first endgame stage once the campaign is done."""
+        try:
+            # a party can take you to a friend's endgame hideout early, so your own level must reach the last act too
+            last_lo = (self.guide["acts"][-1].get("level_range") or [None])[0] or 60
+            level = self.watcher.state.get("level") or 0
+            if self.end_stages() and level >= last_lo and self.history.reached_endgame():
+                return self.END_ACT
+        except Exception:
+            pass
+        return self.progress.act or 1
+
+    def stage(self) -> int:
+        pick = getattr(self, "stage_pick", None)
+        last = self.END_ACT + len(self.end_stages()) - 1
+        return pick if pick and 1 <= pick <= last else self.auto_stage()
+
+    def set_stage(self, act: int | None):
+        self.stage_pick = act or None
+        try:
+            cur = json.loads(UI_SETTINGS.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            cur = {}
+        cur["stage"] = self.stage_pick
+        UI_SETTINGS.write_text(json.dumps(cur), encoding="utf-8")
+
     def level_guide(self, act: int | None = None) -> dict:
-        """The guide as it applies at your level: an act's earlier stage while you're still in its levels."""
-        return guide_for_level(self.guide, act or self.progress.act or 1, self.watcher.state.get("level"))
+        """The guide as it applies at your level: an act's earlier stage while you're still in its levels.
+        An endgame stage comes as one more act at the end."""
+        act = act or self.stage()
+        if act >= self.END_ACT:
+            return {**self.guide, "acts": self.guide["acts"] + self.end_stages()}
+        return guide_for_level(self.guide, act, self.watcher.state.get("level"))
 
     def gap(self, act: int | None = None) -> dict:
         with self.lock:
-            return act_gap(self.level_guide(act), GUIDE_DIR / self.guide_name, act or self.progress.act or 1,
+            return act_gap(self.level_guide(act), GUIDE_DIR / self.guide_name, act or self.stage(),
                            self.owned, self.tree, lambda sid: self.progress.status(
                                next(s for s in self.progress.steps if s["id"] == sid)))
 
@@ -326,7 +372,11 @@ class App:
                 "area_level": area_level,
                 "area_act": st.get("act"),
                 "level_gap": (level - area_level) if level and area_level and not safe else None,
-                "act": act["act"],
+                # the stage every page shows (picked at the top right, or your progress); game_act is the act you're in
+                "act": self.stage(),
+                "game_act": act["act"],
+                "stage_auto": self.auto_stage(),
+                "stage_pick": getattr(self, "stage_pick", None),
                 "next": [self.step_json(s, stt) for s, stt in p.next_steps(6)],
                 "act_steps": [self.step_json(s, stt) for s, stt in p.act_steps()],
                 "visited": sorted(p.visited),
@@ -539,13 +589,14 @@ class App:
         tree_guide = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         with self.lock:
             level = self.watcher.state.get("level")
-            act = self.progress.act or guide_act_for_level(self.guide, level)
+            act = min(self.stage(), self.guide["acts"][-1]["act"])
             return roadmap(self.guide, tree_guide, self.progress, self.owned, self.tree,
                            self.guide["guide"].get("class", ""), level, act)
 
     def tree_json(self, act: int | None) -> dict:
         if act is None:
-            act = self.progress.act or guide_act_for_level(self.guide, self.watcher.state.get("level"))
+            act = self.stage()
+        act = min(act, self.guide["acts"][-1]["act"])  # the endgame uses the last act's tree
         cls = self.guide["guide"].get("class", "")
         mine = sorted(self.owned.nodes)
         return tree_view(self.tree, TREE_PATH, GUIDE_DIR / self.guide_name / "tree.json", act, cls, mine)
@@ -1355,6 +1406,10 @@ def make_handler(app: App):
                         return self.send_json(app.trade_plan(body) if self.path.endswith("plan") else app.trade_link(body))
                     except trade.TradeError as e:
                         return self.send_json({"error": str(e)})
+                if self.path == "/api/stage":  # the stage every page shows; null goes back to your progress
+                    with app.lock:
+                        app.set_stage(body.get("act"))
+                    return self.send_json({"ok": True, "act": app.stage()})
                 if self.path == "/api/restart-admin":
                     ok = restart_as_admin()
                     if ok:  # the new copy takes over once this one is gone

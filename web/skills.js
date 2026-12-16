@@ -593,8 +593,7 @@ document.addEventListener("click", (e) => {
   const th = e.target.closest("[data-act-pick]");
   if (!th) return;
   const n = +th.dataset.actPick;
-  pageAct.skills = n === S.act ? null : n;
-  drawActTabs(); drawSkills();
+  setStage(n);
 });
 
 function drawOrder(n) {
