@@ -240,7 +240,7 @@
 #tree-panel .tp-head.gold { color: var(--dim); }
 #tree-panel .tp-asc-row.taken b { color: var(--text); }
 #tree-panel .tp-asc-ico .sk-runes { display: none; }
-#tree-panel .tp-asc-ico .sk-halo { opacity: .35; }
+#tree-panel .tp-asc-ico .sk-halo { display: none; }
 #tree-panel .tp-asc-ico img { border-color: rgba(255,210,120,.3); }
 #tree-panel .tp-asc-ico.taken img { filter: none; }
 #tree-panel .tp-ico.md img, #tree-panel .tp-ico.md .ph { border: 1px solid rgba(255,255,255,.1); }
