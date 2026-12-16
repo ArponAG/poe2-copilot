@@ -106,8 +106,8 @@ const uncutLevel = (label) => +((label || "").match(/Level (\d+)/) || [])[1] || 
 function hexGem(name, lv, cls = "") {
   // a spirit, ascendancy or item skill brings its effect with it, wherever the gem shows
   const src = !/\bnofx\b/.test(cls) && typeof skSrcOf === "function" ? skSrcOf(name) : null;
-  const plain = !src && !/\bnofx\b/.test(cls) && typeof SK_SMOKE_SOFT === "function";
-  return `<span class="sk-hex ${cls} ${src ? "fx src-" + src.from : plain ? "fx src-plain" : ""}">${src ? skFx(src, name) : plain ? SK_SMOKE_SOFT("mono") : ""}${artFor("gem", name)}${lv != null ? `<span class="lv">Lv ${lv}</span>` : ""}</span>`;
+  const plain = !src && !/\bnofx\b/.test(cls) && typeof skPlainFx === "function";
+  return `<span class="sk-hex ${cls} ${src ? "fx src-" + src.from : plain ? "fx src-plain" : ""}">${src ? skFx(src, name) : plain ? skPlainFx() : ""}${artFor("gem", name)}${lv != null ? `<span class="lv">Lv ${lv}</span>` : ""}</span>`;
 }
 const supIco = (name, cls = "") => `<span class="sg-sup ${cls}">${artFor("support", name)}</span>`;
 
@@ -348,13 +348,14 @@ const SK_SMOKE = `<span class="sk-smoke" aria-hidden="true"><i></i><i></i><i></i
 function skFx(src, name) {
   if (src?.from === "spirit") return SK_SMOKE + `<span class="sk-echo" aria-hidden="true">${artFor("gem", name)}</span><span class="sk-sigils" aria-hidden="true">${SK_SIGILS}</span>`
     + `<span class="sk-smoke front" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;  // wisps in front, so the smoke wraps the gem
-  if (src?.from === "ascendancy") return `<span class="sk-halo" aria-hidden="true"></span><span class="sk-runes" aria-hidden="true">${SK_RUNES}</span>` + SK_SMOKE_SOFT("gold");
-  if (src?.from === "item") return SK_SMOKE_SOFT("steel");
+  if (src?.from === "ascendancy") return `<span class="sk-halo" aria-hidden="true"></span><span class="sk-runes" aria-hidden="true">${SK_RUNES}</span>`;
+  if (src?.from === "item") return SK_SMOKE + SK_SHARDS + `<span class="sk-smoke front" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
   return "";
 }
-// a black flame, behind the gem and a little in front of it: grey rim on skill gems, blue on item skills, gold on ascendancy
-const SK_SMOKE_SOFT = (tone) => `<span class="sk-flame ${tone}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>`
-  + `<span class="sk-flame front ${tone}" aria-hidden="true"><i></i><i></i><i></i></span>`;
+// skill gems: the hexagon's outline lifts off and fades, while shards drift up. Item skills: edge smoke and shards
+const SK_SHARDS = `<span class="sk-shards" aria-hidden="true">${"<i></i>".repeat(8)}</span>`;
+const SK_LINE = (late) => `<span class="sk-hexline${late ? " late" : ""}" aria-hidden="true"><svg viewBox="0 0 54 60" preserveAspectRatio="none"><polygon points="27,1 53,15.5 53,44.5 27,59 1,44.5 1,15.5"/></svg></span>`;
+const skPlainFx = () => SK_LINE(0) + SK_LINE(1) + SK_SHARDS;
 const skSrcMark = (s) => (s ? `<i class="src-mark ${s.from}" title="${esc(skSrcTip(s))}">${SRC_SVG[s.from]}</i>` : "");
 
 // what your Strength, Dexterity or Intelligence lacks for a gem (S.gem_attrs, from live attributes):
