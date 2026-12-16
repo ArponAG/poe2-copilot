@@ -227,7 +227,7 @@ def poe2_trade_search(slot: str, budget: float | None = None, tier: str = "cheap
 
 
 @trade_tool
-def poe2_gear_scan(budget: float, slots: list[str] | None = None, count: int = 20, top: int = 6,
+def poe2_gear_scan(budget: float, slots: list[str] | None = None, count: int = 10, top: int = 6,
                    res_other: float = 0, instant: bool = False) -> dict:
     """Scan every gear slot for the best upgrade the user can buy within a budget, ranked by score per exalt.
     Use it for "what's the best upgrade I can buy for 10 ex".

@@ -861,7 +861,7 @@ class App:
             first = next((f for w in gearscore.wants(slot, pri) for f in w["families"] if f in trade.STATS), None)
             sort_by = "dps" if slot.startswith("Weapon") else first
             try:
-                r = self.trade_pick({"slot": slot, "budget": budget, "bands": [[None, budget]], "count": int(body.get("count") or 20),
+                r = self.trade_pick({"slot": slot, "budget": budget, "bands": [[None, budget]], "count": int(body.get("count") or 10),
                                      "top": 2, "compact": True, "sort": "score", "sort_by": sort_by, "league": body.get("league") or "",
                                      "res_other": body.get("res_other"), "instant": body.get("instant")})
             except (trade.TradeError, ValueError) as e:
@@ -1069,6 +1069,8 @@ def make_handler(app: App):
                     return self.send_json(app.guide_search(one("q"), one("cls"), one("sort") or "popular"))
                 if path == "/api/gear/report":
                     return self.send_json(app.gear_report())
+                if path == "/api/trade/limits":
+                    return self.send_json(trade.limits())
                 if path == "/api/gear/targets":
                     return self.send_json(app.gear_targets())
                 if path == "/api/guides/favorites":

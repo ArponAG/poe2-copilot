@@ -88,8 +88,8 @@ _blocked_until = 0.0
 
 class Limiter:
     """Keeps Copilot under every one of the trade site's rate rules, read from its X-Rate-Limit-Ip headers
-    ("5:10:60,15:60:300,30:300:1800" = 5 per 10 s, 15 per 60 s, 30 per 300 s). One spare hit is kept under
-    each rule. It waits a few seconds when that's enough, and refuses when the wait would be long, so a
+    ("5:10:60,15:60:300,30:300:1800" = 5 per 10 s, 15 per 60 s, 30 per 300 s). It keeps one spare under a
+    small rule and a 20% margin under the others. It waits a few seconds when that's enough, and refuses when the wait would be long, so a
     busy minute never turns into the site's long timeout."""
 
     def __init__(self, rules: list[tuple[int, int]], spacing: float):
@@ -103,7 +103,7 @@ class Limiter:
         wait = max(0.0, self.spacing - (now - self.hits[-1])) if self.hits else 0.0
         for mx, period in self.rules:
             recent = sorted(h for h in self.hits if now - h < period)
-            room = max(1, mx - 1)  # keep one spare
+            room = mx - 1 if mx <= 5 else int(mx * 0.8)  # a margin: the site doubles its timeout for repeat offenders
             over = len(recent) + n - room
             if over > 0:
                 wait = max(wait, recent[min(over, len(recent)) - 1] + period - now if recent else period)
@@ -147,7 +147,14 @@ class Limiter:
 
 
 SEARCHES = Limiter([(5, 10), (15, 60), (30, 300)], 2.2)
+LOG: list[dict] = []  # the last 30 searches: time, status and the site's rate headers, for /api/trade/limits
 FETCHES = Limiter([(12, 4), (16, 12)], 0.8)
+
+
+def limits() -> dict:
+    """What Copilot knows about the trade site's search limits right now."""
+    return {"searches_left": searches_left(), "search_rules": SEARCHES.rules, "fetch_rules": FETCHES.rules,
+            "blocked_for": max(0, int(_blocked_until - time.time())), "recent": LOG[-12:]}
 
 
 def searches_left() -> int:
@@ -470,9 +477,12 @@ def _fetch(ids: list[str], query_id: str) -> requests.Response:
     FETCHES.take(max_wait=15)
     r = requests.get(f"{API}/fetch/{','.join(ids)}", params={"query": query_id}, headers=HEADERS, timeout=20)
     FETCHES.learn(r)
+    LOG.append({"at": time.strftime("%H:%M:%S"), "kind": "fetch", "status": r.status_code, "rules": r.headers.get("X-Rate-Limit-Ip"),
+                "state": r.headers.get("X-Rate-Limit-Ip-State"), "retry_after": r.headers.get("Retry-After")})
+    del LOG[:-30]
     if r.status_code == 429:
         _blocked_until = time.time() + int(r.headers.get("Retry-After") or 60)
-        raise TradeError("The trade site is busy. Try again in a minute.")
+        raise TradeError(f"The trade site asked Copilot to wait. Try again in {int(r.headers.get('Retry-After') or 60)} seconds.")
     r.raise_for_status()
     return r
 
@@ -485,6 +495,9 @@ def _post_search(league: str, q: dict) -> dict:
     SEARCHES.take()
     r = requests.post(f"{API}/search/poe2/{quote(league)}", headers=HEADERS, data=json.dumps(q), timeout=20)
     SEARCHES.learn(r)
+    LOG.append({"at": time.strftime("%H:%M:%S"), "kind": "search", "status": r.status_code, "rules": r.headers.get("X-Rate-Limit-Ip"),
+                "state": r.headers.get("X-Rate-Limit-Ip-State"), "retry_after": r.headers.get("Retry-After")})
+    del LOG[:-30]
     if r.status_code == 429:
         wait = int(r.headers.get("Retry-After") or 60)
         _blocked_until = time.time() + wait
