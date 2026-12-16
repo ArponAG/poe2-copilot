@@ -437,6 +437,9 @@ class MemSync:
             time.sleep(self.every)
 
     def start(self):
+        if getattr(self, "started", False):
+            return
+        self.started = True
         threading.Thread(target=self.loop, daemon=True).start()
 
 

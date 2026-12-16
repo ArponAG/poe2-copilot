@@ -113,8 +113,9 @@ function curAct(page) { return pageAct[page] ?? S?.act ?? 1; }
 function drawActTabs() {
   document.querySelectorAll(".acts").forEach((box) => {
     const page = box.dataset.for, cur = curAct(page);
-    box.innerHTML = G.steps.acts.map((a) => `<button data-act="${a.act}" class="${a.act === cur ? "on" : ""} ${a.act === S?.act ? "cur" : ""}"
-      title="${a.act === S?.act ? "Your act" : ""}">Act ${a.act}</button>`).join("");
+    const list = page === "skills" ? allStages() : G.steps.acts;  // only Skills has the endgame setups
+    box.innerHTML = list.map((a) => `<button data-act="${a.act}" class="${a.act === cur ? "on" : ""} ${a.act === S?.act ? "cur" : ""} ${a.endgame ? "end" : ""}"
+      title="${a.act === S?.act ? "Your act" : ""}">${esc(stageName(a.act))}</button>`).join("");
   });
 }
 document.addEventListener("click", (e) => {
@@ -144,7 +145,13 @@ $("sound").addEventListener("click", () => { soundOn = !soundOn; localStorage.se
 drawSound();
 
 // ---------- helpers on guide data ----------
-const actData = (n) => G.steps.acts.find((a) => a.act === n) || G.steps.acts[0];
+// the guide's endgame stages ("Endgame", "Late Endgame") act like acts 7, 8... on the Skills page
+const END_ACT = 7;
+const endStages = () => (G.steps.endgame?.stages || []).map((x, i) => ({ ...x, act: END_ACT + i, zones: [], steps: [], endgame: true }));
+const allStages = () => [...G.steps.acts, ...endStages()];
+const actData = (n) => G.steps.acts.find((a) => a.act === n) || endStages().find((a) => a.act === n) || G.steps.acts[0];
+const stageName = (n) => n >= END_ACT ? calmTitle(actData(n).title) : `Act ${n}`;
+const calmTitle = (t) => (t || "").toLowerCase().replace(/^./, (c) => c.toUpperCase());
 const actAssets = (n) => G.assets?.acts?.find((a) => a.act === n) || {};
 const actTitle = (n) => actData(n).title;
 const zoneName = (id) => { for (const a of G.steps.acts) { const z = a.zones.find((z) => z.area_id === id); if (z) return z.name; } return id; };
@@ -403,6 +410,23 @@ function levelText(a) {
   const [lo, hi] = Array.isArray(a?.level_range) ? a.level_range : [];
   return lo == null ? "" : hi == null ? `Level ${lo}+` : `Level ${lo}-${hi}`;
 }
+
+// why Copilot isn't reading the game right now, in plain words
+function liveWhy() {
+  const g = S?.sync?.game || {}, err = g.error || "";
+  if (/Live sync is off/.test(err)) return { off: true, text: "Live sync was turned off when Copilot was installed. Turn it on to read your skills, gear and tree from the game." };
+  if (g.patched) return { text: "The game was patched. Live sync is off until Copilot is updated." };
+  if (/in game as/.test(err)) return { text: `Copilot follows another character: ${err}.` };
+  if (/access|denied|permission|5\b/i.test(err)) return { text: "Windows won't let Copilot read the game. If the game runs as administrator, run Copilot as administrator too." };
+  if (err) return { text: `Copilot can't read the game: ${err}` };
+  return { text: "Copilot can't find the game. Start it and log in with your character." };
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-live-on]");
+  if (!b) return;
+  b.disabled = true; b.textContent = "Turning on...";
+  await post("/api/memory-sync", { on: true }).catch(() => ({}));
+});
 
 // the version under the sidebar buttons, with a link to check for a new one (installed Copilot only)
 function drawVersion() {

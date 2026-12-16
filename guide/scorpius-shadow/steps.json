@@ -1853,23 +1853,717 @@
      "increased bonuses gained from Equipped Rings and Amulets"
     ]
    }
-  }
- },
- "extra_variants": [
-  {
-   "title": "ENDGAME",
-   "acts": [],
-   "level_range": null,
-   "skills": [
-    "Shroud",
-    "Blade of Night",
-    "Shadow Assault",
-    "Nightmare",
-    "Eclipse",
-    "Bloodstalker",
-    "Jagged Edge",
-    "Grim Bargain"
-   ]
-  }
- ]
+  },
+  "stages": [
+   {
+    "title": "ENDGAME",
+    "level_range": null,
+    "notes": [
+     "ENTERING THE ENDGAME (Early-Mid)",
+     "It's important to upgrade your Daggers whenever you can with the correct Bases and Modifiers. You can find all that information in the Equipment section below.",
+     "Make sure to Level up your skills and your support gem tiers with the correct priority.",
+     "Ascend to all 4 nodes: First Blood >  Dark Fortune > Prospero's Blade > Reaper's Touch",
+     "For Prospero's Blade, check the coin modifiers and suggestions below.",
+     "Cap your Resistances and gets some Chaos res too.",
+     "Start stacking EV/ES Hybrid but make sure you respect node like Subterfuge Mask.",
+     "ABILITY UPGRADES PRIO:",
+     "Use Perfect Jeweller's Orb on Blade of Night first, then Shadow Assault. If you have extra you can go for Shroud and Nightmare.",
+     "Use 4x Gemcutter's Prism on Blade of Night first, then Grim Bargain, then Eclipse, then Shadow Assault.",
+     "EARLY-MID ENDGAME BUILD SUMMARY:",
+     "It's important to understand that at this stage we are a Shades build that pops Nightmare + Eclipse on the bosses so we can melt them through the Impale > extraction of impale combination.",
+     "To trigger all of this tech you need one thing, GLORY. Glory is generated automatically for us due to, Rune of Renown + Dark Fortune + Grim Bargain, so if you stand still you will get both Eclipse and Nightmare without doing anything.",
+     "Obviously we wont just stand still so using our normal rotation on bosses (find below) we will be able to generate it super quick.",
+     "For maps, this build has now 90% uptime of Eclipse due to the reasons I listed above. However, it's important to understand that you DEFINITELY need good weapons to see good results. More explanation about the rotation can be found below.",
+     "If you have any questions, feel free to join me Live on Twitch or check the FAQ below."
+    ],
+    "gems": [
+     {
+      "skill": "Shroud",
+      "set": null,
+      "level": 18,
+      "supports": [
+       "Conceal",
+       "Beguiling Shades",
+       "Resilient Shades II",
+       "Cooldown Recovery II"
+      ]
+     },
+     {
+      "skill": "Blade of Night",
+      "set": null,
+      "level": 18,
+      "supports": [
+       "Ancestral Call II",
+       "Heavy Swing",
+       "Close Combat II",
+       "Brutality II",
+       "Heft"
+      ]
+     },
+     {
+      "skill": "Shadow Assault",
+      "set": null,
+      "level": 17,
+      "supports": [
+       "Concentrated Area",
+       "Ancestral Crescendo",
+       "Brutality II",
+       "Close Combat II",
+       "Rapid Attacks II"
+      ]
+     },
+     {
+      "skill": "Nightmare",
+      "set": null,
+      "level": 16,
+      "supports": [
+       "Rapid Attacks II",
+       "Impale",
+       "Heavy Swing",
+       "Close Combat II"
+      ]
+     },
+     {
+      "skill": "Eclipse",
+      "set": null,
+      "level": 17,
+      "supports": [
+       "Efficiency II",
+       "Glorious Carnage",
+       "Rapid Casting II"
+      ]
+     },
+     {
+      "skill": "Bloodstalker",
+      "set": null,
+      "level": 18,
+      "supports": [
+       "Conceal",
+       "Retreat III",
+       "Cooldown Recovery II",
+       "Beguiling Shades"
+      ]
+     },
+     {
+      "skill": "Jagged Edge",
+      "set": null,
+      "level": 14,
+      "supports": [
+       "Clarity I",
+       "Prolonged Duration II"
+      ]
+     },
+     {
+      "skill": "Grim Bargain",
+      "set": null,
+      "level": 14,
+      "supports": [
+       "Precision I"
+      ]
+     }
+    ],
+    "sections": {
+     "entering": [
+      "It's important to upgrade your Daggers whenever you can with the correct Bases and Modifiers. You can find all that information in the Equipment section below.",
+      "Make sure to Level up your skills and your support gem tiers with the correct priority.",
+      "Ascend to all 4 nodes: First Blood >  Dark Fortune > Prospero's Blade > Reaper's Touch",
+      "For Prospero's Blade, check the coin modifiers and suggestions below.",
+      "Cap your Resistances and gets some Chaos res too.",
+      "Start stacking EV/ES Hybrid but make sure you respect node like Subterfuge Mask."
+     ],
+     "tips": [],
+     "upgrades": {
+      "level_order": [
+       "Blade of Night",
+       "Shadow Assault",
+       "Nightmare"
+      ],
+      "currency": [
+       {
+        "item": "Perfect Jeweller's Orb",
+        "count": 1,
+        "order": [
+         "Blade of Night",
+         "Shadow Assault",
+         "Nightmare"
+        ],
+        "text": "Use Perfect Jeweller's Orb on Blade of Night first, then Shadow Assault. If you have extra you can go for Shroud and Nightmare."
+       },
+       {
+        "item": "Gemcutter's Prism",
+        "count": 4,
+        "order": [
+         "Blade of Night",
+         "Grim Bargain",
+         "Eclipse",
+         "Shadow Assault"
+        ],
+        "text": "Use 4x Gemcutter's Prism on Blade of Night first, then Grim Bargain, then Eclipse, then Shadow Assault."
+       }
+      ],
+      "tips": []
+     },
+     "rotation": {
+      "pack": [],
+      "boss": [],
+      "pack_tips": [],
+      "boss_tips": [],
+      "if_stuck": [],
+      "tips": [],
+      "own": []
+     },
+     "skill_notes": {
+      "Shroud": "Shroud gets Conceal for extra Darkness, Beguiling Shades + Resilient Shades II to help our shades survive longer and our stealth detection, Cooldown Recovery II to help with that awkward moment when you cant stealth.",
+      "Blade of Night": "Blade of Night is our main clearing ability for maps so we stack it with as much damage as we can to one tap them all while in stealth.",
+      "Shadow Assault": "Shadow Assault is our main bossing ability which creates shades and deals damage so we need it to deal as much damage as possible and be as fast as possible.",
+      "Nightmare": "Nightmare is the ability that empowers our shades and the one that causes them to Impale, therefore we need the support Impale. This ability is mainly for bossing once you have your shades up. This ability will break your stealth when the shades hit monsters, so in maps, you should try to use it if needed ONLY while you're in Eclipse state.",
+      "Eclipse": "Eclipse this is our BIG ultimate ability. We use this on bosses and in maps. When your Glory reaches max you will be able to use it, to enter a state of stealth which depletes your Darkness stored to deal more damage and ambush everything. We currently have 90% uptime due to Glory Generation items like Rune of Renown and Darkness builders like Dark Fortune and Grim Bargain.",
+      "Bloodstalker": "Bloodstalker is our 2nd stealth ability which we rotate between Shroud. This not only gets us stealthed up but also markes a target, deals more dmg and heals up. Its great for both bossing and maps due to resets of Ambush. And for those reason we use almost the same supports as Shroud",
+      "Jagged Edge": "Jagged Edge even though it might feel underwhelming, with time, this will actually add pretty decent PHYS damage to our build. It stacks shards which stack PHYS damage and when you Quality it up with Gemcutter's Prism it will increase its stacks.",
+      "Grim Bargain": "Grim Bargain a very important aura for generating Darkness which helps us with Eclipse"
+     },
+     "optional": [],
+     "gem_options": [],
+     "gear": {
+      "headline": "MOST IMPORTANT UPGRADE FOR THIS BUILD IS YOUR DAGGERS AND ANY OFFENSIVE RELATED ITEMS SUCH AS RINGS, AMULETS ETC!",
+      "regex": "",
+      "regex_notes": [],
+      "slots": [
+       {
+        "slot": "Daggers (x2)",
+        "label": "Daggers",
+        "note": "",
+        "stats": [
+         "Flat Physical Damage",
+         "increased Physical Damage",
+         "Level of Melee Skills",
+         "Flat Cold / Fire Damage",
+         "Attack Speed",
+         "+ Ornate Knife",
+         "This base has the highest phys damage AND it gets all our ambushes to be Lucky!",
+         "+ Spectral Kris",
+         "Higher dps base than the others but also gives + Darkness which will increase our damage significantly with this like Eclipse"
+        ],
+        "tips": [
+         "+Ritual Dagger -> This is a good base due to the Corrupting Blood which will deal A TON more damage on Bosses.",
+         "+Plate Piercer -> This is a good base due to the Armour Break which will help with Rares and Bosses.",
+         "-Crescent Dagger -> The base is lower than the rest and the implicit gives Lunaris which empowers our ability for cold damage. Unless you go a cold build or find insane mods on it, then i wouldnt prio.",
+         "- Storm Dagger -> This has high dps too however the effect of Impale doesnt count for us due to the Shades being the ones applying it."
+        ]
+       },
+       {
+        "slot": "Rings and gloves",
+        "label": "Rings",
+        "note": "",
+        "stats": [
+         "Adds + Physical",
+         "Adds + Elemental",
+         "Attack Speed",
+         "Resistances",
+         "Max Life"
+        ],
+        "tips": []
+       },
+       {
+        "slot": "Amulet",
+        "label": "Amulet",
+        "note": "",
+        "stats": [
+         "Level of Melee Skills",
+         "Spirit"
+        ],
+        "tips": []
+       },
+       {
+        "slot": "Rings and gloves",
+        "label": "Gloves",
+        "note": "",
+        "stats": [
+         "(Focus on the correct mods not base)",
+         "Level of Melee Skills",
+         "Adds + Physical",
+         "Adds + Elemental",
+         "Resistance"
+        ],
+        "tips": [
+         "On the gloves we can get 50% Glory Generation which will help you sustain your Eclipse by adding the rune called Rune of Renown."
+        ]
+       },
+       {
+        "slot": "Boots",
+        "label": "Boots",
+        "note": "",
+        "stats": [
+         "(HYBRID or PURE EV / ES) Sekhema Sandals / Drakeskin Boots",
+         "Movement Speed",
+         "EV/ES or Pure",
+         "Resistances",
+         "Max Life"
+        ],
+        "tips": []
+       },
+       {
+        "slot": "Helmet and body armour",
+        "label": "Body armour",
+        "note": "",
+        "stats": [
+         "(HYBRID EV/ES BASE OR PURE EV) Assassin Garb  / Slipstrike Vest",
+         "+Evasion and Energy Shield",
+         "Increased Evasion and Energy Shield",
+         "Resistances",
+         "Max Life",
+         "Deflection OR Energy Shield Recharge"
+        ],
+        "tips": [
+         "TIP: We want to get as much EVASION as we can so we can either go into a HYBRID EV/ES or pure EV due to Spectral Ward",
+         "+ Energy Shield",
+         "Increased Energy Shield",
+         "Max Life",
+         "Critical Hit Chance",
+         "Resistances",
+         "Deflection OR Energy Shield Recharge"
+        ]
+       },
+       {
+        "slot": "Helmet and body armour",
+        "label": "Helmet",
+        "note": "",
+        "stats": [
+         "TIP: Helmet needs to be a ENERGY SHIELD only base due to Subterfuge Mask"
+        ],
+        "tips": []
+       },
+       {
+        "slot": "Belt",
+        "label": "Belt",
+        "note": "",
+        "stats": [
+         "Atleast 2 Charms",
+         "Max Life",
+         "Resistances",
+         "JEWELS: Sapphire / Emerald",
+         "Maximum Energy Shield or Evasion",
+         "Attack Damage or Damage with Daggers",
+         "Crit",
+         "Attack Speed"
+        ],
+        "tips": [
+         "Early on you can go for Meginord's Girdle as it helps with Glory generation. However if you struggle with Resistances look for a good Heavy Belt"
+        ]
+       }
+      ],
+      "dagger_bases": []
+     },
+     "tree": {
+      "nodes": [],
+      "ascendancy": [
+       {
+        "name": "First Blood",
+        "why": "This unlocks a new STEALTH ability called Bloodstalker which is really good for clear. When used you will go stealth and mark a random enemy for 8 seconds which you want to focus on killing. This will deal EXTRA damage and recover some health.",
+        "alt": false
+       },
+       {
+        "name": "Dark Fortune",
+        "why": "This is the better progression path from First Blood not only does it give us constant regeneration of Darkness but also provides us with a decent Defensive Buff called SHADOWCLOAK. This is has infinite duration and it stacks allowing us to mitigate Physical damage per stack.",
+        "alt": false
+       },
+       {
+        "name": "Prospero's Blade",
+        "why": "This allows us to find and equip COINS which provide us with special mods that can be insanely good. Find the mods and my suggestions below.",
+        "alt": false
+       },
+       {
+        "name": "Reaper's Touch",
+        "why": "This is INSANE for bosses and since this build has no issues with clearing, we could use the help on Unique Bosses. With this Shadow Assault should be melting the bosses if you do the rotation correctly.",
+        "alt": false
+       }
+      ],
+      "tips": [
+       "To be able to get The Hollowkeeper you will need to get both First Teachings of the Keeper and First Principle of the Hollow.",
+       "We want to get The Hollowkeeper cause one of our weakness is being slowed by things like CHILLED GROUNDS and TEMPORAL CHAINS!",
+       "We dont take Perandus Heirloom because it's pretty bad but we take the 4 small nodes before it for extra damage.",
+       "GGG has recently fixed a BUG we have with Dark Fortune not generating Glory. Therefore it's prio will be 2nd.",
+       "Coins will potentially get this build from Good to INSANE. There are some really good combination of Prefixes and Suffixes that you'll see below. These are just some examples that are appealing not necessarily the best in that order",
+       "I have included a trade search of some of the most appealing mods. TRADE LINK",
+       "Increased Glory Generation",
+       "Increased Attack Damage",
+       "Increased Global Physical Damage",
+       "Increased Critical Hit Chance",
+       "Increased Maximum Energy Shield",
+       "Increased Evasion Rating",
+       "+ to Maximum Darkness",
+       "Gain % of Damage as Extra Fire/Lightning/Cold",
+       "Strikes deal Splash Damage",
+       "increased bonuses gained from Equipped Rings and Amulets",
+       "Remnants you create have % increased effect",
+       "Skills which require Glory generate 3 Glory every 2 seconds",
+       "Generate 1 Glory when you kill an enemy",
+       "Inflict 1 Critical Weakness on Enemies within 3 metres of Shades you create",
+       "+ to Maximum Darkness",
+       "+ Shade Limit",
+       "Your Strikes are Vampirically Boosted once every 6 seconds",
+       "Final Strikes can be performed twice in succession",
+       "It seems that one of the better combinations of a coin will be",
+       "Strikes Deal Splash Damage is absolutely insane for Blade of Night",
+       "Increased Bonuses gained from Equipped Rings and Amulet, is actually a good mod too to increase dmg, defense, spirit etc."
+      ]
+     }
+    }
+   },
+   {
+    "title": "Late Endgame",
+    "level_range": null,
+    "notes": [
+     "ENTERING THE LATE ENDGAME",
+     "It's important to upgrade your Daggers whenever you can with the correct Bases and Modifiers. You can find all that information in the Equipment section below.",
+     "Make sure to Level up your skills and your support gem tiers with the correct priority.",
+     "Ascend to all 4 nodes: First Blood >  Dark Fortune > Prospero's Blade > Reaper's Touch",
+     "For Prospero's Blade, check the coin modifiers and suggestions below.",
+     "Cap your Resistances and gets some Chaos res too.",
+     "Start stacking EV/ES Hybrid but make sure you respect node like Subterfuge Mask.",
+     "ABILITY UPGRADES PRIO:",
+     "Use Perfect Jeweller's Orb on Blade of Night first, then Shadow Assault. If you have extra you can go for Shroud and Nightmare.",
+     "Use 4x Gemcutter's Prism on Blade of Night first, then Grim Bargain, then Eclipse, then Shadow Assault.",
+     "EARLY-MID ENDGAME BUILD SUMMARY:",
+     "It's important to understand that at this stage we are a Shades build that pops Nightmare + Eclipse on the bosses so we can melt them through the Impale > extraction of impale combination.",
+     "To trigger all of this tech you need one thing, GLORY. Glory is generated automatically for us due to, Rune of Renown + Dark Fortune + Grim Bargain, so if you stand still you will get both Eclipse and Nightmare without doing anything.",
+     "Obviously we wont just stand still so using our normal rotation on bosses (find below) we will be able to generate it super quick.",
+     "For maps, this build has now 99% uptime of Eclipse due to the reasons I listed above. However, it's important to understand that you DEFINITELY need good weapons to see good results. More explanation about the rotation can be found below.",
+     "If you have any questions, feel free to join me Live on Twitch or check the FAQ below."
+    ],
+    "gems": [
+     {
+      "skill": "Shroud",
+      "set": null,
+      "level": 19,
+      "supports": [
+       "Conceal",
+       "Rapid Attacks II",
+       "Deatheater",
+       "Cooldown Recovery II",
+       "Efficiency II"
+      ]
+     },
+     {
+      "skill": "Blade of Night",
+      "set": null,
+      "level": 19,
+      "supports": [
+       "Brutality II",
+       "Close Combat II",
+       "Momentum",
+       "Inner Rage",
+       "Rapid Attacks II"
+      ]
+     },
+     {
+      "skill": "Shadow Assault",
+      "set": null,
+      "level": 19,
+      "supports": [
+       "Rapid Attacks II",
+       "Ancestral Crescendo",
+       "Concentrated Area",
+       "Close Combat II",
+       "Heft"
+      ]
+     },
+     {
+      "skill": "Bloodstalker",
+      "set": null,
+      "level": 19,
+      "supports": [
+       "Conceal",
+       "Retreat III",
+       "Brutality II",
+       "Culling Strike II",
+       "Rapid Casting II"
+      ]
+     },
+     {
+      "skill": "Nightmare",
+      "set": null,
+      "level": 19,
+      "supports": [
+       "Rapid Attacks II",
+       "Impale",
+       "Heavy Swing",
+       "Close Combat II"
+      ]
+     },
+     {
+      "skill": "Eclipse",
+      "set": null,
+      "level": 19,
+      "supports": [
+       "Glorious Carnage",
+       "Rapid Casting II",
+       "Efficiency II",
+       "Reprieve",
+       "Mobility"
+      ]
+     },
+     {
+      "skill": "Jagged Edge",
+      "set": null,
+      "level": 18,
+      "supports": [
+       "Prolonged Duration II"
+      ]
+     },
+     {
+      "skill": "Grim Bargain",
+      "set": null,
+      "level": 18,
+      "supports": []
+     },
+     {
+      "skill": "Cloak of Darkness",
+      "set": null,
+      "level": 18,
+      "supports": [
+       "Clarity I"
+      ]
+     }
+    ],
+    "sections": {
+     "entering": [
+      "It's important to upgrade your Daggers whenever you can with the correct Bases and Modifiers. You can find all that information in the Equipment section below.",
+      "Make sure to Level up your skills and your support gem tiers with the correct priority.",
+      "Ascend to all 4 nodes: First Blood >  Dark Fortune > Prospero's Blade > Reaper's Touch",
+      "For Prospero's Blade, check the coin modifiers and suggestions below.",
+      "Cap your Resistances and gets some Chaos res too.",
+      "Start stacking EV/ES Hybrid but make sure you respect node like Subterfuge Mask."
+     ],
+     "tips": [],
+     "upgrades": {
+      "level_order": [
+       "Blade of Night",
+       "Shadow Assault",
+       "Nightmare"
+      ],
+      "currency": [
+       {
+        "item": "Perfect Jeweller's Orb",
+        "count": 1,
+        "order": [
+         "Blade of Night",
+         "Shadow Assault",
+         "Nightmare"
+        ],
+        "text": "Use Perfect Jeweller's Orb on Blade of Night first, then Shadow Assault. If you have extra you can go for Shroud and Nightmare."
+       },
+       {
+        "item": "Gemcutter's Prism",
+        "count": 4,
+        "order": [
+         "Blade of Night",
+         "Grim Bargain",
+         "Eclipse",
+         "Shadow Assault"
+        ],
+        "text": "Use 4x Gemcutter's Prism on Blade of Night first, then Grim Bargain, then Eclipse, then Shadow Assault."
+       }
+      ],
+      "tips": []
+     },
+     "rotation": {
+      "pack": [],
+      "boss": [],
+      "pack_tips": [],
+      "boss_tips": [],
+      "if_stuck": [],
+      "tips": [],
+      "own": []
+     },
+     "skill_notes": {
+      "Shroud": "Shroud gets Conceal for extra Darkness, Beguiling Shades + Resilient Shades II to help our shades survive longer and our stealth detection, Cooldown Recovery II to help with that awkward moment when you cant stealth.",
+      "Blade of Night": "Blade of Night is our main clearing ability for maps so we stack it with as much damage as we can to one tap them all while in stealth.",
+      "Shadow Assault": "Shadow Assault is our main bossing ability which creates shades and deals damage so we need it to deal as much damage as possible and be as fast as possible.",
+      "Nightmare": "Nightmare is the ability that empowers our shades and the one that causes them to Impale, therefore we need the support Impale. This ability is mainly for bossing once you have your shades up. This ability will break your stealth when the shades hit monsters, so in maps, you should try to use it if needed ONLY while you're in Eclipse state.",
+      "Eclipse": "Eclipse this is our BIG ultimate ability. We use this on bosses and in maps. When your Glory reaches max you will be able to use it, to enter a state of stealth which depletes your Darkness stored to deal more damage and ambush everything. We currently have 90% uptime due to Glory Generation items like Rune of Renown and Darkness builders like Dark Fortune and Grim Bargain. However, if you're comfortable with the 1-2-3-1-2 rotation of stealthing in maps, then go for Soul Collector instead of Dark Fortune.",
+      "Bloodstalker": "Bloodstalker is our 2nd stealth ability which we rotate between Shroud. This not only gets us stealthed up but also markes a target, deals more dmg and heals up. Its great for both bossing and maps due to resets of Ambush. And for those reason we use almost the same supports as Shroud",
+      "Jagged Edge": "Jagged Edge even though it might feel underwhelming, with time, this will actually add pretty decent PHYS damage to our build. It stacks shards which stack PHYS damage and when you Quality it up with Gemcutter's Prism it will increase its stacks.",
+      "Grim Bargain": "Grim Bargain a very important aura for generating Darkness which helps us with Eclipse",
+      "Cloak of Darkness": "Cloak of Darkness is easily the best defense for our build but requires an additional 60 spirit."
+     },
+     "optional": [],
+     "gem_options": [],
+     "gear": {
+      "headline": "In the late endgame we need to start optimizing our build further. If you dont have the budget for it, then go back to the previous variant.",
+      "regex": "",
+      "regex_notes": [],
+      "slots": [
+       {
+        "slot": "Daggers (x2)",
+        "label": "Daggers",
+        "note": "",
+        "stats": [
+         "Flat Physical Damage",
+         "increased Physical Damage",
+         "Level of Melee Skills",
+         "Flat Cold / Fire Damage",
+         "Crit hit / Cirt Dmg"
+        ],
+        "tips": [
+         "Best Bases are Ornate Knife and Plate Piercer. Ideally you want one of each however prioritize the best mods first."
+        ]
+       },
+       {
+        "slot": "Rings and gloves",
+        "label": "Rings",
+        "note": "",
+        "stats": [
+         "Adds + Physical",
+         "Adds + Elemental",
+         "Attack Speed",
+         "Rarity of Items",
+         "Resistances",
+         "Max Life"
+        ],
+        "tips": []
+       },
+       {
+        "slot": "Amulet",
+        "label": "Amulet",
+        "note": "",
+        "stats": [
+         "Level of Melee Skills",
+         "Spirit"
+        ],
+        "tips": []
+       },
+       {
+        "slot": "Rings and gloves",
+        "label": "Gloves",
+        "note": "",
+        "stats": [
+         "(Focus on the correct mods not base)",
+         "Level of Melee Skills",
+         "Adds + Physical",
+         "Adds + Elemental",
+         "Resistance",
+         "Rarity of item"
+        ],
+        "tips": [
+         "On the gloves we can get 50% Glory Generation which will help you sustain your Eclipse by adding the rune called Rune of Renown."
+        ]
+       },
+       {
+        "slot": "Boots",
+        "label": "Boots",
+        "note": "",
+        "stats": [
+         "(HYBRID or PURE EV / ES) Sekhema Sandals / Drakeskin Boots",
+         "Movement Speed",
+         "EV/ES or Pure",
+         "Resistances",
+         "Max Life"
+        ],
+        "tips": []
+       },
+       {
+        "slot": "Helmet and body armour",
+        "label": "Body armour",
+        "note": "",
+        "stats": [
+         "(HYBRID EV/ES BASE OR PURE EV) Assassin Garb  / Slipstrike Vest",
+         "+Evasion and Energy Shield",
+         "Increased Evasion and Energy Shield",
+         "Resistances",
+         "Max Life",
+         "Deflection OR Energy Shield Recharge"
+        ],
+        "tips": [
+         "TIP: We want to get as much EVASION as we can so we can either go into a HYBRID EV/ES or pure EV due to Spectral Ward",
+         "+ Energy Shield",
+         "Increased Energy Shield",
+         "Max Life",
+         "Critical Hit Chance",
+         "Resistances",
+         "Deflection OR Energy Shield Recharge"
+        ]
+       },
+       {
+        "slot": "Helmet and body armour",
+        "label": "Helmet",
+        "note": "",
+        "stats": [],
+        "tips": [
+         "TIP: Helmet should be a ENERGY SHIELD only base if you annoint amulet with Subterfuge Mask"
+        ]
+       },
+       {
+        "slot": "Belt",
+        "label": "Belt",
+        "note": "",
+        "stats": [],
+        "tips": [
+         "If you can afford it the get yourself the Ryslatha's Coil as it provides us with a ton of Physical Damage. Otherwise stick with a normal belt for resistances."
+        ]
+       },
+       {
+        "slot": "Belt",
+        "label": "Normal belt mods",
+        "note": "",
+        "stats": [
+         "Atleast 2 Charms",
+         "Max Life",
+         "Resistances",
+         "JEWELS: Sapphire / Emerald",
+         "Maximum Energy Shield or Evasion",
+         "Attack Damage or Damage with Daggers",
+         "Crit",
+         "Attack Speed"
+        ],
+        "tips": []
+       }
+      ],
+      "dagger_bases": []
+     },
+     "tree": {
+      "nodes": [],
+      "ascendancy": [
+       {
+        "name": "First Blood",
+        "why": "This unlocks a new STEALTH ability called Bloodstalker which is really good for clear. When used you will go stealth and mark a random enemy for 8 seconds which you want to focus on killing. This will deal EXTRA damage and recover some health.",
+        "alt": false
+       },
+       {
+        "name": "Prospero's Blade",
+        "why": "This allows us to find and equip COINS which provide us with special mods that can be insanely good. One of those insane mods is the ''Strikes can now Splash''",
+        "alt": false
+       },
+       {
+        "name": "Reaper's Touch",
+        "why": "This is a good node for rares and bosses.",
+        "alt": false
+       },
+       {
+        "name": "Soul Collector",
+        "why": "This should be our pick when we are running fully juiced and dense maps as it gives us a ton of damage and survivability the more kills we store.",
+        "alt": false
+       },
+       {
+        "name": "Dark Fortune",
+        "why": "This is what helps us sustain Eclipse to 99% however I would prefer having Soul Collector since we are spaming our Stealth abilities and Eclipse will still be up very often.",
+        "alt": false
+       }
+      ],
+      "tips": [
+       "Entering the Late Endgame, we are changing a few nodes to be able to sustain the damage needed for higher juiced maps.",
+       "The priority of Nodes is no longer an important aspect of the tree since you should be closer to level 90 and have almost all nodes within this tree.",
+       "However, we setup our Weapon Sets accordinly and have Nightmare on weapon set II and all other abilities on weapon set I. Auras can stay on both weapon sets. We do this so we can empower Nightmare Impales.",
+       "At this point of the game you should have all 8 points available.",
+       "Coins will potentially get this build from Good to INSANE. There are some really good combination of Prefixes and Suffixes that you'll see below. These are just some examples that are appealing not necessarily the best in that order",
+       "Increased Critical Hit Chance",
+       "Increased Maximum Energy Shield",
+       "Strikes deal Splash Damage",
+       "increased bonuses gained from Equipped Rings and Amulets"
+      ]
+     }
+    }
+   }
+  ]
+ }
 }

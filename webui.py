@@ -1353,6 +1353,13 @@ def make_handler(app: App):
                         return self.send_json(app.trade_plan(body) if self.path.endswith("plan") else app.trade_link(body))
                     except trade.TradeError as e:
                         return self.send_json({"error": str(e)})
+                if self.path == "/api/memory-sync":  # turn live sync on (an older installer could switch it off)
+                    if body.get("on"):
+                        set_memory_sync(True)
+                        if not app.memsync.status.get("running") and not getattr(app.memsync, "started", False):
+                            app.memsync.status.update(error=None)
+                            app.memsync.start()
+                    return self.send_json({"ok": True, "on": memory_sync_on()})
                 if self.path == "/api/app-update/check":
                     return self.send_json({**app.updater.check_now(), "enabled": app.updater.enabled})
                 if self.path == "/api/app-update/apply":
@@ -1406,6 +1413,18 @@ def memory_sync_on() -> bool:
     ini = configparser.ConfigParser()
     ini.read(DATA / "settings.ini", encoding="utf-8")
     return ini.get("copilot", "memory_sync", fallback="1").strip() != "0"
+
+
+def set_memory_sync(on: bool):
+    import configparser
+    ini = configparser.ConfigParser()
+    ini.read(DATA / "settings.ini", encoding="utf-8")
+    if not ini.has_section("copilot"):
+        ini.add_section("copilot")
+    ini.set("copilot", "memory_sync", "1" if on else "0")
+    DATA.mkdir(exist_ok=True)
+    with open(DATA / "settings.ini", "w", encoding="utf-8") as f:
+        ini.write(f)
 
 
 class StartError(RuntimeError):

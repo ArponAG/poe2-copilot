@@ -12,10 +12,10 @@ const earlyStage = (n) => n === S?.act && S?.early_setup
   ? (actData(n)?.stages || []).find((x) => !x.used && x.gems?.length && x.title.trim() === S.early_setup.title) : null;
 const setupData = (n) => earlyStage(n) ? { ...actData(n), gems: earlyStage(n).gems, early: earlyStage(n).title.trim() }
   : actData(n)?.gems?.length ? actData(n)
-  : G.steps.acts.filter((x) => x.act <= n && x.gems.length).sort((x, y) => y.act - x.act)[0] || actData(n);
+  : allStages().filter((x) => x.act <= n && x.gems.length).sort((x, y) => y.act - x.act)[0] || actData(n);
 // the newest act at or before n that has this part (act 5 reuses act 4's currency order, say)
 function secUpTo(n, pick) {
-  for (const a of G.steps.acts.filter((x) => x.act <= n).sort((x, y) => y.act - x.act)) {
+  for (const a of allStages().filter((x) => x.act <= n).sort((x, y) => y.act - x.act)) {
     const v = a.sections && !a.sections.draft && pick(a.sections);
     if (v && (!Array.isArray(v) || v.length)) return v;
   }
@@ -25,7 +25,7 @@ const levelOrderFor = (n) => secUpTo(n, (s) => s.upgrades?.level_order) || G.ste
 const currencyFor = (n) => secUpTo(n, (s) => s.upgrades?.currency) || [];
 const gearFocusFor = (n) => secUpTo(n, (s) => s.gear?.slots) || G.assets?.gear_priorities || [];
 // skills the author calls optional by act n (Duplicity: "only once you're comfortable with the rest")
-const optionalFor = (n) => new Set(G.steps.acts.filter((a) => a.act <= n && a.sections && !a.sections.draft).flatMap((a) => a.sections.optional || []));
+const optionalFor = (n) => new Set(allStages().filter((a) => a.act <= n && a.sections && !a.sections.draft).flatMap((a) => a.sections.optional || []));
 const skillNote = (n, skill) => secUpTo(n, (s) => s.skill_notes?.[skill]) || G.steps.skill_info?.[skill]?.what || "";
 
 // the pack and boss rotation: the author's text first, else the hand-written playstyle

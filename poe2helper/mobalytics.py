@@ -629,11 +629,16 @@ def pick_acts(recs: list[dict]) -> tuple[list[dict], dict | None, list[dict]]:
     endgame = copy.deepcopy(ends[-1]) if ends else None
     if endgame:
         used.add(endgame["order"])
+    # every endgame stage in order ("Endgame", "Late Endgame"), each with its own setup
+    stages = [copy.deepcopy(r) for r in ends if r["gems"]]
+    used.update(r["order"] for r in stages)
     extra = [{"title": r["title"], "acts": r["covers"], "level_range": r["level_range"],
               "skills": [g["skill"] for g in r["gems"]]} for r in recs if r["order"] not in used]
-    for r in out + ([endgame] if endgame else []):
+    for r in out + ([endgame] if endgame else []) + stages:
         for k in ("covers", "endgame", "order", "has_text", "level_guess"):
             r.pop(k, None)
+    if endgame:
+        endgame["stages"] = stages
     return out, endgame, extra
 
 
@@ -794,7 +799,11 @@ def apply(folder: Path, new: dict, payload: dict) -> None:
     if e and (e.get("gems") or e.get("tree")):
         steps["endgame"] = {"title": e["title"], "level_range": e["level_range"], "notes": e["notes"],
                             "gems": e["gems"], "ascendancy_order": e["ascendancy_order"],
-                            "sections": e.get("sections") or {}}
+                            "sections": e.get("sections") or {},
+                            # each endgame stage, for the Skills page's endgame tabs
+                            "stages": [{"title": x["title"], "level_range": x["level_range"], "notes": x["notes"],
+                                        "gems": x["gems"], "sections": x.get("sections") or {}}
+                                       for x in e.get("stages") or [e]]}
         tree["endgame"] = ({"nodes": e["tree"]["nodes"], "named": {str(k): v for k, v in e["tree"]["named"].items()},
                             "attribute_nodes": {str(k): v for k, v in e["tree"]["attribute_nodes"].items()},
                             "ascendancy": list(e["ascendancy_order"])} if e.get("tree") else None)

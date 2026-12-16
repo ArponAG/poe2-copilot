@@ -221,10 +221,12 @@
 
   function side() {
     $("tree-info").innerHTML = infoBtn("Gold: you have it. Dashed gold: on the guide's path, not taken yet. Green with a number: spend your next points there, in that order. Red: you took it, but the guide doesn't. Click a node to mark it taken or not taken. Scroll to zoom, drag to move.", "How to read the tree");
+    const why = liveWhy();
     $("tree-live").innerHTML = isLive()
       ? `<span class="lv-dot"></span>Live from the game`
+      : why.off ? `<span class="lv-dot off"></span>Live sync is off <button class="link" data-live-on>Turn on</button>`
       : `<span class="lv-dot off"></span>Not live`;
-    $("tree-live").title = isLive() ? "Your points come straight from the game. Spend one and the tree updates within 2 seconds." : "Start the game to sync your points, or click nodes to mark them.";
+    $("tree-live").title = isLive() ? "Your points come straight from the game. Spend one and the tree updates within 2 seconds." : why.text;
     const panel = $("tree-panel");
     if (!V.nodes || !Object.keys(V.nodes).length) {
       $("tree-progress").innerHTML = ""; panel.innerHTML = ""; $("tree-notables").innerHTML = "";

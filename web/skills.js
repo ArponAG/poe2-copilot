@@ -419,9 +419,11 @@ function skillListHtml(n, cards) {
   // with no live read (game closed, or live sync off) the rows come from your PoB save or what you marked
   const L = S.live || {}, order = L.gem_order || [];
   const want = Object.fromEntries(cards.map((g) => [g.skill, g]));
-  const names = [...order.filter((x) => x !== "Dagger Stab"), ...cards.map((g) => g.skill).filter((x) => !order.includes(x))];
+  // your act: your skills as the game lists them, plus the guide's missing ones. Another act: its setup only
+  const names = n === S.act ? [...order.filter((x) => x !== "Dagger Stab"), ...cards.map((g) => g.skill).filter((x) => !order.includes(x))]
+    : cards.map((g) => g.skill);
   const acts = S.actions || [];
-  const drop = new Set(acts.filter((a) => a.kind === "drop_skill").map((a) => a.gem));
+  const drop = new Set(n === S.act ? acts.filter((a) => a.kind === "drop_skill").map((a) => a.gem) : []);
   const row = (name) => {
     const g = want[name], has = order.length ? order.includes(name) : ownsGem(name), src = skSrcOf(name, g), lv = has ? liveLv(name) : null;
     const sockets = has ? (L.gem_sockets?.[name] || 2) : 0;
@@ -473,10 +475,10 @@ function skillListHtml(n, cards) {
 
 function drawSetup(n) {
   const a = actData(n);
-  $("sk-setup-title").textContent = n === S.act ? "Your setup" : `Setup for act ${a.act}`;
+  $("sk-setup-title").textContent = n === S.act ? "Your setup" : n >= END_ACT ? `Setup for ${stageName(n).toLowerCase()}` : `Setup for act ${a.act}`;
   const sa = setupData(n); let cards = sa.gems;
   if (sa.early) $("sk-setup-title").textContent += `, the guide's early setup (${sa.early}) until you level past it`;
-  else if (sa !== a && cards.length) $("sk-setup-title").textContent += `, using act ${sa.act}'s skills`;
+  else if (sa.act !== a.act && cards.length) $("sk-setup-title").textContent += `, using ${stageName(sa.act).toLowerCase().replace(/^act/, "act")}'s skills`;
   const groups = [
     { key: "set1", title: "Weapon set 1", sub: "Your main skills", test: (g) => g.set === "set1" },
     { key: "spirit", title: "Spirit", sub: "Buffs that reserve spirit", test: (g) => g.spirit && g.set !== "set1" && g.set !== "set2" },
@@ -490,7 +492,7 @@ function drawSetup(n) {
   }
   let i = 0;
   const used = groups.filter((gr) => cards.some(gr.test)).length;  // one group only: its header would repeat the tally
-  if (n === S.act && cards.length) {
+  if (cards.length) {
     $("skill-cards").innerHTML = skillListHtml(n, cards);
   } else $("skill-cards").innerHTML = cards.length ? groups.map((gr) => {
     const list = cards.filter(gr.test);
@@ -529,7 +531,7 @@ function drawSetup(n) {
     ${swaps ? `<span class="sk-t t-bad"><b>${swaps}</b> to swap</span>` : ""}` : "";
 
   // gems you have that this act's setup doesn't use
-  const listView = n === S.act && cards.length;  // the list shows them itself
+  const listView = cards.length;  // the list shows them itself
   const extra = listView ? [] : S.owned.gems.filter((x) => !cards.some((g) => g.skill === x));
   $("sk-extra").innerHTML = extra.length ? `<span class="hint">Not in this setup</span>${extra.map((x) => {
     const s = skSrcOf(x);
@@ -569,11 +571,11 @@ async function drawLater(n) {
 }
 
 function drawRoadmap() {
-  const acts = G.steps.acts.filter((a) => a.gems.length);
+  const acts = allStages().filter((a) => a.gems.length);
   const order = [];
   acts.forEach((a) => a.gems.forEach((g) => { if (!order.includes(g.skill)) order.push(g.skill); }));
   const cur = curAct("skills");
-  $("roadmap").innerHTML = `<table class="rm"><thead><tr><th></th>${acts.map((a) => `<th class="${a.act === cur ? "cur" : ""}" data-act-pick="${a.act}">Act ${a.act}<span>${esc(levelText(a))}</span></th>`).join("")}</tr></thead><tbody>
+  $("roadmap").innerHTML = `<table class="rm"><thead><tr><th></th>${acts.map((a) => `<th class="${a.act === cur ? "cur" : ""}" data-act-pick="${a.act}">${esc(stageName(a.act))}<span>${esc(levelText(a))}</span></th>`).join("")}</tr></thead><tbody>
     ${order.map((skill) => `<tr><td class="rm-skill">${artFor("gem", skill)}<span>${esc(skill)}<span class="hint">${esc(info(skill).role || "")}</span></span></td>
       ${acts.map((a, i) => {
         const g = a.gems.find((x) => x.skill === skill);
@@ -610,7 +612,7 @@ function drawOrder(n) {
 
 // ---------- how to fight and what to level, from the guide's text for the act ----------
 function drawPlay(n) {
-  const where = n === S.act ? "" : ` in act ${n}`;
+  const where = n === S.act ? "" : n >= END_ACT ? ` in ${stageName(n).toLowerCase()}` : ` in act ${n}`;
   $("sk-rot-title").textContent = "How to fight" + where;
   $("sk-lvl-title").textContent = "Level-up order" + where;
   $("sk-rot").innerHTML = rotationHtml(n);
