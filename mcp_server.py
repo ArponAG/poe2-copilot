@@ -175,7 +175,8 @@ def poe2_guide_act(act: int | None = None) -> dict:
 def poe2_my_gear() -> dict:
     """Everything the character wears, live from the game: each slot's base, mods as text, the numbers they add up to,
     weapon damage per second, defence type, what the guide wants in that slot and how each wanted stat compares with
-    what's fine and good at the character's level. Also gear totals (life, resistances per element, movement speed,
+    what's fine and good at the character's level. resistances_now is the character panel's fire, cold,
+    lightning and chaos (total/cap). Also gear totals (life, resistances per element, movement speed,
     spirit) and the targets for their level. Use it for "how is my gear", "what should I upgrade" and before judging
     trade listings. It's long (about 17 KB), so call it once per question."""
     return get("/api/gear/report")
@@ -217,8 +218,9 @@ def poe2_trade_search(slot: str, budget: float | None = None, budget_currency: s
     tier: cheap, solid, top (stat minimums), beat (15% more than the worn item) or guide (the guide item's
     stats). stats: change a minimum or switch one off, like {"life": 50, "spirit": 0}. required: stat keys an
     item must have (movement speed on boots is required by default). level_max: highest level requirement
-    (default the character's level). res_other: leave 0 unless the user says how much resistance they get from
-    quest rewards and passives (not in gear totals).
+    (default the character's level). res_other: leave it out. Copilot scores resistances against the character
+    panel's numbers from the game (your_resistances, like "11/75"), and each resistance change says what it
+    does ("brings fire from 11% to 41%").
     price_max with currency: a price cap in one currency instead of a budget (no ranges).
 
     Each pick (compact): score, price as listed, ex (price in exalted orbs from poe.ninja), per_ex (score per
@@ -251,7 +253,7 @@ def poe2_gear_scan(budget: float, budget_currency: str = "exalted", slots: list[
 
     budget_currency: exalted by default. slots: limit the scan (default all; rings and daggers are searched once).
     One search per slot, sorted by the stat the guide ranks first there (damage per second for weapons), so it
-    takes 20 to 40 seconds. Follow up on at most one slot with poe2_trade_search (bands=false, item_links=2).
+    takes 40 to 60 seconds. Follow up on at most one slot with poe2_trade_search (bands=false, item_links=2).
     Call it once per question."""
     body = {"budget": budget, "budget_currency": budget_currency, "slots": slots or [], "count": count, "top": top,
             "res_other": res_other, "instant": instant}

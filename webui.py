@@ -778,6 +778,7 @@ class App:
                 "guide": self.guide["guide"].get("name"), "guide_class": self.guide["guide"].get("class"),
                 "guide_ascendancy": self.guide["guide"].get("ascendancy"), "source": src,
                 "targets_for_your_level": targets,
+                "resistances_now": self.res_line(self.res_totals()) if (self.live_view() or {}).get("resistances") else None,
                 "totals_from_gear": {"life": tot.get("life", 0), "resistances": res, "movement_speed": tot.get("move", 0),
                                      "spirit": tot.get("spirit", 0), "melee_skill_levels": tot.get("melee", 0),
                                      "note": "From worn items only. Quest rewards, passives and buffs add more. Resistances cap at 75%."},
@@ -812,10 +813,24 @@ class App:
                 worn = w2
         return worn
 
-    def res_totals(self, extra: float = 0) -> dict:
-        """Resistance per element from worn gear, plus what quest rewards and passives add if the caller knows it."""
-        tot = gearscore.totals(self._live_gear())
-        return {el: tot.get(el, 0) + (extra or 0) for el in gearscore.ELEMENTS}
+    def res_totals(self, extra=None) -> dict | None:
+        """Resistances to score against: {"fire": {"total": 11, "cap": 75, "from": "game"}, ...}.
+        The character panel's numbers from live sync (gear, passives and quest rewards together) unless the caller
+        gives res_other; then worn gear's totals plus that. None when there's neither."""
+        live = (self.live_view() or {}).get("resistances")
+        if live and not extra:
+            return {el: {"total": v.get("uncapped", v.get("now")) or 0, "cap": v.get("max") or gearscore.RES_CAP, "from": "game"}
+                    for el, v in live.items() if el in (*gearscore.ELEMENTS, "chaos") and isinstance(v, dict)}
+        gear = self._live_gear()
+        if not gear:
+            return None
+        tot = gearscore.totals(gear)
+        return {el: {"total": tot.get(el, 0) + float(extra or 0), "cap": gearscore.RES_CAP, "from": "gear"} for el in gearscore.ELEMENTS}
+
+    @staticmethod
+    def res_line(res: dict | None) -> dict | None:
+        """{"fire": "11/75", ...} for output."""
+        return {el: f"{v['total']:g}/{v['cap']:g}" for el, v in res.items()} if res else None
 
     @staticmethod
     def compact_pick(p: dict, with_id: bool = False) -> dict:
@@ -823,7 +838,8 @@ class App:
         pr = p.get("price") or {}
         gains = [c for c in p["changes"] if (c.get("useful", c["change"])) > 0]
         losses = [c for c in p["changes"] if (c.get("useful", c["change"])) < 0 or c["change"] < 0]
-        fmt = lambda c: f"{c['stat']} {c['change']:+g}" + (f" (useful {c['useful']:+g})" if "useful" in c and c["useful"] != c["change"] else "")
+        fmt = lambda c: (f"{c['stat']} {c['change']:+g} ({c['note']})" if c.get("note") else
+                         f"{c['stat']} {c['change']:+g}" + (f" (useful {c['useful']:+g})" if "useful" in c and c["useful"] != c["change"] else ""))
         out = {"score": p["upgrade_score"], "price": f"{pr.get('amount'):g} {pr.get('currency')}" if pr.get("amount") is not None else "no price",
                "ex": p.get("price_ex"), "per_ex": p.get("per_ex"), "item": " ".join(x for x in (p.get("name"), p.get("base")) if x),
                "level": p.get("level"), "mods": "; ".join(p["mods"]), "gains": ", ".join(map(fmt, gains)) or "none",
@@ -926,7 +942,7 @@ class App:
                 items.append({**it, "band": label, "trade_url": got["url"]})
         targets = self.gear_targets()
         worn = self._worn_for(slot, pri, targets, c["level"], bool(body.get("exact")))
-        res = self.res_totals(float(body.get("res_other") or 0)) if self._live_gear() else None
+        res = self.res_totals(body.get("res_other"))
         picks = []
         for it in items:
             if budget and (it.get("price_ex") is None or it["price_ex"] > budget * 1.001):
@@ -966,7 +982,7 @@ class App:
                "compared_with": {"base": (worn or {}).get("base"), "from": self.gear_source(), "mods": gearscore.lines_of(worn) if worn else [],
                                  "dps": gearscore.weapon_dps(worn, gearscore.TRADE_QUALITY) if worn and slot.startswith("Weapon") else None,
                                  "evasion": gearscore.evasion_of(worn) if worn and slot in gearscore.ARMOUR_SLOTS else None},
-               "your_resistances": res, "searches_left": trade.searches_left(), "notes": notes,
+               "your_resistances": self.res_line(res), "resistances_from": (res or {}).get("fire", {}).get("from"), "searches_left": trade.searches_left(), "notes": notes,
                "how_scored": ("upgrade_score: +100 means every stat the guide wants in this slot goes up by a full 'good' amount for "
                               "your level, weighted by the guide's order (first stat counts most). Resistances count only the part "
                               "below 75% from your gear totals ('useful'), and losing them counts even where the guide doesn't ask "
@@ -1057,7 +1073,7 @@ class App:
         level = int(self.watcher.state.get("level") or 1)
         targets = self.gear_targets()
         worn = self._worn_for(slot, pri, targets, level, bool(body.get("exact")))
-        res = self.res_totals(float(body.get("res_other") or 0)) if self._live_gear() else None
+        res = self.res_totals(body.get("res_other"))
         cls = self.guide["guide"].get("class") or ""
         sc = gearscore.score(it["mods"], it["dps"], worn, slot, pri, targets, level, res, cls,
                              {"ev": it.get("ev"), "pdps": it.get("pdps"), "sockets": it.get("sockets")})

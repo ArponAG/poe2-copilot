@@ -146,9 +146,11 @@ class Limiter:
             pass
 
 
-SEARCHES = Limiter([(5, 10), (15, 60), (30, 300)], 2.2)
+# the spacing is wider than the published rules need: the site also blocks quick bursts of search and fetch
+# (a 600 s block with its counters far under every rule, seen on 2026-12-17)
+SEARCHES = Limiter([(5, 10), (15, 60), (30, 300)], 3.5)
 LOG: list[dict] = []  # the last 30 searches: time, status and the site's rate headers, for /api/trade/limits
-FETCHES = Limiter([(12, 4), (16, 12)], 0.8)
+FETCHES = Limiter([(12, 4), (16, 12)], 1.2)
 
 
 def search_wait(n: int) -> float:
@@ -492,6 +494,8 @@ def _clean(text: str) -> str:
 def _fetch(ids: list[str], query_id: str) -> requests.Response:
     """One fetch call (10 listings), paced by FETCHES so a long page stays under the site's limit."""
     global _blocked_until
+    if SEARCHES.hits and time.time() - SEARCHES.hits[-1] < 1.0:  # not straight after a search
+        time.sleep(1.0 - (time.time() - SEARCHES.hits[-1]))
     FETCHES.take(max_wait=15)
     r = requests.get(f"{API}/fetch/{','.join(ids)}", params={"query": query_id}, headers=HEADERS, timeout=20)
     FETCHES.learn(r)

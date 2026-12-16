@@ -219,23 +219,45 @@ RES_CAP = 75
 ELEMENTS = ("fire", "cold", "lightning")
 
 
+def res_now(res_totals: dict, el: str) -> tuple[float, float]:
+    """(total, cap) for one resistance. res_totals holds numbers, or {"total", "cap"} from the character panel."""
+    v = res_totals.get(el)
+    if isinstance(v, dict):
+        return v.get("total") or 0, v.get("cap") or RES_CAP
+    return v or 0, RES_CAP
+
+
+def res_weight(gap: float) -> float:
+    """How much a point of resistance is worth, by how far it is below its cap: fire at 11% of 75 counts
+    about twice what cold at 43% does, and a capped one barely counts."""
+    return min(1.3, max(0.25, gap / 50))
+
+
 def res_value(mine: dict, cand: dict, res_totals: dict | None) -> tuple[float, list[dict]]:
-    """How much resistance the swap really gains, per element: only the part below the 75% cap counts,
-    so extra fire on capped fire is worth nothing and losing cold you need costs the full amount.
-    Without totals it's the plain change."""
+    """How much resistance the swap really gains. Only the part below each cap counts, weighted by how far
+    that resistance is below its cap, so fixing fire at 11% beats topping up cold at 43%. Chaos counts at half
+    and only when the totals come from the game. Without totals it's the plain change."""
     total, parts = 0.0, []
-    for el in ELEMENTS:
+    els = ELEMENTS + (("chaos",) if res_totals and "chaos" in res_totals else ())
+    for el in els:
         a, b = mine.get(el, 0), cand.get(el, 0)
         if not a and not b:
             continue
+        part = {"stat": f"{el} res", "you": a, "listing": b, "change": round(b - a, 1)}
         if res_totals is None:
-            useful = b - a
+            useful = weighted = b - a
         else:
-            before = res_totals.get(el, 0)
+            before, cap = res_now(res_totals, el)
             after = before - a + b
-            useful = min(after, RES_CAP) - min(before, RES_CAP)
-        total += useful
-        parts.append({"stat": f"{el} res", "you": a, "listing": b, "change": round(b - a, 1), "useful": round(useful, 1)})
+            useful = min(after, cap) - min(before, cap)
+            gap = cap - min(before, after, cap)
+            weighted = useful * res_weight(gap) * (0.5 if el == "chaos" else 1)
+            if useful:
+                word = "brings" if useful > 0 else "drops"
+                part["note"] = f"{word} {el} from {min(before, cap):g}% to {min(after, cap):g}%"
+        part["useful"] = round(useful, 1)
+        total += weighted
+        parts.append(part)
     return total, parts
 
 
@@ -243,8 +265,9 @@ def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot
           targets: dict, level: int, res_totals: dict | None = None, cls: str = "", extra: dict | None = None) -> dict:
     """How much better a listing is than what you wear, for what the guide wants in the slot.
     Each stat's change is measured against what's good at your level and weighted by the guide's order
-    (the first stat counts half a step more). Resistances count only the part below the 75% cap when
-    res_totals (your gear's totals per element) is given, and they always count a little even when the
+    (the first stat counts half a step more). Resistances count only the part below the cap when
+    res_totals (the character panel's totals, or gear totals) is given, weighted by how far each is below
+    its cap (res_value), and they always count a little even when the
     guide doesn't ask for them in this slot. Bonded lines count only for the Druid.
     extra is what the listing shows beyond its mods: {"ev": evasion at 20% quality, "pdps": physical damage per
     second, "sockets": empty rune sockets}. Weapons are compared at 20% quality on both sides, armour counts its
@@ -313,7 +336,7 @@ def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot
         tot_w += wgt
     if slot in ARMOUR_SLOTS and extra.get("sockets"):
         # a basic resistance rune, on the element with the most room under the cap
-        room = max((RES_CAP - min((res_totals or {}).get(el, 0), RES_CAP) for el in ELEMENTS), default=RUNE_RES) if res_totals else RUNE_RES
+        room = max((res_now(res_totals, el)[1] - min(*res_now(res_totals, el)) for el in ELEMENTS), default=RUNE_RES) if res_totals else RUNE_RES
         useful = min(RUNE_RES * extra["sockets"], room)
         parts.append({"stat": "empty rune socket", "you": 0, "listing": extra["sockets"], "change": RUNE_RES * extra["sockets"],
                       "useful": useful, "note": f"room for a rune, about +{RUNE_RES}% to one resistance"})
