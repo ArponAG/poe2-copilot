@@ -5,7 +5,9 @@ cheapest listings, and gives back a short link that opens the same search on the
 Endpoints: GET /api/trade2/data/leagues, POST /api/trade2/search/poe2/<league>,
 GET /api/trade2/fetch/<ids>?query=<id>. The site rate-limits by IP (search: 5 per 10 s), so
 results are cached for 10 minutes and searches are spaced out.
+Prices are turned into exalted orbs with poe.ninja's PoE2 exchange rates (no login, cached an hour).
 """
+import copy
 import json
 import re
 import threading
@@ -17,6 +19,7 @@ import requests
 API = "https://www.pathofexile.com/api/trade2"
 SITE = "https://www.pathofexile.com/trade2/search/poe2"
 HEADERS = {"User-Agent": "poe2-copilot/1.0", "Content-Type": "application/json"}
+NINJA = "https://poe.ninja/poe2/api/economy/exchange/current/overview"
 
 # your gear slot (PoB name) -> trade category
 CATEGORY = {
@@ -80,8 +83,132 @@ class TradeError(Exception):
 
 _cache: dict = {}
 _lock = threading.Lock()
-_last_search = 0.0
 _blocked_until = 0.0
+
+
+class Limiter:
+    """Keeps Copilot under every one of the trade site's rate rules, read from its X-Rate-Limit-Ip headers
+    ("5:10:60,15:60:300,30:300:1800" = 5 per 10 s, 15 per 60 s, 30 per 300 s). One spare hit is kept under
+    each rule. It waits a few seconds when that's enough, and refuses when the wait would be long, so a
+    busy minute never turns into the site's long timeout."""
+
+    def __init__(self, rules: list[tuple[int, int]], spacing: float):
+        self.rules, self.spacing, self.hits = rules, spacing, []
+        self.lock = threading.Lock()
+
+    def wait_for(self, n: int = 1) -> float:
+        """Seconds until n more calls fit under every rule."""
+        now = time.time()
+        self.hits = [h for h in self.hits if now - h < max(p for _, p in self.rules)]
+        wait = max(0.0, self.spacing - (now - self.hits[-1])) if self.hits else 0.0
+        for mx, period in self.rules:
+            recent = sorted(h for h in self.hits if now - h < period)
+            room = max(1, mx - 1)  # keep one spare
+            over = len(recent) + n - room
+            if over > 0:
+                wait = max(wait, recent[min(over, len(recent)) - 1] + period - now if recent else period)
+        return wait
+
+    def left(self) -> int:
+        """How many calls fit right now without waiting more than a few seconds."""
+        n = 0
+        while n < 10 and self.wait_for(n + 1) <= 5:
+            n += 1
+        return n
+
+    def take(self, max_wait: float = 12) -> None:
+        with self.lock:
+            w = self.wait_for()
+            if w > max_wait:
+                raise TradeError(f"Copilot is pacing its trade searches to stay under the site's limit. Try again in {int(w) + 1} seconds.")
+            if w > 0:
+                time.sleep(w)
+            self.hits.append(time.time())
+
+    def learn(self, r: requests.Response) -> None:
+        """Take the site's own rules and its count of our recent hits from the reply."""
+        rules = r.headers.get("X-Rate-Limit-Ip")
+        state = r.headers.get("X-Rate-Limit-Ip-State")
+        try:
+            if rules:
+                self.rules = [(int(a), int(b)) for a, b, _ in (x.split(":") for x in rules.split(","))]
+            if state:  # the site counted more hits than we did (another app, or a restart): pad our list
+                now, shorter = time.time(), 0
+                for (mx, period), x in sorted(zip(self.rules, state.split(",")), key=lambda r: r[0][1]):
+                    seen = int(x.split(":")[0])
+                    mine = sum(1 for h in self.hits if now - h < period)
+                    # a hit the shorter windows didn't see is older than them: put it just outside
+                    at = now - shorter - 0.5 if shorter else now - 1
+                    self.hits.extend([at] * max(0, seen - mine))
+                    shorter = period
+                self.hits.sort()
+        except ValueError:
+            pass
+
+
+SEARCHES = Limiter([(5, 10), (15, 60), (30, 300)], 2.2)
+FETCHES = Limiter([(12, 4), (16, 12)], 0.8)
+
+
+def searches_left() -> int:
+    """How many trade searches Copilot can send right now (each band and each item link is one)."""
+    if time.time() < _blocked_until:
+        return 0
+    return SEARCHES.left()
+
+
+def rates(league: str) -> dict[str, float]:
+    """Exalted orbs you get for one of each currency, from poe.ninja: {"divine": 214, "regal": 0.72, ...}.
+    Cached an hour. When poe.ninja can't be reached only exalted orbs have a value, and it tries again in 5 minutes."""
+    key = ("rates", league)
+    hit = _cache.get(key)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]
+    out = {}
+    try:
+        r = requests.get(NINJA, params={"league": league, "type": "Currency"}, headers={"User-Agent": HEADERS["User-Agent"]}, timeout=15)
+        r.raise_for_status()
+        div = {x["id"]: x["primaryValue"] for x in r.json().get("lines", []) if x.get("primaryValue")}
+        if div.get("exalted"):
+            out = {k: v / div["exalted"] for k, v in div.items()}
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        pass
+    out["exalted"] = 1.0
+    _cache[key] = (time.time() if len(out) > 1 else time.time() - 3300, out)
+    return out
+
+
+def to_ex(amount, currency: str | None, league: str) -> float | None:
+    """A price in exalted orbs, or None when the currency has no known rate."""
+    if amount is None or not currency:
+        return None
+    rate = rates(league).get(currency)
+    return round(float(amount) * rate, 2) if rate else None
+
+
+def bands_for(budget: float | None) -> list[tuple[float | None, float | None]]:
+    """Price ranges in exalted orbs to search one by one, so 1-transmute junk can't fill every slot:
+    10 ex -> under 1, 1 to 4, 4 to 10. At most 4 ranges."""
+    if not budget or budget <= 1:
+        return [(None, budget)]
+    out, lo, hi = [(None, 1.0)], 1.0, 4.0
+    while lo < budget and len(out) < 4:
+        top = budget if hi >= budget or len(out) == 3 else hi
+        out.append((lo, top))
+        lo, hi = top, top * 4
+    return out
+
+
+def with_price(q: dict, lo: float | None, hi: float | None) -> dict:
+    """The same search with a price range in exalted orbs (the site counts other currencies at exalted value)."""
+    q = copy.deepcopy(q)
+    tf = q["query"]["filters"].setdefault("trade_filters", {"filters": {}})["filters"]
+    price = {k: float(v) for k, v in (("min", lo), ("max", hi)) if v}
+    if price:
+        tf["price"] = price
+    else:
+        tf.pop("price", None)
+    return q
 
 
 def leagues() -> list[str]:
@@ -94,6 +221,8 @@ def leagues() -> list[str]:
         r.raise_for_status()
         names = [x["id"] for x in r.json().get("result", []) if x.get("realm") == "poe2"]
     except (requests.RequestException, ValueError) as e:
+        if hit:  # the site is busy or down: the last list is still right
+            return hit[1]
         raise TradeError(f"Couldn't reach the trade site: {e}")
     names.sort(key=lambda n: (n in ("Standard", "Hardcore"), n.startswith("HC ") or n.startswith("Hardcore")))
     _cache["leagues"] = (time.time(), names)
@@ -198,8 +327,10 @@ def plan(slot: str, cats: list[str], level: int, min_dps: float | None = None, c
 
 def query_from(category: str, rows: list[dict], count: int = 0, level_max: int | None = None, defence: str | None = None,
                price_max: float | None = None, currency: str | None = None, instant: bool = False,
-               rarity: str = "nonunique") -> dict:
-    """A trade search from the Gear page's filters (each row: {cat, min, on})."""
+               rarity: str = "nonunique", sort_by: str | None = None) -> dict:
+    """A trade search from the Gear page's filters (each row: {cat, min, on}).
+    sort_by: a stat key (life, move, dps...) to list the highest first instead of the cheapest.
+    The site refuses weighted sums without a login, so one stat is the best it can sort by."""
     flt = {"type_filters": {"filters": {"category": {"option": category}}}}
     if rarity in ("nonunique", "rare", "magic", "unique"):
         flt["type_filters"]["filters"]["rarity"] = {"option": rarity}
@@ -226,8 +357,13 @@ def query_from(category: str, rows: list[dict], count: int = 0, level_max: int |
         flt["equipment_filters"] = {"filters": eq}
     if price_max:
         flt["trade_filters"] = {"filters": {"price": {"max": float(price_max), **({"option": currency} if currency else {})}}}
+    sort = {"price": "asc"}
+    if sort_by in ("dps", "pdps", "edps"):
+        sort = {sort_by: "desc"}
+    elif sort_by in STATS:
+        sort = {f"stat.{STATS[sort_by][0][0]}": "desc"}
     q = {"query": {"status": {"option": "securable" if instant else "available"}, "filters": flt, "stats": []},
-         "sort": {"price": "asc"}}
+         "sort": sort}
     if stats:
         n_cats = len({c for c, _ in stats})
         q["query"]["stats"].append({"type": "count", "value": {"min": max(1, min(int(count or n_cats), n_cats))},
@@ -252,8 +388,9 @@ def link(league: str, q: dict) -> dict:
 
 
 def listings(league: str, q: dict, count: int = 20) -> dict:
-    """Run a search and fetch the cheapest listings in full, for scoring:
-    {url, total, items:[{name, base, rarity, ilvl, level, price, mods, dps, pdps, edps, defences, whisper, instant, account}]}."""
+    """Run a search and fetch the first listings in full (up to 100, the most one search returns), for scoring:
+    {url, total, items:[{id, name, base, rarity, ilvl, level, price, price_ex, mods, dps, pdps, edps, defences, instant, account}]}.
+    One search, then one fetch per 10 listings. price_ex is the price in exalted orbs (None for an unknown currency)."""
     key = json.dumps(["listings", league, q, count], sort_keys=True)
     with _lock:
         hit = _cache.get(key)
@@ -261,13 +398,10 @@ def listings(league: str, q: dict, count: int = 20) -> dict:
             return hit[1]
         try:
             s = _post_search(league, q)
-            ids = s.get("result", [])[:max(1, min(count, 40))]
+            ids = s.get("result", [])[:max(1, min(count, 100))]
             items = []
             for i in range(0, len(ids), 10):  # the fetch call takes 10 at a time
-                if i:
-                    time.sleep(0.6)
-                r = requests.get(f"{API}/fetch/{','.join(ids[i:i + 10])}", params={"query": s["id"]}, headers=HEADERS, timeout=20)
-                r.raise_for_status()
+                r = _fetch(ids[i:i + 10], s["id"])
                 for x in r.json().get("result", []):
                     if not x:
                         continue
@@ -278,20 +412,38 @@ def listings(league: str, q: dict, count: int = 20) -> dict:
                     props = {pr.get("name"): pr["values"][0][0] for pr in it.get("properties", []) if pr.get("values")}
                     mods = [_clean(m) for k in ("enchantMods", "runeMods", "implicitMods", "explicitMods", "craftedMods", "fracturedMods", "desecratedMods")
                             for m in it.get(k, [])]
-                    items.append({"name": it.get("name") or "", "base": it.get("typeLine") or it.get("baseType") or "",
+                    items.append({"id": x.get("id"), "name": it.get("name") or "", "base": it.get("typeLine") or it.get("baseType") or "",
+                                  "base_type": it.get("baseType") or "",
                                   "rarity": it.get("rarity") or "", "ilvl": it.get("ilvl"),
                                   "level": int(req["Level"]) if str(req.get("Level", "")).isdigit() else None,
-                                  "price": {"amount": p.get("amount"), "currency": CURRENCY.get(p.get("currency"), p.get("currency"))} if p else None,
+                                  "price": {"amount": p.get("amount"), "currency": CURRENCY.get(p.get("currency"), p.get("currency")),
+                                            "id": p.get("currency")} if p else None,
+                                  "price_ex": to_ex(p.get("amount"), p.get("currency"), league) if p else None,
                                   "mods": mods, "dps": ext.get("dps"), "pdps": ext.get("pdps"), "edps": ext.get("edps"),
                                   "defences": {k: v for k, v in props.items() if re.search(r"Armour|Evasion|Energy Shield", k or "")},
                                   "corrupted": bool(it.get("corrupted")),
-                                  "whisper": li.get("whisper"), "instant": not li.get("whisper"),
+                                  "instant": not li.get("whisper"),
                                   "account": (li.get("account") or {}).get("name")})
         except requests.RequestException as e:
             raise TradeError(f"Couldn't reach the trade site: {e}")
         out = {"url": f"{SITE}/{quote(league)}/{s['id']}", "total": s.get("total", 0), "items": items}
         _cache[key] = (time.time(), out)
         return out
+
+
+def item_query(category: str, item: dict) -> dict:
+    """A search that finds one listing: its base, rarity, seller and exact price. One search per item, so only for the top few."""
+    pr = item.get("price") or {}
+    tf = {"price": {"min": pr.get("amount"), "max": pr.get("amount"), **({"option": pr["id"]} if pr.get("id") else {})}}
+    if item.get("account"):
+        tf["account"] = {"input": item["account"]}
+    flt = {"type_filters": {"filters": {"category": {"option": category}}}, "trade_filters": {"filters": tf}}
+    if (item.get("rarity") or "").lower() in ("rare", "magic", "unique", "normal"):
+        flt["type_filters"]["filters"]["rarity"] = {"option": item["rarity"].lower()}
+    q = {"query": {"status": {"option": "any"}, "filters": flt, "stats": []}, "sort": {"price": "asc"}}
+    if item.get("base_type"):
+        q["query"]["type"] = item["base_type"]
+    return q
 
 
 def build_query(slot: str, cats: list[str], level: int, min_dps: float | None = None,
@@ -312,19 +464,31 @@ def _clean(text: str) -> str:
     return re.sub(r"\[(?:[^\]|]*\|)?([^\]]*)\]", r"\1", text or "")
 
 
-def _post_search(league: str, q: dict) -> dict:
-    global _last_search, _blocked_until
-    now = time.time()
-    if now < _blocked_until:
-        raise TradeError(f"The trade site asked Copilot to wait. Try again in {int(_blocked_until - now) + 1} seconds.")
-    wait = 2.2 - (now - _last_search)  # 5 searches per 10 seconds at most
-    if wait > 0:
-        time.sleep(wait)
-    _last_search = time.time()
-    r = requests.post(f"{API}/search/poe2/{quote(league)}", headers=HEADERS, data=json.dumps(q), timeout=20)
+def _fetch(ids: list[str], query_id: str) -> requests.Response:
+    """One fetch call (10 listings), paced by FETCHES so a long page stays under the site's limit."""
+    global _blocked_until
+    FETCHES.take(max_wait=15)
+    r = requests.get(f"{API}/fetch/{','.join(ids)}", params={"query": query_id}, headers=HEADERS, timeout=20)
+    FETCHES.learn(r)
     if r.status_code == 429:
         _blocked_until = time.time() + int(r.headers.get("Retry-After") or 60)
         raise TradeError("The trade site is busy. Try again in a minute.")
+    r.raise_for_status()
+    return r
+
+
+def _post_search(league: str, q: dict) -> dict:
+    global _blocked_until
+    now = time.time()
+    if now < _blocked_until:
+        raise TradeError(f"The trade site asked Copilot to wait. Try again in {int(_blocked_until - now) + 1} seconds.")
+    SEARCHES.take()
+    r = requests.post(f"{API}/search/poe2/{quote(league)}", headers=HEADERS, data=json.dumps(q), timeout=20)
+    SEARCHES.learn(r)
+    if r.status_code == 429:
+        wait = int(r.headers.get("Retry-After") or 60)
+        _blocked_until = time.time() + wait
+        raise TradeError(f"The trade site asked Copilot to wait. Try again in {wait} seconds.")
     if r.status_code >= 400:
         try:
             msg = r.json().get("error", {}).get("message")

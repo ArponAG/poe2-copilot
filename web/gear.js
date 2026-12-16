@@ -478,7 +478,7 @@ function drawDaggers(mine) {
 const TRADE_CAT = { "Weapon 1": 1, "Weapon 2": 1, Helmet: 1, "Body Armour": 1, Gloves: 1, Boots: 1, "Ring 1": 1, "Ring 2": 1, Amulet: 1, Belt: 1 };
 const TR_CURRENCY = [["", "Any currency (exalted value)"], ["exalted", "Exalted Orbs"], ["chaos", "Chaos Orbs"], ["divine", "Divine Orbs"], ["alch", "Orbs of Alchemy"]];
 const TR_RARITY = [["nonunique", "Any but unique"], ["rare", "Rare"], ["magic", "Magic"], ["unique", "Unique"]];
-let trPlans = {}, trBusy = "", trMsg = {}, tradeLeagues = [], tradeLeague = localStorage.getItem("tradeLeague") || "";
+let trPlans = {}, trBusy = "", trMsg = {}, trPicks = {}, tradeLeagues = [], tradeLeague = localStorage.getItem("tradeLeague") || "";
 let trOpts = JSON.parse(localStorage.getItem("tradeOpts") || "{}");  // price, currency, instant, rarity: kept between slots
 fetch("/api/trade/leagues").then((r) => r.json()).then((d) => { tradeLeagues = d.leagues || []; if (!tradeLeague) tradeLeague = tradeLeagues[0] || ""; drawTrade(); }).catch(() => {});
 function tradeCats(sl) {
@@ -503,6 +503,30 @@ async function openTrade(p) {
   else if (r.url) window.open(r.url, "_blank");
   else w?.close();
   return r;
+}
+// rank listings against your item: price ranges up to your max price, prices in exalted orbs (webui.py trade_pick)
+async function rankPicks(sl, p) {
+  const stats = {};
+  p.rows.forEach((r) => { stats[r.cat] = r.on ? (r.min ?? true) : 0; });
+  const ex = !trOpts.currency || trOpts.currency === "exalted";
+  const body = { slot: sl.pob, tier: p.tier, stats, min_stats: p.count, level_max: p.level_max, instant: !!trOpts.instant,
+    rarity: trOpts.rarity || "nonunique", league: tradeLeague, count: 20, top: 6, compact: true,
+    ...(trOpts.price && ex ? { budget: trOpts.price } : { price_max: trOpts.price || null, currency: trOpts.currency || null }) };
+  return post("/api/trade/pick", body).catch((e) => ({ error: String(e) }));
+}
+function drawPicks(r) {
+  if (!r) return "";
+  if (r.error) return `<p class="error">${esc(r.error)}</p>`;
+  const bands = (r.searches || []).map((s) => `<a href="${esc(s.trade_url)}" target="_blank" rel="noopener">${esc(s.band)}</a>`).join(" · ");
+  const rows = (r.picks || []).map((x) => `<tr class="${x.score > 0 ? "" : "worse"}">
+    <td class="g-pk-score">${x.score > 0 ? "+" : ""}${x.score}</td>
+    <td class="g-pk-price">${esc(x.price)}${x.ex != null && !/Exalted/.test(x.price) ? `<small>${x.ex} ex</small>` : ""}</td>
+    <td><b>${esc(x.item)}</b>${x.dps ? ` <small>${Math.round(x.dps)} dps</small>` : ""}<div class="g-pk-gl"><span class="up">${esc(x.gains)}</span>${x.losses !== "none" ? ` <span class="down">Loses ${esc(x.losses)}</span>` : ""}</div></td>
+    <td class="g-pk-band">${esc(x.band || "")}${x.seller ? `<small>${esc(x.seller)}</small>` : ""}</td></tr>`).join("");
+  return `<div class="g-picks">
+    <p class="hint">${r.scored} listings scored against your ${esc(r.compared_with?.base || "empty slot")}, ${r.upgrades} are upgrades. Searches: ${bands}${(r.notes || []).map((n) => `<br>${esc(n)}`).join("")}</p>
+    ${rows ? `<table class="g-pk"><tr><th>Score</th><th>Price</th><th>Item</th><th>Range</th></tr>${rows}</table>` : `<p class="hint">Nothing matched.</p>`}
+    <p class="hint">Score +100 means every stat the guide wants goes up by a good amount for your level. Find the item in its price range's search by seller and price.</p></div>`;
 }
 // your item's and the guide item's number next to a stat
 function trVals(r) {
@@ -559,14 +583,22 @@ function drawTrade() {
       </div>
     </div>
     <div class="g-tr-go-row">
-      <button class="btn primary" id="g-tr-open" ${trBusy ? "disabled" : ""}>${trBusy ? "Opening..." : "Open on the trade site"}</button>
+      <button class="btn primary" id="g-tr-open" ${trBusy ? "disabled" : ""}>${trBusy === sl.pob ? "Opening..." : "Open on the trade site"}</button>
+      <button class="btn" id="g-tr-rank" ${trBusy ? "disabled" : ""} title="Copilot searches a few price ranges up to your max price and scores each listing against what you wear">${trBusy === "rank" ? "Ranking..." : "Rank the best for me"}</button>
       <span class="hint">${msg?.error ? `<span class="error">${esc(msg.error)}</span>` : msg ? `${msg.total.toLocaleString()} items matched. <a href="${esc(msg.url)}" target="_blank" rel="noopener">Open again</a>` : "Cheapest first. Opens in a new tab."}</span>
-    </div>`;
+    </div>
+    ${drawPicks(trPicks[sl.pob])}`;
 }
 document.addEventListener("click", async (e) => {
   const sl = trSlot(), p = trPlans[sl.pob];
   const tier = e.target.closest("[data-tr-tier]");
   if (tier) { await loadPlan(sl, tier.dataset.trTier); trMsg[sl.pob] = null; drawTrade(); return; }
+  if (e.target.id === "g-tr-rank" && p) {
+    trBusy = "rank"; drawTrade();
+    trPicks[sl.pob] = await rankPicks(sl, p);
+    trBusy = ""; drawTrade();
+    return;
+  }
   if (e.target.id === "g-tr-open" && p) {
     trBusy = sl.pob; drawTrade();
     trMsg[sl.pob] = await openTrade(p);

@@ -102,6 +102,18 @@ def lines_of(item: dict) -> list[str]:
     return out
 
 
+BONDED = re.compile(r"^\s*Bonded:", re.I)
+# Bonded rune lines only work for the Druid (the trade site tags them ShamanOnlyMods)
+BONDED_CLASSES = {"Druid", "Shaman"}
+
+
+def active_lines(lines: list[str], cls: str = "") -> list[str]:
+    """Mod lines that do something for this class: Bonded lines are dropped for everyone but the Druid."""
+    if cls in BONDED_CLASSES:
+        return [BONDED.sub("", t) for t in lines]
+    return [t for t in lines if not BONDED.match(t)]
+
+
 def measure(lines: list[str]) -> dict[str, float]:
     """Stat totals from mod lines. Each line counts once per stat."""
     out = {}
@@ -175,13 +187,40 @@ def totals(gear: dict) -> dict:
     return tot
 
 
+RES_CAP = 75
+ELEMENTS = ("fire", "cold", "lightning")
+
+
+def res_value(mine: dict, cand: dict, res_totals: dict | None) -> tuple[float, list[dict]]:
+    """How much resistance the swap really gains, per element: only the part below the 75% cap counts,
+    so extra fire on capped fire is worth nothing and losing cold you need costs the full amount.
+    Without totals it's the plain change."""
+    total, parts = 0.0, []
+    for el in ELEMENTS:
+        a, b = mine.get(el, 0), cand.get(el, 0)
+        if not a and not b:
+            continue
+        if res_totals is None:
+            useful = b - a
+        else:
+            before = res_totals.get(el, 0)
+            after = before - a + b
+            useful = min(after, RES_CAP) - min(before, RES_CAP)
+        total += useful
+        parts.append({"stat": f"{el} res", "you": a, "listing": b, "change": round(b - a, 1), "useful": round(useful, 1)})
+    return total, parts
+
+
 def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot: str, priorities: list,
-          targets: dict, level: int) -> dict:
+          targets: dict, level: int, res_totals: dict | None = None, cls: str = "") -> dict:
     """How much better a listing is than what you wear, for what the guide wants in the slot.
-    Each stat's change is measured against what's good at your level and weighted by the guide's order.
+    Each stat's change is measured against what's good at your level and weighted by the guide's order
+    (the first stat counts half a step more). Resistances count only the part below the 75% cap when
+    res_totals (your gear's totals per element) is given, and they always count a little even when the
+    guide doesn't ask for them in this slot. Bonded lines count only for the Druid.
     +100 means every stat the guide wants goes up by a full "good" amount."""
-    cand = measure(cand_lines)
-    mine = measure(lines_of(worn)) if worn else {}
+    cand = measure(active_lines(cand_lines, cls))
+    mine = measure(active_lines(lines_of(worn), cls)) if worn else {}
     st = targets.get("stats") or {}
     good = {"life": (st.get("life") or {}).get("good") or 50, "res": (st.get("res") or {}).get("good") or 40,
             "move": (st.get("move") or {}).get("good") or 15, "aspd": (st.get("aspd") or {}).get("good") or 8,
@@ -213,8 +252,70 @@ def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot
             a, b = sum(mine.get(k, 0) for k in keys), sum(cand.get(k, 0) for k in keys)
             if fam == "evasion" and slot in ("Helmet", "Body Armour", "Gloves", "Boots"):
                 continue  # there the guide means an evasion base: the search already asks for one
-            wgt = n - i
-            parts.append({"stat": fam, "you": a, "listing": b, "change": round(b - a, 1)})
-            tot += max(-1.5, min(2.0, (b - a) / good.get(fam, 10))) * wgt
+            wgt = n - i + (0.5 if i == 0 else 0)
+            if fam == "res":
+                diff, rp = res_value(mine, cand, res_totals)
+                parts.extend(rp)
+            else:
+                diff = b - a
+                parts.append({"stat": fam, "you": a, "listing": b, "change": round(diff, 1)})
+            tot += max(-1.5, min(2.0, diff / good.get(fam, 10))) * wgt
             tot_w += wgt
+    if "res" not in seen and not weapon:
+        # the guide doesn't ask for resistances here, but losing ones you need still hurts
+        diff, rp = res_value(mine, cand, res_totals)
+        if rp:
+            parts.extend(rp)
+            tot += max(-1.5, min(2.0, diff / good["res"]))
+            tot_w += 1
     return {"score": round(100 * tot / tot_w) if tot_w else 0, "changes": parts, "numbers": cand}
+
+
+# "Item Class:" on an item copied from the game (Ctrl+C) -> the slot it goes in
+CLASS_SLOT = {"boots": "Boots", "gloves": "Gloves", "helmets": "Helmet", "body armours": "Body Armour", "rings": "Ring 1",
+              "amulets": "Amulet", "belts": "Belt", "quivers": "Weapon 2", "shields": "Weapon 2", "bucklers": "Weapon 2", "foci": "Weapon 2"}
+_TAG = re.compile(r"\s*\((?:implicit|rune|crafted|enchant|desecrated|fractured|augmented|unmet)\)\s*$", re.I)
+
+
+def parse_item_text(text: str) -> dict:
+    """An item copied from the game or the trade site (Ctrl+C) as {slot, item_class, rarity, name, base, level, mods, dps}.
+    dps is worked out from the weapon's damage lines and attacks per second."""
+    blocks = [[ln.strip() for ln in b.strip().splitlines() if ln.strip()] for b in re.split(r"\n-{4,}\n?", text.replace("\r", ""))]
+    blocks = [b for b in blocks if b]
+    if not blocks:
+        raise ValueError("Paste the item text: copy it in game with Ctrl+C over the item.")
+    head = blocks[0]
+    info = {k.strip().lower(): v.strip() for k, v in (ln.split(":", 1) for ln in head if ":" in ln)}
+    names = [ln for ln in head if ":" not in ln]
+    cls = info.get("item class", "")
+    out = {"item_class": cls, "rarity": info.get("rarity", ""), "name": names[0] if len(names) > 1 else "",
+           "base": names[-1] if names else "", "level": None, "mods": [], "dps": None}
+    low = cls.lower()
+    out["slot"] = CLASS_SLOT.get(low) or ("Weapon 1" if low and not CLASS_SLOT.get(low) and any(w in low for w in (
+        "dagger", "claw", "sword", "axe", "mace", "spear", "flail", "staff", "bow", "wand", "sceptre", "talisman", "trap")) else None)
+    phys = ele = aps = 0.0
+    for b in blocks[1:]:
+        props = [ln for ln in b if re.match(r"^[A-Za-z ]+: ", ln)]
+        if len(props) == len(b):  # a properties block: damage, defences, requirements, item level
+            for ln in b:
+                k, v = ln.split(":", 1)
+                k = k.strip().lower()
+                rng = [(float(a), float(c)) for a, c in re.findall(r"(\d+)-(\d+)", v)]
+                if k == "physical damage" and rng:
+                    phys = sum((a + c) / 2 for a, c in rng)
+                elif k in ("elemental damage", "fire damage", "cold damage", "lightning damage") and rng:
+                    ele += sum((a + c) / 2 for a, c in rng)
+                elif k == "attacks per second":
+                    aps = float(re.findall(r"[\d.]+", v)[0])
+                elif k == "requires" or k == "level":
+                    m = re.search(r"Level (\d+)", ln) or re.search(r"(\d+)", v)
+                    out["level"] = int(m.group(1)) if m else None
+            continue
+        if b[0].lower().startswith("requires"):
+            m = re.search(r"Level (\d+)", " ".join(b))
+            out["level"] = int(m.group(1)) if m else None
+            continue
+        out["mods"].extend(_TAG.sub("", ln) for ln in b if not ln.lower().startswith(("item level", "corrupted", "note:", "unidentified")))
+    if aps and (phys or ele):
+        out["dps"] = round((phys + ele) * aps, 1)
+    return out
