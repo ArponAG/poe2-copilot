@@ -67,18 +67,31 @@ def character_from_game() -> str | None:
         return None
 
 
+def _others(lines: list[str]) -> set[str]:
+    """Names that joined or left your area: other players. Your own name is never in those lines."""
+    import re
+    rx = re.compile(r"\] : (\S+) has (?:joined|left) the area")
+    return {m.group(1) for line in lines if (m := rx.search(line))}
+
+
 def character_from_log(log: Path) -> str | None:
-    """The character that levelled up most near the end of the log. Party members' level-ups are in
-    the log too, so the last one can be a friend's."""
-    from collections import Counter
+    """Your character: the last one that levelled up and never joined or left your area. Party
+    members' level-ups are in the log too, but they show up in "X has joined the area" lines."""
     from .logparse import LevelUp, parse_line
     from .watcher import _read_tail
-    seen = Counter()
-    for line in _read_tail(log):
+    lines = list(_read_tail(log))
+    others, last = _others(lines), None
+    for line in lines:
         ev = parse_line(line)
-        if isinstance(ev, LevelUp):
-            seen[ev.name] += 1
-    return seen.most_common(1)[0][0] if seen else None
+        if isinstance(ev, LevelUp) and ev.name not in others:
+            last = ev.name
+    return last
+
+
+def is_other_player(log: Path, name: str) -> bool:
+    """True when the log shows this name joining or leaving your area, so it isn't your character."""
+    from .watcher import _read_tail
+    return name in _others(list(_read_tail(log)))
 
 
 def _ask_log() -> Path | None:
@@ -121,8 +134,11 @@ def resolve(data_dir: Path, ask: bool = True) -> tuple[Path | None, str | None]:
         log = find_log() or (_ask_log() if ask else None)
     if not log or not log.is_file():
         return None, None
-    # a character in .env wins; else the one in the game now, else the saved one, else the one that levelled most in the log
-    name = os.getenv("POE2_CHARACTER", "").strip() or character_from_game() or cfg.get("character") \
+    # a character in .env wins; else the one in the game now, else the saved one, else the log's last level-up that isn't another player
+    saved = cfg.get("character")
+    if saved and is_other_player(log, saved):  # an older Copilot saved a party member's name
+        saved = None
+    name = os.getenv("POE2_CHARACTER", "").strip() or character_from_game() or saved \
         or character_from_log(log) or (_ask_character() if ask else None)
     if name:
         cfg.update(log_path=str(log), character=name)
