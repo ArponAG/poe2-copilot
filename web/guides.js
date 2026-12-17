@@ -10,11 +10,14 @@ $("page-guides").innerHTML = `
   <div class="card gu-find">
     <div class="card-head"><h2>Find a guide</h2><span class="hint">Verified and creator guides on Mobalytics</span></div>
     <div class="gf-bar">
-      <input id="gf-q" type="search" spellcheck="false" placeholder="Search, like league starter or daggers">
-      <select id="gf-cls"></select>
-      <div class="gf-sort" id="gf-sort">
-        <button class="on" data-gf-sort="popular">Most favourited</button><button data-gf-sort="trending">Trending</button><button data-gf-sort="new">Newest</button>
-      </div>
+      <label class="gf-search"><svg viewBox="0 0 20 20"><circle class="d2" cx="8.5" cy="8.5" r="6"/><path class="d1" d="M12.6 11.2l5 5-1.4 1.4-5-5z"/></svg>
+        <input id="gf-q" type="search" spellcheck="false" placeholder="Search guides, like cyclone or league starter"></label>
+      <select id="gf-cls" data-gf></select>
+      <select id="gf-asc" data-gf></select>
+      <select id="gf-type" data-gf><option value="">Any build type</option><option value="starter">League starter</option><option value="endgame">Endgame</option><option value="speed">Speed leveling</option></select>
+      <select id="gf-patch" data-gf><option value="1-0-cow">1.0 CoW</option><option value="">Any patch</option><option value="0-5-rota">0.5.5 FR</option><option value="0-4-tlotd">0.4 TLotD</option><option value="0-3-tte">0.3 TTE</option></select>
+      <select id="gf-mode" data-gf><option value="">Any mode</option><option value="hc">Hardcore</option><option value="ssf">SSF</option></select>
+      <select id="gf-sortsel" data-gf><option value="trending">Trending</option><option value="popular">Most favourited</option><option value="new">Newest</option></select>
     </div>
     <div class="gf-list" id="gf-list"></div>
   </div>
@@ -110,16 +113,30 @@ async function updateGuide(name) {
 
 // ---------- finding a guide on Mobalytics ----------
 const GF_CLASSES = ["Druid", "Duelist", "Huntress", "Mercenary", "Monk", "Ranger", "Shadow", "Sorceress", "Warrior", "Witch"];
-let gfSort = "popular", gfRes = null, gfSeq = 0, gfTimer = 0;
+const GF_ASC = { Druid: ["Oracle", "Shaman"], Duelist: ["Master at Arms", "Knight"], Huntress: ["Amazon", "Spirit Walker", "Ritualist"],
+  Mercenary: ["Tactician", "Witchhunter", "Gemling Legionnaire"], Monk: ["Martial Artist", "Invoker", "Acolyte of Chayula"], Ranger: ["Deadeye", "Pathfinder"],
+  Shadow: ["Assassin", "Infiltrator"], Sorceress: ["Stormweaver", "Chronomancer", "Disciple of Varashta"], Warrior: ["Titan", "Warbringer", "Smith of Kitava"],
+  Witch: ["Infernalist", "Blood Mage", "Lich", "Abyssal Lich"] };
+let gfSort = "trending", gfRes = null, gfSeq = 0, gfTimer = 0;
 const slugOf = (u) => (u || "").split("?")[0].replace(/\/+$/, "").split("/").pop();
 function gfInitClass() {
   const mine = G?.steps?.guide?.class || "";
-  $("gf-cls").innerHTML = `<option value="">All classes</option>` + GF_CLASSES.map((c) => `<option ${c === mine ? "selected" : ""}>${c}</option>`).join("");
+  // every class by default: a search like "cyclone" shouldn't be limited to your own class
+  $("gf-cls").innerHTML = `<option value="">All classes</option>` + GF_CLASSES.map((c) => `<option>${c}</option>`).join("");
+  gfAscOptions();
+}
+// the ascendancy list follows the class picked (all of them when no class is picked)
+function gfAscOptions() {
+  const cls = $("gf-cls").value, list = cls ? GF_ASC[cls] : Object.values(GF_ASC).flat();
+  const cur = $("gf-asc").value;
+  $("gf-asc").innerHTML = `<option value="">Any ascendancy</option>` + list.map((a) => `<option ${a === cur ? "selected" : ""}>${a}</option>`).join("");
 }
 async function gfSearch() {
   const seq = ++gfSeq;
   $("gf-list").innerHTML = '<p class="hint">Searching...</p>';
-  const p = new URLSearchParams({ q: $("gf-q").value.trim(), cls: $("gf-cls").value, sort: gfSort });
+  gfSort = $("gf-sortsel").value;
+  const p = new URLSearchParams({ q: $("gf-q").value.trim(), cls: $("gf-cls").value, asc: $("gf-asc").value, type: $("gf-type").value,
+    patch: $("gf-patch").value, mode: $("gf-mode").value, sort: gfSort });
   let r;
   try { r = await (await fetch(`/api/guides/search?${p}`)).json(); } catch { r = { error: "Copilot isn't answering" }; }
   if (seq !== gfSeq) return;
@@ -150,12 +167,10 @@ function gfDraw() {
 }
 $("gf-q").addEventListener("input", () => { clearTimeout(gfTimer); gfTimer = setTimeout(gfSearch, 450); });
 $("gf-q").addEventListener("keydown", (e) => { if (e.key === "Enter") { clearTimeout(gfTimer); gfSearch(); } });
-$("gf-cls").addEventListener("change", gfSearch);
-$("gf-sort").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-gf-sort]");
-  if (!b || (b.dataset.gfSort === gfSort && gfRes)) return;
-  gfSort = b.dataset.gfSort;
-  $("gf-sort").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+// any filter change searches again; a new class resets the ascendancy list
+document.addEventListener("change", (e) => {
+  if (!e.target.matches?.("select[data-gf]")) return;
+  if (e.target.id === "gf-cls") { $("gf-asc").value = ""; gfAscOptions(); }
   gfSearch();
 });
 let gfStarted = false;
@@ -164,7 +179,7 @@ const gfStart = () => {
   if (gfStarted || !G || location.hash !== "#guides") return;
   gfStarted = true;
   gfInitClass();
-  if (!gfRes) $("gf-list").innerHTML = `<p class="gf-empty">Type a search, pick a class or pick a sort to see guides from Mobalytics.</p>`;
+  if (!gfRes) $("gf-list").innerHTML = `<p class="gf-empty">Search or pick a filter to see guides from Mobalytics.</p>`;
 };
 PAGES.push(gfStart);
 window.addEventListener("hashchange", gfStart);

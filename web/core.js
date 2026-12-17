@@ -492,8 +492,12 @@ function drawVersion() {
   if (!box || !up) return;
   box.hidden = false;
   if (drawVersion.msg) return;
-  const html = ready ? `<button class="ver-up" data-app-update><b>Update to ${esc(up.latest || "")}</b></button><span>Now ${esc(up.current || "")}</span>`
-    : `v${esc(up.current || "")} · <button class="link" data-check-update>Check for updates</button>`;
+  // the version, and where updates stand: ready to install, downloading, up to date, or not checked yet
+  const st = up.status, cur = esc(up.current || "");
+  const html = ready ? `<button class="ver-up" data-app-update><b>Update to ${esc(up.latest || "")}</b></button><span>You have ${cur}</span>`
+    : st === "downloading" || st === "available" ? `<span class="ver-cur">Version ${cur}</span><span>Downloading ${esc(up.latest || "the update")}...</span>`
+    : st === "current" ? `<span class="ver-cur">Version ${cur}</span><span class="ver-ok">Up to date</span><button class="link" data-check-update>Check again</button>`
+    : `<span class="ver-cur">Version ${cur}</span><button class="link" data-check-update>Check for updates</button>`;
   if (box.innerHTML !== html) box.innerHTML = html;
 }
 document.addEventListener("click", async (e) => {
@@ -502,11 +506,11 @@ document.addEventListener("click", async (e) => {
   drawVersion.msg = true;
   box.textContent = "Checking...";
   const r = await post("/api/app-update/check", {}).catch(() => ({ error: "no answer" }));
-  box.textContent = r.status === "ready" ? `Copilot ${r.latest} is ready, see the top of the page`
-    : r.error ? "Couldn't check. Try again later" : `You have the newest (${r.current})`;
+  box.textContent = r.status === "ready" ? `Copilot ${r.latest} is ready. Click Update`
+    : r.error ? "Couldn't check. Try again later" : `Version ${r.current} is the newest`;
   if (r.status) S.app_update = { status: r.status, current: r.current, latest: r.latest };
   drawNotice();
-  setTimeout(() => { drawVersion.msg = false; drawVersion(); }, 5000);
+  setTimeout(() => { drawVersion.msg = false; drawVersion(); }, 3500);
 });
 
 // install a downloaded update: the installer closes this app, updates it and opens it again
@@ -535,6 +539,7 @@ function csEnhance(sel) {
   const sync = () => { val.textContent = csLabel(sel); box.title = sel.title || ""; };
   sync();
   sel.addEventListener("change", sync);
+  new MutationObserver(sync).observe(sel, { childList: true, subtree: true, attributes: true });  // options swapped by the page
   box.querySelector(".cs-btn").addEventListener("click", (e) => {
     e.stopPropagation();
     const open = box.classList.contains("open");

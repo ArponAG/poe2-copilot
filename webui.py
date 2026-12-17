@@ -1259,14 +1259,14 @@ class App:
                         "check": self.guide_checks.get(name)})
         return {"guides": out}
 
-    def guide_search(self, text: str, cls: str, sort: str) -> dict:
+    def guide_search(self, text: str, cls: str, sort: str, asc: str = "", btype: str = "", patch: str = "", mode: str = "") -> dict:
         """Featured Mobalytics guides, cached 10 minutes per search."""
-        key = (text.strip().lower(), cls.strip().lower(), sort)
+        key = (text.strip().lower(), cls.strip().lower(), sort, asc.lower(), btype, patch, mode)
         hit = self.search_cache.get(key)
         if hit and time.time() - hit[0] < 600:
             return hit[1]
         try:
-            data = mobalytics.search(text, cls, sort)
+            data = mobalytics.search(text, cls, sort, asc=asc, btype=btype, patch=patch, mode=mode)
         except mobalytics.ImportError_ as e:
             return {"error": str(e), "guides": []}
         self.search_cache[key] = (time.time(), data)
@@ -1397,7 +1397,8 @@ def make_handler(app: App):
                     return self.send_json(app.guides_json())
                 if path == "/api/guides/search":
                     one = lambda k: (q.get(k) or [""])[0]
-                    return self.send_json(app.guide_search(one("q"), one("cls"), one("sort") or "popular"))
+                    return self.send_json(app.guide_search(one("q"), one("cls"), one("sort") or "popular", one("asc"),
+                                                           one("type"), one("patch"), one("mode")))
                 if path == "/api/app-update":
                     return self.send_json({**app.updater.state, "enabled": app.updater.enabled})
                 if path == "/api/gear/report":

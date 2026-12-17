@@ -187,14 +187,33 @@ def _post(query: str, variables: dict) -> dict:
     return body["data"]["game"]["documents"]
 
 
-def search(text: str = "", cls: str = "", sort: str = "popular", limit: int = 24) -> dict:
-    """Featured Mobalytics guides matching a text and a class or ascendancy, with their favourite counts."""
+# Mobalytics' build filters: the tag group and the tag slugs it uses (as on mobalytics.gg/poe-2/builds)
+BUILD_TYPES = {"starter": "starter-type", "endgame": "end-game-type", "speed": "speed-leveling-type"}
+MODES = {"hc": "hc", "ssf": "SSF"}
+
+
+def search(text: str = "", cls: str = "", sort: str = "popular", limit: int = 24, asc: str = "", btype: str = "",
+           patch: str = "", mode: str = "") -> dict:
+    """Featured Mobalytics guides matching a text and filters (class, ascendancy, build type, patch, mode),
+    with their favourite counts. Filters in different groups all have to match."""
     inp = {"type": "builds", "sortBy": SORTS.get(sort, "TOP"), "featuredStatuses": ["FEATURED"], "documentStatus": ["PUBLISHED"]}
     if text.strip():
         inp["name"] = text.strip()[:80]
+    slugify = lambda v: re.sub(r"[^a-z0-9]+", "-", v.strip().lower()).strip("-")
+    tags = []
     if cls.strip():
-        slug = re.sub(r"[^a-z0-9]+", "-", cls.strip().lower()).strip("-")
-        inp["tags"] = [{"groupSlug": "ascendancy" if slug not in CLASSES else "class", "slug": slug}]
+        slug = slugify(cls)
+        tags.append({"groupSlug": "ascendancy" if slug not in CLASSES else "class", "slug": slug})
+    if asc.strip():
+        tags.append({"groupSlug": "ascendancy", "slug": slugify(asc)})
+    if btype in BUILD_TYPES:
+        tags.append({"groupSlug": "build-type", "slug": BUILD_TYPES[btype]})
+    if patch.strip():
+        tags.append({"groupSlug": "patch", "slug": slugify(patch)})
+    if mode in MODES:
+        tags.append({"groupSlug": "hcssf", "slug": MODES[mode]})
+    if tags:
+        inp["tags"] = tags
     res = _post(_LIST, {"input": inp, "page": {"limit": max(1, min(limit, 48))}})["userGeneratedDocuments"]
     out = []
     for d in res.get("documents") or []:
