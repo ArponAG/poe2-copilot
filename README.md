@@ -10,6 +10,8 @@ A local helper for Path of Exile 2. It follows your build guide while you play a
 2. Run it. If Windows says it protected your PC, click **More info**, then **Run anyway**.
 3. Copilot opens in your browser, finds your character and updates itself.
 
+Optional: for guide marks inside the game, download `Copilot-GameHelper-Plugin-<version>.zip` from the same release and follow the [plugin guide](gamehelper-plugin/README.md). It needs [GameHelper2](https://github.com/Gordin/GameHelper2).
+
 Live sync reads your character from the running game, read-only. You can turn it off at the bottom left; Copilot then uses your Path of Building saves.
 
 ## Screenshots
