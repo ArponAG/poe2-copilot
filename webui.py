@@ -37,7 +37,7 @@ from poe2helper.owned import Owned
 from poe2helper.pob import TREE_PATH, PobError, Tree, decode_code, parse_build
 from poe2helper.pobsync import PobSync
 from poe2helper.memsync import MemSync
-from poe2helper.advisor import next_actions, wishlist as gem_wishlist, tier_of, attr_warnings
+from poe2helper.advisor import next_actions, wishlist as gem_wishlist, tier_of, attr_warnings, tiers as gem_tier_data
 from poe2helper.bagcheck import check as bag_check, weapon_dps
 from poe2helper.actprep import act_prep
 from poe2helper import trade
@@ -319,6 +319,17 @@ class App:
                                       "picked": str(a["act"]) in picks}
         return out
 
+    def sup_tiers(self) -> dict:
+        """{support: lowest uncut support gem level it's cut from} for every support in the guide."""
+        names = {sp for a in self.guide.get("acts", []) for g in a.get("gems") or [] for sp in g.get("supports") or []}
+        return {n: t for n in sorted(names) if (t := tier_of(n, "support"))}
+
+    def gem_tiers(self) -> dict:
+        """{skill or spirit gem: lowest uncut gem level it's cut from} for every gem in the guide."""
+        names = {g["skill"] for a in self.guide.get("acts", []) for g in a.get("gems") or [] if g.get("skill")}
+        spirit = gem_tier_data().get("spirit") or {}
+        return {n: {"tier": t, "kind": "spirit" if n in spirit else "skill"} for n in sorted(names) if (t := tier_of(n, "skill"))}
+
     def phys_build(self) -> bool:
         """The guide's main attacks use Brutality, which turns off their elemental damage, so a weapon's
         elemental damage does nothing for them."""
@@ -460,6 +471,9 @@ class App:
                     stage_for(self.guide, act["act"], level, self.setup_picks().get(str(act["act"])))),
                 # every act whose setup comes from another of the guide's tabs, and the ones you picked
                 "stage_setups": self.stage_setups(),
+                # the uncut support gem level each of the guide's supports is cut from
+                "sup_tiers": self.sup_tiers(),
+                "gem_tiers": self.gem_tiers(),
                 # skills already on a later act's setup: {act: the setup act they replace, skills: {...}}
                 "ahead": {"act": setup_act(self.guide, act["act"])["act"], "skills": self.ahead()},
                 "setup_picks": self.setup_picks(),
@@ -719,6 +733,88 @@ class App:
                         asc["mine"] or (asc["guide"] if cls == self.guide["guide"].get("class", "") else ""))
         out["asc_own"] = asc["mine"]
         return out
+
+    def skills_overlay_json(self) -> dict:
+        """Small read-only view for the in-game skills panel (GameHelper2 Copilot plugin): what to fix
+        in your skills and supports, one short line each, with where the gem comes from."""
+        st = self.state()
+        live = st.get("live") or {}
+        tiers = st.get("sup_tiers") or {}
+        bag = {g["name"] for g in live.get("bag_gems") or [] if g.get("kind") == "support"}
+
+        def where_sup(name):
+            if not name:
+                return None
+            if name in bag:
+                return "in your bag"
+            t = tiers.get(name) or tier_of(name, "support")
+            return f"uncut support gem lvl {t}" if t else None
+
+        def where_uncut(a):
+            lv, w = a.get("gem_level"), a.get("gem_where")
+            if not lv:
+                return None
+            return f"lvl {lv} uncut gem" + (f" in your {w}" if w else "")
+
+        groups, done = {}, set()
+
+        def add(group, text, skill=None, support=None, where=None, note=None):
+            groups.setdefault(group, []).append({"text": text, "skill": skill, "support": support,
+                                                 "where": where, "note": note})
+
+        for a in st.get("actions") or []:
+            k = a.get("kind")
+            if k == "swap_support":
+                sup, skill, to = a["icon"]["name"], a.get("for"), a.get("to")
+                if a.get("move_to"):
+                    add("Fix", f"Move {sup} from {skill} to {a['move_to']}", skill, sup, "socketed now")
+                    done.add((a["move_to"], sup))
+                elif to:
+                    add("Fix", f"Swap {sup} for {to} on {skill}", skill, to, where_sup(to))
+                    done.add((skill, to))
+                else:
+                    add("Fix", f"Take {sup} out of {skill}", skill, sup, None, "the guide runs it without")
+            elif k == "drop_skill":
+                moves = ", ".join(f"{m['name']} to {m['to']}" for m in a.get("moves") or [])
+                add("Fix", f"Remove {a['gem']}", a["gem"], None, None,
+                    f"move {moves} first" if moves else f"the guide dropped it in act {a.get('drop_act')}")
+            elif k == "socket_support":
+                add("Add", a["title"], a.get("for"), a.get("support"), "in your bag")
+                done.add((a.get("for"), a.get("support")))
+            elif k == "socket_gem":
+                add("Add", a["title"], a.get("gem"), None, "in your bag")
+            elif k == "cut_support" and not a["title"].startswith("Keep "):
+                for c in a.get("cuts") or []:
+                    add("Add", f"Cut {c['name']} for {c['for']}", c["for"], c["name"], where_uncut(a))
+                    done.add((c["for"], c["name"]))
+            elif k in ("cut_gem", "level_gem") and not a["title"].startswith("Keep "):
+                add("Level", a["title"], a.get("gem"), None, where_uncut(a))
+
+        gap = st.get("gap") or {}
+        for sk in gap.get("missing_skills") or []:
+            add("Missing", f"Get {sk}", sk)
+        for m in gap.get("missing_supports") or []:
+            for sup in m.get("supports") or []:
+                if (m["skill"], sup) not in done:
+                    add("Missing", f"{sup} on {m['skill']}", m["skill"], sup, where_sup(sup))
+
+        prep = st.get("act_prep") or {}
+        later = 0
+        for it in prep.get("items") or []:
+            if not it.get("now"):
+                later += 1
+                continue
+            k = it.get("kind")
+            if k == "support":
+                add("Can do now", it["title"], it.get("for"), it.get("name"),
+                    "you have it" if it.get("held") else where_sup(it.get("name")), it.get("detail"))
+            elif k in ("level", "socket", "currency"):
+                add("Can do now", it["title"], it.get("name"), None, None, it.get("detail"))
+
+        order = ["Fix", "Missing", "Add", "Level", "Can do now"]
+        return {"guide_name": self.guide_name, "act": st.get("act"), "level": st.get("level"),
+                "prep_title": prep.get("title") if groups.get("Can do now") else None, "prep_later": later,
+                "groups": [{"title": g, "lines": groups[g]} for g in order if g in groups]}
 
     def tree_overlay_json(self, count: int = 10) -> dict:
         """Small read-only view for the in-game overlay (GameHelper2 CopilotTree plugin):
@@ -1477,6 +1573,8 @@ def make_handler(app: App):
                 if path == "/api/tree":
                     act = q.get("act", [""])[0]
                     return self.send_json(app.tree_json(int(act) if act.isdigit() else None))
+                if path == "/api/skills-overlay":
+                    return self.send_json(app.skills_overlay_json())
                 if path == "/api/tree-overlay":
                     count = q.get("count", [""])[0]
                     return self.send_json(app.tree_overlay_json(int(count) if count.isdigit() else 10))

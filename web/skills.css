@@ -726,3 +726,8 @@ button.sk-sock:hover { background: var(--panel-3); border-color: transparent; }
 @keyframes sk-shard-sm { 0% { transform: translate(0, 4px); opacity: 0; } 25% { opacity: .35; } 100% { transform: translate(calc(var(--dx, 0px) * .4), -16px) rotate(15deg); opacity: 0; } }
 .sk-hex.rq .sk-hexline, .sk-hex.lu .sk-hexline, .sk-hex.ms .sk-hexline { animation-name: sk-line-up-sm; }
 @keyframes sk-line-up-sm { 0% { transform: translateY(0) scale(1); opacity: 0; } 20% { opacity: .35; } 100% { transform: translateY(-7px) scale(1.07); opacity: 0; } }
+
+/* the uncut gem level a missing support needs */
+.ss-need { flex: none; margin-left: auto; margin-right: 6px; font-size: 10.5px; padding: 1px 7px; border-radius: 99px; color: var(--muted); background: rgba(255,255,255,.05); white-space: nowrap; }
+.ss-need.have { color: var(--good); background: rgba(108,196,138,.12); }
+.sc-status .ss-need { margin: 0 0 0 8px; }

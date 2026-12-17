@@ -344,6 +344,20 @@ const SK_SIGILS = ["M8 18c-5-3-5-9 0-12 4-2 6 2 3 4-2 1-3-1-1-2", "M4 16c0-6 8-6
   "M5 3c6 2 6 12 0 14M11 3c-6 2-6 12 0 14", "M8 3a5 5 0 1 0 .1 0M8 8v8"]
   .map((d) => `<i><svg viewBox="0 0 16 20"><path d="${d}"/></svg></i>`).join("");
 // shadow smoke that curls up from a spirit gem
+// "Lv 3 uncut" on a support you still need: the uncut support gem level it's cut from, green when you have one
+// the same for a skill or spirit gem you don't have yet
+function gemNeed(name) {
+  const g = S.gem_tiers?.[name];
+  if (!g) return "";
+  const have = [...(S.live?.uncut || []), ...(S.live?.stash_uncut || [])].find((u) => u.kind === g.kind && (u.level || 0) >= g.tier);
+  return `<span class="ss-need ${have ? "have" : ""}" title="${have ? `Cut it from your level ${have.level} uncut ${g.kind} gem${have.where === "bag" ? " in your bag" : " in your stash"}` : `Needs an uncut ${g.kind} gem of level ${g.tier} or higher`}">Lv ${g.tier}+ uncut</span>`;
+}
+function supNeed(sp) {
+  const t = S.sup_tiers?.[sp];
+  if (!t) return "";
+  const have = [...(S.live?.uncut || []), ...(S.live?.stash_uncut || [])].find((u) => u.kind === "support" && (u.level || 0) >= t);
+  return `<span class="ss-need ${have ? "have" : ""}" title="${have ? `Cut it from your level ${have.level} uncut support gem${have.where === "bag" ? " in your bag" : " in your stash"}` : `Needs an uncut support gem of level ${t} or higher`}">Lv ${t}+ uncut</span>`;
+}
 const SK_SMOKE = `<span class="sk-smoke" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>`;
 // the moving bits behind a gem, by where it comes from: a spirit gem's smoke and ghost echo, an ascendancy skill's embers
 function skFx(src, name) {
@@ -405,7 +419,7 @@ function setupCard(g, n) {
   const rows = g.supports.map((sp) => {
     const on = ownsSup(g.skill, sp), mv = !on && moves.find((a) => a.move_to === g.skill && a.icon?.name === sp);
     return `<button class="sk-sock ${on ? "on" : "off"} ${mv ? "move" : ""}" ${ownBtn("support", g.skill + "/" + sp, !on)} title="${on ? "Socketed. Click to untick" : mv ? `It's in ${esc(mv.for)} now. Move it here` : "Not socketed yet. Click to tick it by hand"}">
-      ${supIco(sp)}<span class="ss-name">${esc(sp)}</span><span class="ss-state">${on ? "In" : mv ? `From ${esc(mv.for)}` : "Get"}</span></button>`;
+      ${supIco(sp)}<span class="ss-name">${esc(sp)}</span>${!on && !mv ? supNeed(sp) : ""}<span class="ss-state">${on ? "In" : mv ? `From ${esc(mv.for)}` : "Get"}</span></button>`;
   }).concat(wrong.map((sp) => {
     const mv = moves.find((a) => a.for === g.skill && a.icon?.name === sp);
     return `<div class="sk-sock bad ${mv ? "move" : ""}" title="${mv ? `The guide uses it in ${esc(mv.move_to)}` : "Socketed, but the guide doesn't use it here"}">
@@ -418,7 +432,7 @@ function setupCard(g, n) {
       <div class="sc-id">
         <div class="sc-name">${esc(g.skill)}</div>
         <div class="sc-tags">${inf.role ? `<span class="role">${esc(inf.role)}</span>` : ""}${src ? `<span class="badge src ${src.from}" title="${esc(skSrcTip(src))}">${esc(skSrcLabel(src))}</span>` : ""}${badge ? `<span class="badge">${esc(badge)}</span>` : ""}${g.level && (g.level > 1 || keep1) ? `<span class="badge ${fix ? "bad" : ""}" title="${g.level <= 1 ? "The guide keeps it at level 1 for now, or it costs too much mana" : `The guide's level for this gem in this act. Yours is ${lv ?? "unknown"}.${fix ? " An uncut gem you have can raise it." : ""}`}">${g.level <= 1 ? "Keep at Lv 1" : `Aim for Lv ${g.level}`}</span>` : ""}</div>
-        <div class="sc-status">${status}${g.supports.length && has ? `<span class="sc-pips" title="${g.supports.length - missing.length} of ${g.supports.length} supports in">${g.supports.map((sp) => `<i class="${ownsSup(g.skill, sp) ? "on" : ""}"></i>`).join("")}</span>` : ""}</div>
+        <div class="sc-status">${status}${state === "missing" && !inBag ? gemNeed(g.skill) : ""}${g.supports.length && has ? `<span class="sc-pips" title="${g.supports.length - missing.length} of ${g.supports.length} supports in">${g.supports.map((sp) => `<i class="${ownsSup(g.skill, sp) ? "on" : ""}"></i>`).join("")}</span>` : ""}</div>
       </div>
       <span class="sc-info">${infoBtn(skillNote(n, g.skill), g.skill)}</span>
     </div>
