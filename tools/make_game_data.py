@@ -106,7 +106,7 @@ def read_gems() -> list:
         body = m.group(2)
         tags = re.search(r"tagString = \"([^\"]*)\"", body)
         gems.append({
-            "name": clean(first(body, "name") or ""),
+            "name": re.sub(r"\s*:?\s*\{0\}\s*$", "", clean(first(body, "name") or "")),  # "Companion: {0}" is the Companion gem
             "id": first(body, "gameId") or m.group(1),
             "effect": first(body, "grantedEffectId") or "",
             "extra": re.findall(r'additionalGrantedEffectId\d* = "(\w+)"', body),

@@ -6731,6 +6731,45 @@
 "supports": "Supports Skills you use or Trigger yourself which Hit",
 "icon": "Art/2DArt/SkillIcons/Support/CommiserateSupport.webp"
 },
+"Companion": {
+"id": "Metadata/Items/Gems/SkillGemSummonBeast",
+"effect": "SummonBeastPlayer",
+"kind": "granted",
+"type": "Minion",
+"tags": [
+"Companion",
+"Persistent"
+],
+"attrs": {
+"dex": 100
+},
+"tier": 0,
+"max": 20,
+"levels": [
+0,
+3,
+6,
+10,
+14,
+18,
+22,
+26,
+31,
+36,
+41,
+46,
+52,
+58,
+64,
+66,
+72,
+78,
+84,
+90
+],
+"desc": "Summon a Reviving Beast Companion to aid you in combat.",
+"icon": ""
+},
 "Compose Requiem": {
 "id": "",
 "effect": "CrossbowRequiemAmmoPlayer",
@@ -29566,6 +29605,49 @@
 "desc": "Passively manifests a protective barrier which takes Elemental Damage from Hits for you until depleted. The barrier instantly recharges to its full value a short time after it stops taking damage or is fully depleted.",
 "icon": "Art/2DArt/SkillIcons/WitchunterSpellAegis.webp"
 },
+"Soul Crystal": {
+"id": "Metadata/Items/Gems/SkillGemSoulCrystal",
+"effect": "SoulCrystalPlayer",
+"kind": "granted",
+"type": "Minion",
+"tags": [
+"Companion",
+"Persistent",
+"Undead"
+],
+"weapons": [
+"The Unborn Lich"
+],
+"attrs": {
+"int": 100
+},
+"tier": 0,
+"max": 20,
+"levels": [
+0,
+3,
+6,
+10,
+14,
+18,
+22,
+26,
+31,
+36,
+41,
+46,
+52,
+58,
+64,
+66,
+72,
+78,
+84,
+90
+],
+"desc": "Summon a Reviving Undead Companion to aid you in combat.",
+"icon": ""
+},
 "Soul Drain": {
 "id": "Metadata/Items/Gems/SupportGemSoulDrain",
 "effect": "SupportManaOnCullPlayer",
@@ -29985,6 +30067,45 @@
 "desc": "Supports Bow or Spear Projectile Attacks you use yourself. Supported Skills generate Spectral Projectiles, which will linger and fire a short duration after no new Spectral Projectiles have been created.",
 "supports": "Supports Bow or Spear Projectile Attacks you use yourself",
 "icon": "Art/2DArt/SkillIcons/Support/SpectralArrowsSupport.webp"
+},
+"Spectre": {
+"id": "Metadata/Items/Gems/SkillGemSummonSpectre",
+"effect": "SummonSpectrePlayer",
+"kind": "granted",
+"type": "Minion",
+"tags": [
+"Persistent",
+"Undead"
+],
+"attrs": {
+"int": 100
+},
+"tier": 0,
+"max": 20,
+"levels": [
+0,
+3,
+6,
+10,
+14,
+18,
+22,
+26,
+31,
+36,
+41,
+46,
+52,
+58,
+64,
+66,
+72,
+78,
+84,
+90
+],
+"desc": "Summon the spirit of the bound monster as a Reviving Minion.",
+"icon": ""
 },
 "Spell Cascade": {
 "id": "Metadata/Items/Gem/SupportGemSpellCascade",

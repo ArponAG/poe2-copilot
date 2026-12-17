@@ -454,11 +454,13 @@ def parse(payload: dict, known_extra=None) -> dict:
             a = g.get("activeSkill") or {}
             if not a.get("name"):
                 continue
+            # "Companion: {0}" is the site's template for a named companion
+            a = {**a, "name": re.sub(r"\s*:?\s*\{\d+\}\s*$", "", a["name"]).strip() or a["name"]}
             slug_to_skill[a.get("gemSlug")] = a["name"]
             skills_art[a["name"]] = {"icon": icon_path(a.get("iconURL")), "gem_icon": icon_path(a.get("gemIconURL"))}
             sups = []
             for s in g.get("subSkills") or []:
-                nm = slug_name(s.get("gemSlug", ""))
+                nm = gamedata.resolve(slug_name(s.get("gemSlug", "")), s.get("iconURL"), support=True)
                 sups.append(nm)
                 supports_art.setdefault(nm, icon_path(s.get("iconURL")))
             ws = g.get("weaponSet")
@@ -468,8 +470,9 @@ def parse(payload: dict, known_extra=None) -> dict:
         for p in sg.get("priorityGems") or []:
             if p.get("gemType") == "SUPPORT":
                 skill = slug_to_skill.get(p.get("parentActiveSkillGemSlug")) or slug_name(p.get("parentActiveSkillGemSlug") or "")
-                order.append(f"{p.get('name') or slug_name(p.get('gemSlug', ''))} > {skill}")
-                supports_art.setdefault(p.get("name"), icon_path(p.get("iconURL")))
+                pname = gamedata.resolve(p.get("name") or slug_name(p.get("gemSlug", "")), p.get("iconURL"), support=True)
+                order.append(f"{pname} > {skill}")
+                supports_art.setdefault(pname, icon_path(p.get("iconURL")))
 
         eq = {}
         for k, val in (v.get("equipment") or {}).items():

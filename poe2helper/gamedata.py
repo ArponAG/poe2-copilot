@@ -3,6 +3,7 @@
 Built by tools/make_game_data.py (from Path of Building's data) and tools/make_gem_icons.py.
 The app looks here first and only uses the game read for what you actually own."""
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -46,12 +47,72 @@ def known_name(name: str) -> str:
     exact = name_of(name)
     if exact:
         return exact
+    if ":" in name and name_of(name.split(":")[0]):  # "Companion: Wolf" is the Companion gem
+        return name_of(name.split(":")[0])
     words = name.split()
     for n in range(len(words) - 1, 0, -1):
         hit = name_of(" ".join(words[:n]))
         if hit:
             return hit
     return name
+
+
+_ROMAN = {"1": "i", "2": "ii", "3": "iii", "4": "iv", "5": "v"}
+
+
+def _key(name: str) -> str:
+    """A spelling-proof key: "Uruks Smelting" and "Uruk's Smelting", "Unleash 2" and "Unleash II" match."""
+    words = re.sub(r"[^a-z0-9 ]", "", (name or "").lower()).split()
+    if words and words[-1] in _ROMAN:
+        words[-1] = _ROMAN[words[-1]]
+    return "".join(words)
+
+
+@lru_cache(maxsize=1)
+def _by_key() -> dict:
+    return {_key(k): k for k in data().get("skills", {})}
+
+
+@lru_cache(maxsize=1)
+def _by_icon() -> dict:
+    out = {}
+    for k, v in _read(ICONS).items():
+        out.setdefault(v.rsplit("/", 1)[-1].lower(), []).append(k)
+    return out
+
+
+def resolve(name: str, icon_url: str | None = None, support: bool = False) -> str:
+    """A gem name from a guide site as the game spells it: apostrophes and case put back ("Uruks Smelting"
+    is "Uruk's Smelting"), numbers as numerals, no numeral as tier I ("Mark For Death" is "Mark for Death I").
+    Falls back to the gem whose icon matches, then to the name as given. support=True only matches supports."""
+    if not name:
+        return name
+    ok = lambda n: n and (not support or (data()["skills"].get(n) or {}).get("kind") == "support")
+    hit = name_of(name) or _by_key().get(_key(name))
+    if ok(hit):
+        return hit
+    k = _key(name)
+    tier = re.search(r" (I|II|III|IV|V|[1-5])$", name.strip(), re.I)
+    if tier:
+        base = _by_key().get(re.sub(r"(iv|v|i{1,3})$", "", k))  # "Remnant Potency I" when the data has no tier I
+        if ok(base):
+            return base
+    else:
+        for t in ("i", "ii", "iii", "iv", "v"):
+            hit = _by_key().get(k + t)
+            if ok(hit):
+                return hit
+    if icon_url:
+        same = [n for n in _by_icon().get(icon_url.rsplit("/", 1)[-1].split("?")[0].lower(), []) if ok(n)]
+        if len(same) == 1:
+            return same[0]
+    loose = _by_key().get(k)  # "Snipers Mark" is a skill the site lists among supports
+    if loose:
+        return loose
+    words = name.split()
+    if words and words[-1] in _ROMAN:
+        words[-1] = _ROMAN[words[-1]].upper()
+    return " ".join(words)
 
 
 def skill(name: str) -> dict | None:
