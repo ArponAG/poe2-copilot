@@ -735,68 +735,95 @@ class App:
         return out
 
     def skills_overlay_json(self) -> dict:
-        """Small read-only view for the in-game skills panel (GameHelper2 Copilot plugin): what to fix
-        in your skills and supports, one short line each, with where the gem comes from."""
+        """Small read-only view for the in-game skills panel (GameHelper2 Copilot plugin): what to fix in your
+        skills and supports. "marks" says what to draw on each skill's row (by socket), "groups" is the same
+        advice as short lines for a list."""
         st = self.state()
         live = st.get("live") or {}
         tiers = st.get("sup_tiers") or {}
+        socketed = live.get("gem_supports") or {}
+        sockets = live.get("gem_sockets") or {}
         bag = {g["name"] for g in live.get("bag_gems") or [] if g.get("kind") == "support"}
 
         def where_sup(name):
             if not name:
                 return None
             if name in bag:
-                return "in your bag"
+                return "in bag"
             t = tiers.get(name) or tier_of(name, "support")
-            return f"uncut support gem lvl {t}" if t else None
+            return f"Lv {t}+ uncut" if t else None
 
         def where_uncut(a):
             lv, w = a.get("gem_level"), a.get("gem_where")
             if not lv:
                 return None
-            return f"lvl {lv} uncut gem" + (f" in your {w}" if w else "")
+            return f"Lv {lv} uncut" + (f" in {w}" if w else "")
 
-        groups, done = {}, set()
+        groups, done, marks = {}, set(), {}
 
-        def add(group, text, skill=None, support=None, where=None, note=None):
+        def mark(skill):
+            return marks.setdefault(skill, {"skill": skill, "slots": [], "fill": [], "level_to": None,
+                                            "level_where": None, "socket_for": [], "drop": None})
+
+        def slot_of(skill, sup):
+            have = socketed.get(skill) or []
+            return have.index(sup) if sup in have else None
+
+        def add(group, text, skill=None, support=None, where=None, note=None, panel=False):
             groups.setdefault(group, []).append({"text": text, "skill": skill, "support": support,
-                                                 "where": where, "note": note})
+                                                 "where": where, "note": note, "on_panel": panel})
 
         for a in st.get("actions") or []:
             k = a.get("kind")
             if k == "swap_support":
                 sup, skill, to = a["icon"]["name"], a.get("for"), a.get("to")
+                slot = slot_of(skill, sup)
                 if a.get("move_to"):
-                    add("Fix", f"Move {sup} from {skill} to {a['move_to']}", skill, sup, "socketed now")
+                    label, kind = f"move to {a['move_to']}", "move"
+                    add("Fix", f"Move {sup} from {skill} to {a['move_to']}", skill, sup, None, None, slot is not None)
                     done.add((a["move_to"], sup))
                 elif to:
-                    add("Fix", f"Swap {sup} for {to} on {skill}", skill, to, where_sup(to))
+                    label, kind = f"swap: {to}", "swap"
+                    add("Fix", f"Swap {sup} for {to} on {skill}", skill, to, where_sup(to), None, slot is not None)
                     done.add((skill, to))
                 else:
-                    add("Fix", f"Take {sup} out of {skill}", skill, sup, None, "the guide runs it without")
+                    label, kind = "remove", "remove"
+                    add("Fix", f"Take {sup} out of {skill}", skill, sup, None, "the guide runs it without", slot is not None)
+                if slot is not None:
+                    mark(skill)["slots"].append({"slot": slot, "kind": kind, "support": sup, "label": label,
+                                                 "where": where_sup(to) if kind == "swap" else None})
             elif k == "drop_skill":
                 moves = ", ".join(f"{m['name']} to {m['to']}" for m in a.get("moves") or [])
-                add("Fix", f"Remove {a['gem']}", a["gem"], None, None,
-                    f"move {moves} first" if moves else f"the guide dropped it in act {a.get('drop_act')}")
+                note = f"move {moves} first" if moves else f"the guide dropped it in act {a.get('drop_act')}"
+                add("Fix", f"Remove {a['gem']}", a["gem"], None, None, note, True)
+                mark(a["gem"])["drop"] = note
             elif k == "socket_support":
-                add("Add", a["title"], a.get("for"), a.get("support"), "in your bag")
+                add("Add", a["title"], a.get("for"), a.get("support"), "in bag", None, True)
+                mark(a.get("for"))["fill"].append({"support": a.get("support"), "where": "in bag"})
                 done.add((a.get("for"), a.get("support")))
             elif k == "socket_gem":
-                add("Add", a["title"], a.get("gem"), None, "in your bag")
+                add("Add", a["title"], a.get("gem"), None, "in bag")
             elif k == "cut_support" and not a["title"].startswith("Keep "):
                 for c in a.get("cuts") or []:
-                    add("Add", f"Cut {c['name']} for {c['for']}", c["for"], c["name"], where_uncut(a))
+                    add("Add", f"Cut {c['name']} for {c['for']}", c["for"], c["name"], where_uncut(a), None, True)
+                    mark(c["for"])["fill"].append({"support": c["name"], "where": where_uncut(a)})
                     done.add((c["for"], c["name"]))
             elif k in ("cut_gem", "level_gem") and not a["title"].startswith("Keep "):
-                add("Level", a["title"], a.get("gem"), None, where_uncut(a))
+                on = k == "level_gem" and a.get("gem") and a.get("to_level")
+                add("Level", a["title"], a.get("gem"), None, where_uncut(a), None, bool(on))
+                if on:
+                    m = mark(a["gem"])
+                    m["level_to"], m["level_where"] = a["to_level"], where_uncut(a)
 
         gap = st.get("gap") or {}
         for sk in gap.get("missing_skills") or []:
             add("Missing", f"Get {sk}", sk)
-        for m in gap.get("missing_supports") or []:
-            for sup in m.get("supports") or []:
-                if (m["skill"], sup) not in done:
-                    add("Missing", f"{sup} on {m['skill']}", m["skill"], sup, where_sup(sup))
+        for ms in gap.get("missing_supports") or []:
+            for sup in ms.get("supports") or []:
+                if (ms["skill"], sup) not in done:
+                    add("Missing", f"{sup} on {ms['skill']}", ms["skill"], sup, where_sup(sup), None, True)
+                    mark(ms["skill"])["fill"].append({"support": sup, "where": where_sup(sup)})
+                    done.add((ms["skill"], sup))
 
         prep = st.get("act_prep") or {}
         later = 0
@@ -806,15 +833,51 @@ class App:
                 continue
             k = it.get("kind")
             if k == "support":
-                add("Can do now", it["title"], it.get("for"), it.get("name"),
-                    "you have it" if it.get("held") else where_sup(it.get("name")), it.get("detail"))
-            elif k in ("level", "socket", "currency"):
-                add("Can do now", it["title"], it.get("name"), None, None, it.get("detail"))
+                skill, name, old = it.get("for"), it.get("name"), it.get("replaces")
+                where = "you have it" if it.get("held") else where_sup(name)
+                slot = slot_of(skill, old) if old else None
+                if slot is not None:
+                    up = it["title"].startswith("Upgrade")
+                    mark(skill)["slots"].append({"slot": slot, "kind": "upgrade" if up else "later",
+                                                 "support": old, "label": name, "where": where})
+                elif it.get("fits") and (skill, name) not in done:
+                    mark(skill)["fill"].append({"support": name, "where": where})
+                elif not it.get("fits"):
+                    mark(skill)["socket_for"].append(name)
+                add("Can do now", it["title"], skill, name, where, it.get("detail"), skill in socketed)
+            elif k == "socket":
+                mark(it["name"])["socket_for"].append(None)
+                add("Can do now", it["title"], it.get("name"), None, None, it.get("detail"), it.get("name") in socketed)
+            elif k == "level":
+                for part in it.get("parts") or []:
+                    if part.get("now") and part["name"] in socketed and not mark(part["name"])["level_to"]:
+                        mark(part["name"])["level_to"] = part["to"]
+                add("Can do now", it["title"], None, None, None, it.get("detail"), all(
+                    p["name"] in socketed for p in it.get("parts") or [] if p.get("now")))
+            elif k == "currency":
+                add("Can do now", it["title"], None, None, None, it.get("detail"))
+
+        # supports to put in empty sockets go in order; more than the skill has free makes it want a socket
+        for skill, m in marks.items():
+            free = list(range(len(socketed.get(skill) or []), sockets.get(skill) or 0))
+            seen, fills = set(), []
+            for f in m["fill"]:
+                if f["support"] in seen:
+                    continue
+                seen.add(f["support"])
+                if free:
+                    fills.append({**f, "slot": free.pop(0)})
+                else:
+                    m["socket_for"].append(f["support"])
+            m["fill"] = fills
+            m["add_socket"] = bool(m["socket_for"])
+            m["socket_for"] = [x for x in dict.fromkeys(m["socket_for"]) if x]
 
         order = ["Fix", "Missing", "Add", "Level", "Can do now"]
         return {"guide_name": self.guide_name, "act": st.get("act"), "level": st.get("level"),
                 "prep_title": prep.get("title") if groups.get("Can do now") else None, "prep_later": later,
-                "groups": [{"title": g, "lines": groups[g]} for g in order if g in groups]}
+                "groups": [{"title": g, "lines": groups[g]} for g in order if g in groups],
+                "marks": [m for m in marks.values() if m["slots"] or m["fill"] or m["level_to"] or m["add_socket"] or m["drop"]]}
 
     def tree_overlay_json(self, count: int = 10) -> dict:
         """Small read-only view for the in-game overlay (GameHelper2 CopilotTree plugin):

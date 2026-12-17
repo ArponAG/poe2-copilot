@@ -23,6 +23,7 @@ Live sync reads your character from the running game, read-only. You can turn it
 ## More
 
 - [Guide](docs/guide.md) and [development notes](docs/development.md)
+- [In-game plugin for GameHelper2](gamehelper-plugin/README.md): guide marks on the passive tree and skills panel
 - [Report a bug or ask for something](https://github.com/ArponAG/poe2-copilot/issues)
 
 ## Credits

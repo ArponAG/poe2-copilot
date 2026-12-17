@@ -43,7 +43,9 @@ class Updater:
         try:
             r = requests.get(API, timeout=20, headers={"User-Agent": "poe2-copilot", "Accept": "application/vnd.github+json"})
             r.raise_for_status()
-            rel = next((x for x in r.json() if not x.get("draft")), None)
+            # only Copilot's own releases: the repo also has GameHelper plugin releases ("plugin-v1.0.0")
+            rel = next((x for x in r.json() if not x.get("draft") and re.match(r"v\d", x.get("tag_name") or "")
+                        and any(ASSET.search(a.get("name", "")) for a in x.get("assets", []))), None)
         except Exception as e:
             self.state.update(error=f"Couldn't reach GitHub: {e}", checked_at=time.strftime("%H:%M"))
             return self.state
