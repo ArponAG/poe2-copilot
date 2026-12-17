@@ -436,8 +436,12 @@ function drawNotice() {
   // the game runs as administrator and Copilot doesn't (error 5): one click restarts Copilot as administrator
   const w = liveWhy(), adm = w.admin && !(S.live && S.live.read_at) ? `<button class="nt warn" data-restart-admin title="${esc(w.text)} Windows asks first.">
     <span class="nt-ico">${NOTICE_SVG.warn}</span><span class="nt-t"><b>Copilot can't read the game</b><span>Click to restart it as administrator</span></span></button>` : "";
-  box.hidden = (!items.length && !up && !adm) || page === "tree";
-  const html = up + adm + items.map((x) => `<a class="nt ${x.kind}" href="#${x.page}"><span class="nt-ico">${NOTICE_SVG[x.kind]}</span>
+  // a newer in-game plugin on GitHub than the one GameHelper runs
+  const pl = S.plugin?.update ? `<a class="nt update" href="${esc(S.plugin.url || "https://github.com/ArponAG/poe2-copilot/releases")}" target="_blank" rel="noopener" title="Your GameHelper plugin is ${esc(S.plugin.version)}. Download the new zip and copy its Copilot folder into GameHelper's Plugins folder.">
+    <span class="nt-ico"><svg viewBox="0 0 20 20"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 15h12"/></svg></span>
+    <span class="nt-t"><b>Plugin ${esc(S.plugin.latest || "")} is out</b><span>Update the GameHelper plugin</span></span></a>` : "";
+  box.hidden = (!items.length && !up && !adm && !pl) || page === "tree";
+  const html = up + adm + pl + items.map((x) => `<a class="nt ${x.kind}" href="#${x.page}"><span class="nt-ico">${NOTICE_SVG[x.kind]}</span>
     <span class="nt-t"><b>${esc(x.text)}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ""}</span></a>`).join("");
   if (html !== drawNotice.last) { box.innerHTML = html; drawNotice.last = html; }  // redraw only on change, so the fade-in plays once
   // a count on each nav link that has something waiting

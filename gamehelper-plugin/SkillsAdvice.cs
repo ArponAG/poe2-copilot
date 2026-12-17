@@ -195,9 +195,10 @@ namespace Copilot
 
                 if (m.LevelTo is int to && row.Level != null)
                 {
+                    // just under the level number, clear of the DPS box to its right
                     var (lMin, lMax) = SkillsPanelFinder.Rect(row.Level);
                     var text = $"to {to}";
-                    var at = new Vector2(lMax.X + 8f + (ImGui.CalcTextSize(text).X / 2f), lMin.Y);
+                    var at = new Vector2((lMin.X + lMax.X) / 2f, lMax.Y + 2f);
                     var size = Tag(draw, at, text, up, null, where);
                     if (m.LevelWhere != null)
                     {
@@ -291,7 +292,8 @@ namespace Copilot
             }
 
             var err = this.feed.Error;
-            if (drawn != null && a != null && groups.Count == 0 && err.Length == 0)
+            var update = a?.PluginUpdate;
+            if (drawn != null && a != null && groups.Count == 0 && err.Length == 0 && update == null)
             {
                 return; // the panel shows it all
             }
@@ -317,6 +319,12 @@ namespace Copilot
                     s.Pos = ImGui.GetWindowPos();
                 }
 
+                // only shows the line, nothing is opened or downloaded
+                if (update != null && update.Latest.Length > 0)
+                {
+                    ImGui.TextColored(WhereColor, $"Plugin update {update.Latest} on GitHub");
+                }
+
                 if (err.Length > 0)
                 {
                     ImGui.TextColored(CopilotCore.Warn, err);
@@ -328,7 +336,10 @@ namespace Copilot
                 }
                 else if (groups.Count == 0)
                 {
-                    ImGui.TextDisabled($"Act {a.Act}: your skills match the guide.");
+                    if (drawn == null)
+                    {
+                        ImGui.TextDisabled($"Act {a.Act}: your skills match the guide.");
+                    }
                 }
                 else
                 {

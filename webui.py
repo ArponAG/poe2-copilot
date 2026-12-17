@@ -319,6 +319,35 @@ class App:
                                       "picked": str(a["act"]) in picks}
         return out
 
+    # ---- the in-game GameHelper plugin: which version talks to us, and the newest one on GitHub
+    def plugin_seen(self, version: str) -> None:
+        self.plugin_version = re.sub(r"[^\d.]", "", version)[:20] or "1.0.0"
+        self.plugin_at = time.time()
+        if time.time() - getattr(self, "plugin_checked", 0) > 6 * 3600:
+            self.plugin_checked = time.time()
+            threading.Thread(target=self._plugin_release, daemon=True).start()
+
+    def _plugin_release(self) -> None:
+        try:
+            r = requests.get("https://api.github.com/repos/ArponAG/poe2-copilot/releases?per_page=20", timeout=20,
+                             headers={"User-Agent": "poe2-copilot", "Accept": "application/vnd.github+json"})
+            r.raise_for_status()
+            rel = next((x for x in r.json() if not x.get("draft") and (x.get("tag_name") or "").startswith("plugin-v")), None)
+            if rel:
+                self.plugin_latest = {"version": rel["tag_name"].removeprefix("plugin-v"), "url": rel.get("html_url")}
+        except Exception:
+            self.plugin_checked = time.time() - 5 * 3600  # try again in an hour
+
+    def plugin_info(self) -> dict | None:
+        """{version, latest, url, update} once the plugin has talked to Copilot in the last day, else None."""
+        v = getattr(self, "plugin_version", None)
+        if not v or time.time() - getattr(self, "plugin_at", 0) > 86400:
+            return None
+        lt = getattr(self, "plugin_latest", None) or {}
+        num = lambda s: tuple(int(x) for x in re.findall(r"\d+", s or "")[:3]) or (0,)
+        return {"version": v, "latest": lt.get("version"), "url": lt.get("url"),
+                "update": bool(lt.get("version")) and num(lt["version"]) > num(v)}
+
     def sup_tiers(self) -> dict:
         """{support: lowest uncut support gem level it's cut from} for every support in the guide."""
         names = {sp for a in self.guide.get("acts", []) for g in a.get("gems") or [] for sp in g.get("supports") or []}
@@ -466,6 +495,7 @@ class App:
                 "ascendancy": asc,
                 "skill_sources": self.skill_sources(),
                 "app_update": {k: self.updater.state.get(k) for k in ("status", "current", "latest")} if self.updater.enabled else None,
+                "plugin": self.plugin_info(),
                 # the act's earlier setup the advice follows at your level ("lvl 1-5"), if any
                 "early_setup": (lambda e: e and {"title": e["title"].strip(), "level_range": e["level_range"]})(
                     stage_for(self.guide, act["act"], level, self.setup_picks().get(str(act["act"])))),
@@ -1636,11 +1666,18 @@ def make_handler(app: App):
                 if path == "/api/tree":
                     act = q.get("act", [""])[0]
                     return self.send_json(app.tree_json(int(act) if act.isdigit() else None))
-                if path == "/api/skills-overlay":
-                    return self.send_json(app.skills_overlay_json())
-                if path == "/api/tree-overlay":
-                    count = q.get("count", [""])[0]
-                    return self.send_json(app.tree_overlay_json(int(count) if count.isdigit() else 10))
+                if path in ("/api/skills-overlay", "/api/tree-overlay"):
+                    # the in-game plugin says its version (plugin 1.0.0 didn't), so Copilot can say when it's old
+                    app.plugin_seen(self.headers.get("X-Copilot-Plugin") or "1.0.0")
+                    if path == "/api/skills-overlay":
+                        out = app.skills_overlay_json()
+                    else:
+                        count = q.get("count", [""])[0]
+                        out = app.tree_overlay_json(int(count) if count.isdigit() else 10)
+                    up = app.plugin_info()
+                    if up and up["update"]:
+                        out = {**out, "plugin_update": {"latest": up["latest"], "url": up["url"]}}
+                    return self.send_json(out)
                 if path == "/api/tree-map":
                     return self.send_json(app.tree_map_json(q.get("cls", [""])[0]))
                 if path == "/api/gap":

@@ -31,6 +31,15 @@ namespace Copilot
         public List<int> Guide = new();
         public int? Start;
         public List<Goal> Goals = new();
+        [JsonProperty("plugin_update")]
+        public PluginUpdate? PluginUpdate;
+    }
+
+    /// <summary>Copilot sends this only when a newer plugin release is out.</summary>
+    public sealed class PluginUpdate
+    {
+        public string Latest = string.Empty;
+        public string? Url;
     }
 
     public sealed class SkillLine
@@ -87,6 +96,8 @@ namespace Copilot
         public int PrepLater;
         public List<SkillGroup> Groups = new();
         public List<SkillMark> Marks = new();
+        [JsonProperty("plugin_update")]
+        public PluginUpdate? PluginUpdate;
     }
 
     /// <summary>
@@ -95,7 +106,10 @@ namespace Copilot
     public sealed class CopilotFeed<T> : IDisposable
         where T : class
     {
-        private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(4) };
+        private static readonly string Version =
+            typeof(CopilotFeed<>).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "1.0.0";
+
+        private readonly HttpClient http = NewClient();
         private readonly CancellationTokenSource stop = new();
         private readonly string endpoint;
         private readonly Func<(string Address, string Query, int Seconds, bool Wanted)> getConfig;
@@ -109,6 +123,14 @@ namespace Copilot
         }
 
         public T? Data { get; private set; }
+
+        private static HttpClient NewClient()
+        {
+            // tells Copilot which plugin version asks, so it can say when a newer release is out
+            var h = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
+            h.DefaultRequestHeaders.Add("X-Copilot-Plugin", Version);
+            return h;
+        }
 
         public string Error { get; private set; } = string.Empty;
 
