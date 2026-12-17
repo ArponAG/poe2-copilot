@@ -181,11 +181,18 @@ function drawSide() {
   $("char-sub").textContent = [S.class, ga && ga !== S.class && `${ga} guide`].filter(Boolean).join(" · ");
   $("level").textContent = S.level ?? "?";
   // your class or ascendancy art in the round frame, and blurred behind the card
-  if (S.portrait && $("char").dataset.pic !== S.portrait) {
-    $("char").dataset.pic = S.portrait;
-    $("char").style.setProperty("--pic", `url("${S.portrait}")`);
+  // a generic figure shows until the art has loaded, and stays if it can't load
+  if ($("char").dataset.pic !== (S.portrait || "")) {
+    const want = S.portrait || "";
+    $("char").dataset.pic = want;
+    $("char").classList.remove("has-pic");
+    $("char").style.removeProperty("--pic");
+    if (want) {
+      const im = new Image();
+      im.onload = () => { if ($("char").dataset.pic !== want) return; $("char").style.setProperty("--pic", `url("${want}")`); $("char").classList.add("has-pic"); };
+      im.src = want;
+    }
   }
-  $("char").classList.toggle("has-pic", !!S.portrait);
   $("zone").textContent = S.zone || "?";
   const lv = levelText(actData(S.game_act));
   $("zone-sub").textContent = `Act ${S.game_act ?? "?"}` + (S.area_level ? ` · area ${S.area_level}` : "");

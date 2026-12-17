@@ -47,6 +47,7 @@ def mark(size: int) -> Image.Image:
 if __name__ == "__main__":
     here = Path(__file__).parent
     big = mark(256)
-    big.save(here / "copilot.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    # classic bitmaps inside the .ico: older Windows icon calls (Chrome downloads, some dialogs) fail on PNG entries
+    big.save(here / "copilot.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)], bitmap_format="bmp")
     mark(64).save(here / "tray.png")
     print(here / "copilot.ico")
