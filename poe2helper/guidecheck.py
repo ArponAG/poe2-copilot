@@ -39,7 +39,8 @@ def compare(saved_acts: list[dict], new_acts: list[dict], new_endgame: dict | No
     for n in sorted(old):
         o, w = old[n], new.get(n)
         if w is None:
-            if new_endgame and titles.get(n) and titles[n] == (new_endgame.get("title") or "").strip():
+            end_titles = {(x.get("title") or "").strip() for x in [new_endgame or {}] + list((new_endgame or {}).get("stages") or [])}
+            if titles.get(n) and titles[n] in end_titles:
                 changes.append(f"act {n} ({titles[n]}) is read as the endgame now")
             else:
                 problems.append(f"act {n} is gone")

@@ -196,20 +196,30 @@ document.addEventListener("click", (e) => {
   drawRoad();
 });
 
-// the guide's other setups for this act, stored but not followed: an earlier stage ("lvl 1-5") or a
-// reference build ("Guy's End of Act 2"). Shown small, so the act's own setup stays the main one.
+// the guide's other tabs for this act: an earlier stage ("lvl 1-5"), another path ("Level 1 - 22 (Maces)")
+// or a reference build ("Guy's End of Act 2"). Copilot follows the one for your level unless you pick one.
 function otherSetups(a) {
   const used = (a.stages || []).find((x) => x.used);
   const rest = (a.stages || []).filter((x) => !x.used && x.skills?.length);
   if (!rest.length) return "";
-  return `<details class="gd-other"><summary>${rest.length === 1 ? "1 other setup" : `${rest.length} other setups`} in the guide for this act</summary>
-    ${rest.map((x) => {
-      const early = x.level_range?.[1] != null && used?.level_range?.[0] != null && x.level_range[1] < used.level_range[0];
-      const kind = early ? "Early setup" : "For reference";
-      const lv = levelText(x);
-      return `<div class="gd-oth"><div class="hint"><b>${kind}</b> · ${esc(x.title.trim())}${lv && !/\d/.test(x.title) ? ` · ${esc(lv)}` : ""}</div>
-        <div class="gd-gems small">${x.skills.map((sk) => `<span class="gd-gem ${ownsGemG(sk) ? "own" : ""}" title="${esc(sk)}">${hexGem(sk, null, "ms")}<i>${esc(sk)}</i></span>`).join("")}</div></div>`;
-    }).join("")}
-    <p class="hint">Copilot follows ${esc((used?.title || "the act's setup").trim())}${used?.level_range && !/\d/.test(used.title) ? ` (${esc(levelText(used))})` : ""}.</p></details>`;
+  const pick = S.setup_picks?.[String(a.act)] || "";
+  const now = S.stage_setups?.[String(a.act)]?.title || (used?.title || "").trim();
+  const row = (x, own) => {
+    const t = x.title.trim(), lv = levelText(x), on = t === now;
+    return `<div class="gd-oth"><div class="hint"><b>${own ? "The act's main tab" : "Other tab"}</b> · ${esc(t)}${lv && !/\d/.test(x.title) ? ` · ${esc(lv)}` : ""}
+        ${on ? `<span class="gd-on">Following</span>` : `<button class="btn ghost sm" data-gd-follow="${a.act}" data-title="${esc(t)}">Follow this</button>`}</div>
+      <div class="gd-gems small">${(x.skills || []).map((sk) => `<span class="gd-gem ${ownsGemG(sk) ? "own" : ""}" title="${esc(sk)}">${hexGem(sk, null, "ms")}<i>${esc(sk)}</i></span>`).join("")}</div></div>`;
+  };
+  return `<details class="gd-other"${pick ? " open" : ""}><summary>${rest.length === 1 ? "1 other tab" : `${rest.length} other tabs`} in the guide for this act</summary>
+    ${used ? row(used, true) : ""}${rest.map((x) => row(x, false)).join("")}
+    <p class="hint">${pick ? `You picked "${esc(pick)}". <button class="btn ghost sm" data-gd-follow="${a.act}" data-title="">Go back to by level</button>`
+      : "Copilot follows the tab for your level."}</p></details>`;
 }
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-gd-follow]");
+  if (!b) return;
+  await post("/api/stage-setup", { act: +b.dataset.gdFollow, title: b.dataset.title || null }).catch(() => ({}));
+  await refresh(true);
+  if (typeof drawActDetail === "function") drawActDetail(gdAct ?? campAct());
+});
 

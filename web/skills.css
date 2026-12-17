@@ -107,6 +107,9 @@
 .sk-tally { display: flex; gap: 6px; flex-wrap: wrap; }
 .sk-tally .sk-t { display: inline-flex; gap: 4px; align-items: baseline; white-space: nowrap; line-height: 1.4; font-size: 12px; padding: 3px 10px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
 .sk-tally .sk-t b { color: var(--text); }
+.sk-tab { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.sk-tab[hidden] { display: none; }
+.sk-tab select { min-width: 170px; }
 .sk-tally .t-ok b { color: var(--good); }
 .sk-tally .t-miss b { color: var(--gem); }
 .sk-tally .t-part b { color: var(--warn); }

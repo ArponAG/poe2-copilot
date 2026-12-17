@@ -124,27 +124,53 @@ if __name__ == "__main__":
     main()
 
 
-def early_stage(guide: dict, act: int, level: int | None) -> dict | None:
-    """The guide's earlier setup for this act when your level is still in it: Fubgun's act 1 follows
-    "lvl 6-14", but at level 3 its "lvl 1-5" setup is the one to play."""
+def _contains(lv, level) -> bool:
+    return bool(lv) and lv[0] is not None and lv[0] <= level and (lv[1] is None or level <= lv[1])
+
+
+def stage_for(guide: dict, act: int, level: int | None, pick: str | None = None) -> dict | None:
+    """The guide's other setup for this act that applies now, or None for the act's own setup.
+    One you picked wins ("Level 1 - 22 (Maces)"). Otherwise your level picks it: Fubgun's act 2 follows
+    "lvl 28-40", but at level 20 its "lvl 15-27" setup is the one to play."""
     a = next((x for x in guide.get("acts", []) if x["act"] == act), None)
-    if not a or not level:
+    if not a or not a.get("stages"):
         return None
-    used = next((s for s in a.get("stages", []) if s.get("used")), None)
-    start = (used or {}).get("level_range", [None])[0] if used and used.get("level_range") else None
-    for s in a.get("stages", []):
-        lv = s.get("level_range")
-        if s.get("used") or not s.get("gems") or not lv or lv[1] is None:
-            continue
-        if level <= lv[1] and (start is None or lv[1] < start):
-            return s
-    return None
+    if pick:
+        hit = next((s for s in a["stages"] if s.get("title", "").strip() == pick.strip()), None)
+        if hit:
+            return None if hit.get("used") else (hit if hit.get("gems") else None)
+    if not level:
+        return None
+    used = next((s for s in a["stages"] if s.get("used")), None)
+    ulv = (used or {}).get("level_range")
+    if _contains(ulv, level):
+        return None
+    fits = [s for s in a["stages"] if not s.get("used") and s.get("gems") and _contains(s.get("level_range"), level)]
+    if fits:
+        # the stage made for these levels: the narrowest, then the latest start
+        return min(fits, key=lambda s: ((s["level_range"][1] or 99) - s["level_range"][0], -s["level_range"][0]))
+    # below every stage's range: the earliest stage that ends before the act's own one starts
+    start = ulv[0] if ulv else None
+    early = [s for s in a["stages"] if not s.get("used") and s.get("gems") and s.get("level_range")
+             and s["level_range"][1] is not None and level <= s["level_range"][1] and (start is None or s["level_range"][1] < start)]
+    return min(early, key=lambda s: s["level_range"][1]) if early else None
 
 
-def guide_for_level(guide: dict, act: int, level: int | None) -> dict:
-    """The guide with this act's setup swapped for its earlier stage while your level is in that stage."""
-    st = early_stage(guide, act, level)
-    if not st:
-        return guide
-    acts = [dict(x, gems=st["gems"], early=st["title"]) if x["act"] == act else x for x in guide["acts"]]
-    return {**guide, "acts": acts}
+def early_stage(guide: dict, act: int, level: int | None) -> dict | None:
+    return stage_for(guide, act, level)
+
+
+def guide_for_level(guide: dict, act: int, level: int | None, picks: dict | None = None) -> dict:
+    """The guide with each act's setup swapped for the stage that applies: the one you picked for any act,
+    and for the act you're in, the one your level is in."""
+    picks = picks or {}
+    acts, changed = [], False
+    for x in guide["acts"]:
+        st = stage_for(guide, x["act"], level if x["act"] == act else None, picks.get(str(x["act"])))
+        if st:
+            x = dict(x, gems=st["gems"], stage=st["title"], early=st["title"],
+                     **({"sections": st["sections"]} if st.get("sections") else {}),
+                     **({"requirements": st["requirements"]} if st.get("requirements") else {}))
+            changed = True
+        acts.append(x)
+    return {**guide, "acts": acts} if changed else guide

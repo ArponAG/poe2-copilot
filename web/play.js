@@ -7,11 +7,8 @@
 // an act with no gems yet is the author's placeholder text, so it counts as empty
 const actSec = (n) => { const s = actData(n)?.sections; return s && !s.draft ? s : null; };
 // the act whose gems apply at act n: act 5's placeholder has none yet, so it uses act 4's
-// while your level is in an act's earlier stage ("lvl 1-5"), that stage's setup is the one to play
-const earlyStage = (n) => n === S?.act && S?.early_setup
-  ? (actData(n)?.stages || []).find((x) => !x.used && x.gems?.length && x.title.trim() === S.early_setup.title) : null;
-const setupData = (n) => earlyStage(n) ? { ...actData(n), gems: earlyStage(n).gems, early: earlyStage(n).title.trim() }
-  : actData(n)?.gems?.length ? actData(n)
+// actData already swaps in the guide tab that applies (your level's stage, or the one you picked)
+const setupData = (n) => actData(n)?.gems?.length ? actData(n)
   : allStages().filter((x) => x.act <= n && x.gems.length).sort((x, y) => y.act - x.act)[0] || actData(n);
 // the newest act at or before n that has this part (act 5 reuses act 4's currency order, say)
 function secUpTo(n, pick) {

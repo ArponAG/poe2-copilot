@@ -47,6 +47,7 @@ $("page-skills").innerHTML = `
         <div class="sk-sec-head">
           <h2 id="sk-setup-title">Your setup</h2>
           <div class="sk-tally" id="sk-tally"></div>
+          <label class="sk-tab" id="sk-tab-wrap" hidden><span>Guide tab</span><select id="sk-tab"></select></label>
           <div class="acts" data-for="skills"></div>
         </div>
         <div class="sk-groups" id="skill-cards"></div>
@@ -490,11 +491,35 @@ function skillListHtml(n, cards) {
   return `<div class="sk-gl">${names.map(row).join("")}</div>`;
 }
 
+// which of the guide's tabs the act follows: by your level, or one you pick (Maces instead of Swords)
+function drawTabPick(n) {
+  const raw = G.steps.acts.find((x) => x.act === n);
+  const tabs = (raw?.stages || []).filter((x) => x.used || x.gems?.length);
+  const wrap = $("sk-tab-wrap"), sel = $("sk-tab");
+  if (!wrap) return;
+  wrap.hidden = tabs.length < 2 || n >= END_ACT;
+  if (wrap.hidden) return;
+  const pick = S.setup_picks?.[String(n)] || "";
+  const opts = [`<option value="">By your level</option>`, ...tabs.map((x) => {
+    const lv = levelText(x);
+    return `<option value="${esc(x.title.trim())}">${esc(x.title.trim())}${lv && !/\d/.test(x.title) ? ` (${esc(lv)})` : ""}</option>`;
+  })].join("");
+  if (sel.dataset.opts !== opts) { sel.innerHTML = opts; sel.dataset.opts = opts; }
+  sel.value = pick;
+  sel.dataset.act = n;
+}
+document.addEventListener("change", async (e) => {
+  if (e.target.id !== "sk-tab") return;
+  await post("/api/stage-setup", { act: +e.target.dataset.act, title: e.target.value || null }).catch(() => ({}));
+  await refresh(true);
+});
+
 function drawSetup(n) {
   const a = actData(n);
+  drawTabPick(n);
   $("sk-setup-title").textContent = n === S.act ? "Your setup" : n >= END_ACT ? `Setup for ${stageName(n).toLowerCase()}` : `Setup for act ${a.act}`;
   const sa = setupData(n); let cards = sa.gems;
-  if (sa.early) $("sk-setup-title").textContent += `, the guide's early setup (${sa.early}) until you level past it`;
+  if (sa.stage) $("sk-setup-title").textContent += sa.stage_picked ? ` · ${sa.stage}` : ` · ${sa.stage} for your level`;
   else if (sa.act !== a.act && cards.length) $("sk-setup-title").textContent += `, using ${stageName(sa.act).toLowerCase().replace(/^act/, "act")}'s skills`;
   const groups = [
     { key: "set1", title: "Weapon set 1", sub: "Your main skills", test: (g) => g.set === "set1" },
@@ -643,7 +668,8 @@ function drawPlay(n) {
 function drawSkills() {
   const n = curAct("skills");
   // a short line on what the page shows; your level and act are already in the sidebar and the act picker
-  $("sk-where").textContent = n === S.stage_auto ? "What to press, what to socket and what to cut next" : `The guide's skills for ${stageName(n).toLowerCase()}`;
+  $("sk-where").textContent = (n === S.stage_auto ? "What to press, what to socket and what to cut next" : `The guide's skills for ${stageName(n).toLowerCase()}`)
+    + (actData(n).stage ? ` · guide tab "${actData(n).stage}"` : "");
   drawBag();
   drawActions();
   drawPlay(n);

@@ -28,7 +28,7 @@ from dotenv import load_dotenv
 from poe2helper.buildcheck import base_class, compare, guide_act_for_level, guide_build
 from poe2helper import granted
 from poe2helper.gap import act_gap
-from poe2helper.guide import GUIDE_DIR, GuideError, available_guides, early_stage, guide_for_level, load_guide
+from poe2helper.guide import GUIDE_DIR, GuideError, available_guides, guide_for_level, load_guide, stage_for
 from poe2helper.logparse import LevelUp, parse_line
 from poe2helper import mobalytics
 from poe2helper import gearscore
@@ -79,9 +79,11 @@ class App:
             self.guide_checks = {}
         self.last_build = json.loads(LAST_BUILD.read_text(encoding="utf-8")) if LAST_BUILD.exists() else None
         try:
-            self.stage_pick = json.loads(UI_SETTINGS.read_text(encoding="utf-8")).get("stage")
+            ui = json.loads(UI_SETTINGS.read_text(encoding="utf-8"))
+            self.stage_pick = ui.get("stage")
+            self.setup_picks_all = ui.get("setups") or {}  # {guide folder: {act: the guide setup you follow}}
         except (OSError, ValueError, AttributeError):
-            self.stage_pick = None
+            self.stage_pick, self.setup_picks_all = None, {}
         self.owned = Owned(DATA / "owned.json", character)
         self.watcher = LogWatcher(log_path, DATA / "state.json", character, on_event=self.on_event)
         self.history = History(log_path, character)
@@ -277,14 +279,44 @@ class App:
         last = self.END_ACT + len(self.end_stages()) - 1
         return pick if pick and 1 <= pick <= last else self.auto_stage()
 
-    def set_stage(self, act: int | None):
-        self.stage_pick = act or None
+    def _save_ui(self):
         try:
             cur = json.loads(UI_SETTINGS.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             cur = {}
         cur["stage"] = self.stage_pick
+        cur["setups"] = self.setup_picks_all
         UI_SETTINGS.write_text(json.dumps(cur), encoding="utf-8")
+
+    def set_stage(self, act: int | None):
+        self.stage_pick = act or None
+        self._save_ui()
+
+    def setup_picks(self) -> dict:
+        """The guide setups you chose to follow in this guide, by act ("1": "Level 1 - 22 (Maces)")."""
+        return (getattr(self, "setup_picks_all", None) or {}).get(self.guide_name) or {}
+
+    def set_setup(self, act: int, title: str | None):
+        """Follow one of the guide's setups for an act; None goes back to picking by your level."""
+        picks = dict(self.setup_picks())
+        if title:
+            picks[str(act)] = title
+        else:
+            picks.pop(str(act), None)
+        self.setup_picks_all = {**(getattr(self, "setup_picks_all", None) or {}), self.guide_name: picks}
+        self._save_ui()
+
+    def stage_setups(self) -> dict:
+        """The act setups Copilot follows instead of the act's own, by act: your picks, and for the act
+        you're in, the stage your level is in."""
+        level, game_act = self.watcher.state.get("level"), self.progress.act_data()["act"]
+        picks, out = self.setup_picks(), {}
+        for a in self.guide.get("acts", []):
+            st = stage_for(self.guide, a["act"], level if a["act"] == game_act else None, picks.get(str(a["act"])))
+            if st:
+                out[str(a["act"])] = {"title": st["title"].strip(), "level_range": st.get("level_range"),
+                                      "picked": str(a["act"]) in picks}
+        return out
 
     def level_guide(self, act: int | None = None) -> dict:
         """The guide as it applies at your level: an act's earlier stage while you're still in its levels.
@@ -292,7 +324,7 @@ class App:
         act = act or self.stage()
         if act >= self.END_ACT:
             return {**self.guide, "acts": self.guide["acts"] + self.end_stages()}
-        return guide_for_level(self.guide, act, self.watcher.state.get("level"))
+        return guide_for_level(self.guide, self.progress.act_data()["act"], self.watcher.state.get("level"), self.setup_picks())
 
     def gap(self, act: int | None = None) -> dict:
         with self.lock:
@@ -399,7 +431,10 @@ class App:
                 "app_update": {k: self.updater.state.get(k) for k in ("status", "current", "latest")} if self.updater.enabled else None,
                 # the act's earlier setup the advice follows at your level ("lvl 1-5"), if any
                 "early_setup": (lambda e: e and {"title": e["title"].strip(), "level_range": e["level_range"]})(
-                    early_stage(self.guide, act["act"], level)),
+                    stage_for(self.guide, act["act"], level, self.setup_picks().get(str(act["act"])))),
+                # every act whose setup comes from another of the guide's tabs, and the ones you picked
+                "stage_setups": self.stage_setups(),
+                "setup_picks": self.setup_picks(),
                 "level": level,
                 "zone": st.get("zone"),
                 "area_id": st.get("area_id"),
@@ -570,7 +605,7 @@ class App:
                               "pick": info.get("order", []).index(n["name"]) + 1 if n["name"] in info.get("order", []) else None,
                               "candidate": n["name"] in info.get("candidates", []), "why": why.get(n["name"])})
         nodes.sort(key=lambda x: (x["pick"] is None, x["pick"] or 0, not x["candidate"], x["name"]))
-        banner = f"classes/header/{g.get('class', '').lower()}-{asc.lower()}.jpg" if asc else None
+        banner = f"classes/header/{g.get('class', '').lower()}-{asc.lower().replace(' ', '-')}.jpg" if asc else None
         return {"class": g.get("class"), "ascendancy": asc, "banner": banner, "nodes": nodes,
                 "note": info.get("note"), "quest_rewards": self.guide.get("quest_rewards", [])}
 
@@ -1464,6 +1499,10 @@ def make_handler(app: App):
                     with app.lock:
                         app.set_stage(body.get("act"))
                     return self.send_json({"ok": True, "act": app.stage()})
+                if self.path == "/api/stage-setup":  # follow one of the guide's setups for an act; null picks by level
+                    with app.lock:
+                        app.set_setup(int(body.get("act") or 0), body.get("title"))
+                    return self.send_json({"ok": True, "picks": app.setup_picks()})
                 if self.path == "/api/restart-admin":
                     ok = restart_as_admin()
                     if ok:  # the new copy takes over once this one is gone

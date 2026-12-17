@@ -159,11 +159,30 @@ drawSound();
 // the guide's endgame stages ("Endgame", "Late Endgame") act like acts 7, 8... on the Skills page
 const END_ACT = 7;
 const endStages = () => (G.steps.endgame?.stages || []).map((x, i) => ({ ...x, act: END_ACT + i, zones: [], steps: [], endgame: true }));
-const allStages = () => [...G.steps.acts, ...endStages()];
-const actData = (n) => G.steps.acts.find((a) => a.act === n) || endStages().find((a) => a.act === n) || G.steps.acts[0];
+// an act can follow another of the guide's tabs: the one your level is in ("lvl 15-27" before "lvl 28-40")
+// or one you picked ("Level 1 - 22 (Maces)"). The server says which in S.stage_setups.
+const stageOf = (a) => {
+  const s = a && S?.stage_setups?.[String(a.act)];
+  return s ? (a.stages || []).find((x) => !x.used && x.gems?.length && x.title.trim() === s.title) || null : null;
+};
+const withStage = (a) => {
+  const st = stageOf(a);
+  if (!st) return a;
+  return { ...a, gems: st.gems, sections: st.sections || a.sections, requirements: st.requirements || a.requirements,
+    notes: st.notes?.length ? st.notes : a.notes, stage: st.title.trim(), early: st.title.trim(),
+    stage_picked: !!S.stage_setups[String(a.act)].picked };
+};
+const allStages = () => [...G.steps.acts.map(withStage), ...endStages()];
+const actData = (n) => withStage(G.steps.acts.find((a) => a.act === n)) || endStages().find((a) => a.act === n) || withStage(G.steps.acts[0]);
 const stageName = (n) => n >= END_ACT ? calmTitle(actData(n).title) : `Act ${n}`;
 const calmTitle = (t) => (t || "").toLowerCase().replace(/^./, (c) => c.toUpperCase());
-const actAssets = (n) => G.assets?.acts?.find((a) => a.act === n) || {};
+const actAssets = (n) => {
+  const base = G.assets?.acts?.find((a) => a.act === n) || {};
+  const st = stageOf(G.steps.acts.find((a) => a.act === n));
+  if (!st) return base;
+  return { ...base, ...(st.equipment && Object.keys(st.equipment).length ? { equipment: { ...st.equipment, ...(base.equipment?.weaponSet2 ? { weaponSet2: base.equipment.weaponSet2 } : {}) } } : {}),
+    ...(st.gem_order?.length ? { gem_order: st.gem_order } : {}) };
+};
 const actTitle = (n) => actData(n).title;
 const zoneName = (id) => { for (const a of G.steps.acts) { const z = a.zones.find((z) => z.area_id === id); if (z) return z.name; } return id; };
 function stepFor(skill) {

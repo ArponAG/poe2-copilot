@@ -284,9 +284,15 @@ def _act_levels() -> dict:
 
 ACT_LEVELS = _act_levels()
 _ACTS_RE = re.compile(r"\bacts?\s*(\d+)((?:\s*(?:,|&|and|-|–|to)\s*\d+)*)", re.I)
-_RANGE_RE = re.compile(r"(\d+)\s*\+?\s*(?:-|–|to)\s*(\d+)\s*\+?")
+_RANGE_RE = re.compile(r"~?(\d+)\s*\+?\s*(?:-|–|~|to)\s*~?(\d+)\s*\+?")  # "22~40", "~40-50"
 _ASHORT_RE = re.compile(r"\bA(\d{1,2})(?:\s*(?:-|–)\s*A?(\d{1,2}))?\b")  # "A1", "A4-6": short act names
-_ENDGAME_RE = re.compile(r"\b(maps?|mapping|endgame|end game|atlas|pinnacle|t\d+)\b", re.I)
+_ENDGAME_RE = re.compile(r"\b(maps?|mapping|endgame|end game|atlas|pinnacle|t\d+|uber|day\s*\d|post[- ]campaign|"
+                         r"campaign end|end of (?:the )?campaign|after (?:the )?campaign|early ?game|mid ?game|late ?game)\b", re.I)
+_BEYOND_RE = re.compile(r"(?:\band|&)\s*beyond\b|\bonwards?\b|(?:-|–|to)\s*end ?game\b", re.I)
+_LATER_RE = re.compile(r"\b(?:later|remaining|rest of the|final) acts?\b|\binterludes?\b", re.I)
+_LEVELING_RE = re.compile(r"\b(level(?:l)?ing|campaign|league start)\b", re.I)
+# selectors the app never follows on its own: shopping lists, old versions, twink and bonus setups
+_SKIP_RE = re.compile(r"\b(buy ?list|legacy|ignore|outdated|old version|twink|bonus|deprecated|archived?)\b", re.I)
 
 
 def variant_acts(title: str) -> list[int]:
@@ -315,12 +321,17 @@ def variant_levels(title: str, notes: list[str]) -> list | None:
     high is None for an open end."""
     def read(text, need_word):
         text = _ASHORT_RE.sub(" ", _ACTS_RE.sub(" ", text or ""))  # "Act 4 - 6" and "A4-6" are acts, not levels
+        text = re.sub(r"\b(?:t|tier)\s*\d+(?:\s*[-–]\s*\d+)?\+?", " ", text, flags=re.I)  # map tiers: "T15+", "T 1-10"
         if need_word and not re.search(r"\b(level|lvl|lv)\b", text, re.I):
             return None
         m = _RANGE_RE.search(text)
         if m:
             return [int(m[1]), int(m[2])]
-        m = re.search(r"\b(?:level|lvl|lv)\.?\s*(\d+)\s*(\+)?", text, re.I)
+        if not need_word:  # titles only: "41-Maps", "23+ Unarmed"
+            m = re.search(r"(?<![\w.])(\d{1,2})\s*(?:\+|(?:-|–|to)\s*maps?\b)", text, re.I)
+            if m and not re.search(r"\bday\s*" + m[1], text, re.I):
+                return [int(m[1]), None]
+        m = re.search(r"\b(?:levels?|lvl|lv)\.?\s*~?(\d+)\s*(\+)?", text, re.I)
         return [int(m[1]), None] if m else None
     return read(title, False) or next((r for ln in (notes or [])[:3] if (r := read(ln, True))), None)
 
@@ -359,7 +370,26 @@ def parse(payload: dict, known_extra=None) -> dict:
     known |= set(known_extra or [])
 
     acts, seen_endgame = [], False
-    for i, v in enumerate((doc.get("data") or {}).get("buildVariants", {}).get("values", [])):
+    values = (doc.get("data") or {}).get("buildVariants", {}).get("values", [])
+    # which selectors name the campaign (an act, campaign levels, "Leveling"), so a selector that names
+    # nothing ("Early", "BV Swap") can be placed by where it sits: after the campaign ones it's the endgame
+    def _camp_info(v):
+        t = titles.get(v.get("id"), {}).get("title") or ""
+        tl = variant_levels(t, [])
+        return bool(variant_acts(t)) or bool(tl and tl[0] < ACT_LEVELS[6][1] and not _ENDGAME_RE.search(t)) \
+            or bool(_LEVELING_RE.search(t) and not _ENDGAME_RE.search(t))
+    camp_at = [i for i, v in enumerate(values) if _camp_info(v)]
+    # where each campaign selector starts, so "Level 22 Nova" ends where the next one ("Level 27 Nova") begins
+    starts = set()
+    for v in values:
+        t = titles.get(v.get("id"), {}).get("title") or ""
+        if variant_acts(t):
+            starts.add(ACT_LEVELS.get(variant_acts(t)[0], (None,))[0])
+        elif (tl := variant_levels(t, [])) and tl[0] <= ACT_LEVELS[6][1]:
+            starts.add(tl[0])
+    starts.discard(None)
+    last_act = 0
+    for i, v in enumerate(values):
         cv = titles.get(v.get("id"), {})
         title = cv.get("title") or f"Variant {i + 1}"
         notes = clean_lines(rich_text(((cv.get("description") or {}).get("value") or {}).get("root")))
@@ -367,23 +397,43 @@ def parse(payload: dict, known_extra=None) -> dict:
         # maps or for levels past the campaign is the endgame, kept apart from the acts.
         lv, guess = variant_levels(title, notes), False
         covers = variant_acts(title)
+        if covers and _BEYOND_RE.search(title):
+            covers = list(range(covers[0], max(ACT_LEVELS) + 1))  # "ACT 4 & Beyond", "ACT 4 - Endgame"
+        elif not covers and _LATER_RE.search(title) and last_act < max(ACT_LEVELS):
+            covers = list(range(last_act + 1, max(ACT_LEVELS) + 1))  # "Later Acts", "Interludes"
+        tl0 = variant_levels(title, [])
+        if not covers and tl0 and tl0[1] is None and tl0[0] <= ACT_LEVELS[6][1]:
+            nxt = [x for x in starts if x > tl0[0]]
+            if nxt:
+                lv = [tl0[0], min(nxt) - 1]
         # a selector after the maps one is a later endgame stage too ("Earlygame Maps", then "Autobomber Swap")
         # a title that names campaign levels ("Lvl 23-46") is a campaign stage, even after an "Endgame" selector
         title_lv = variant_levels(title, [])
-        in_campaign = bool(title_lv and title_lv[0] <= ACT_LEVELS[6][1])
+        # "Level 23 - Maps" is a campaign stage; "Cyclone Early Endgame (Level 65 - 85)" isn't
+        in_campaign = bool(title_lv and (title_lv[0] < ACT_LEVELS[6][1] or not _ENDGAME_RE.search(title)) and title_lv[0] <= ACT_LEVELS[6][1])
+        skip = bool(_SKIP_RE.search(title))
         endgame = not covers and not in_campaign and (bool(_ENDGAME_RE.search(title)) or bool(lv and lv[0] > ACT_LEVELS[6][1]) or seen_endgame)
-        seen_endgame = seen_endgame or endgame
+        if not covers and not in_campaign and not endgame and not lv:
+            if _LEVELING_RE.search(title):
+                covers = list(ACT_LEVELS)  # "Leveling", "Campaign Variant": the whole campaign
+            elif not camp_at or i > camp_at[-1]:
+                endgame = True  # "Early", "Day1", "BV Swap": after the campaign, or a guide with no campaign tabs
+            else:
+                skip = True  # a selector among the campaign ones that names nothing ("Live Version")
+        seen_endgame = seen_endgame or (endgame and not skip)
         if covers and not variant_levels(title, []):
             # levels from the author's text only count when they fit the acts the title names:
             # "swap to traps at level 7" in an "Act 2" selector isn't act 2's levels
             alo, ahi = ACT_LEVELS.get(covers[0], (0, 99))
             if not (lv and alo - 3 <= lv[0] <= ahi):
                 lv, guess = [alo, ACT_LEVELS.get(covers[-1], (0, ahi))[1]], True
-        if not covers and not endgame:
-            covers = _acts_for_levels(lv) if lv else [i + 1]
+        if not covers and not endgame and not skip:
+            covers = _acts_for_levels(lv) if lv else [1]
             if not lv and covers[0] in ACT_LEVELS:
                 lv, guess = list(ACT_LEVELS[covers[0]]), True
         act = covers[0] if covers else 0
+        if covers and not endgame and not skip:
+            last_act = max(last_act, covers[-1])
         # the act's own widget texts, found by the ids the act lists
         wt = {"Equipment": [], "SkillGems": [], "PassiveTree": []}
         for wid in cv.get("childrenIds") or []:
@@ -440,7 +490,9 @@ def parse(payload: dict, known_extra=None) -> dict:
         # the gem attributes this act's setup needs, and the ascendancy nodes in the author's order
         req = {k: v_ for k, v_ in (sg.get("gemRequirements") or {}).items() if v_}
         asc_order = [x.get("name") for x in ((v.get("passiveTree") or {}).get("ascendancyTree") or {}).get("priorityList") or [] if x.get("name")]
-        acts.append({"act": act, "covers": covers, "endgame": endgame, "order": i, "title": title,
+        if skip:
+            covers, endgame = [], False
+        acts.append({"act": act, "covers": covers, "endgame": endgame, "skip": skip, "order": i, "title": title,
                      "requirements": req, "ascendancy_order": asc_order, "level_range": lv, "level_guess": guess,
                      "has_text": bool(notes or any(wt.values())), "notes": notes, "gems": gems, "gem_order": order, "equipment": eq,
                      "tree": {"nodes": nodes, "named": named, "attribute_nodes": attrs} if nodes else None,
@@ -605,7 +657,19 @@ def pick_acts(recs: list[dict]) -> tuple[list[dict], dict | None, list[dict]]:
     same act. A selector for several acts ("Level 14-51 (Act 2, 3, 4)") is used for each of them, with each
     act's own share of its levels; a placeholder with no gems keeps only its first act."""
     import copy
-    camp = [r for r in recs if not r["endgame"]]
+    # Early stages first, then mid, then plain "Endgame", then late and uber ones.
+    def stage_key(r):
+        t = r["title"]
+        rank = 0 if re.search(r"\bearly", t, re.I) and not re.search(r"\bearly[- /]*(?:to[- ]*)?mid", t, re.I) else \
+            3 if re.search(r"\b(late|uber|min[- /]?max)", t, re.I) else 1 if re.search(r"\bmid", t, re.I) else 2
+        return (rank, r["order"])
+    camp = [r for r in recs if not r["endgame"] and r["covers"]]
+    if not camp:
+        # a guide with no campaign tabs ("Early", "Midgame", "Endgame"): its earliest setup stands in for the campaign
+        first = min((r for r in recs if r["gems"] and not r.get("skip")), key=stage_key, default=None)
+        if first:
+            first = dict(first, covers=list(ACT_LEVELS), endgame=False, level_range=[1, None], level_guess=True)
+            camp = [first]
     for r in camp:
         if not r["gems"]:
             r["covers"] = r["covers"][:1]
@@ -643,14 +707,17 @@ def pick_acts(recs: list[dict]) -> tuple[list[dict], dict | None, list[dict]]:
             lv = [min(x[0] for x in own), None if any(x[1] is None for x in own) else max(x[1] for x in own)]
         a["level_range"] = lv
         if len(cands) > 1:
-            a["stages"] = [{"title": r["title"], "level_range": r["level_range"], "used": r is best,
+            # every selector for the act with its full setup, so the app can follow the one that fits
+            # your level ("lvl 15-27" before "lvl 28-40") or the one you pick ("Level 1 - 22 (Maces)")
+            a["stages"] = [{"title": r["title"].strip(), "level_range": r["level_range"], "used": r is best,
                             "skills": [g["skill"] for g in r["gems"]],
-                            # an earlier stage's full setup, so the advice can follow it at those levels
-                            **({"gems": r["gems"]} if r is not best else {})} for r in cands]
+                            **({"gems": r["gems"], "equipment": r["equipment"], "gem_order": r["gem_order"],
+                                "requirements": r["requirements"], "notes": r["notes"],
+                                "sections": r["sections"]} if r is not best else {})}
+                           for r in sorted(cands, key=lambda r: ((r["level_range"] or [99])[0], r["order"]))]
         out.append(a)
-    ends = [r for r in recs if r["endgame"]]
-    # the main endgame setup: the last endgame stage that has gems (not an empty "My Character" tab)
-    stage_key = lambda r: (0 if re.search(r"\bearly\b", r["title"], re.I) else 2 if re.search(r"\blate\b", r["title"], re.I) else 1, r["order"])
+    ends = [r for r in recs if r["endgame"] and not r.get("skip")]
+    # the main endgame setup: the last endgame stage that has gems (not an empty "My Character" tab).
     with_gems = sorted([r for r in ends if r["gems"]], key=stage_key)
     endgame = copy.deepcopy((with_gems or ends)[-1]) if ends else None
     if endgame:
@@ -661,9 +728,10 @@ def pick_acts(recs: list[dict]) -> tuple[list[dict], dict | None, list[dict]]:
     stages.sort(key=stage_key)
     used.update(r["order"] for r in stages)
     extra = [{"title": r["title"], "acts": r["covers"], "level_range": r["level_range"],
-              "skills": [g["skill"] for g in r["gems"]]} for r in recs if r["order"] not in used]
+              "skills": [g["skill"] for g in r["gems"]]} for r in recs
+             if r["order"] not in used and not any(r["order"] == c["order"] for c in camp)]
     for r in out + ([endgame] if endgame else []) + stages:
-        for k in ("covers", "endgame", "order", "has_text", "level_guess"):
+        for k in ("covers", "endgame", "order", "has_text", "level_guess", "skip"):
             r.pop(k, None)
     if endgame:
         endgame["stages"] = stages
@@ -902,9 +970,12 @@ def apply(folder: Path, new: dict, payload: dict) -> None:
             asc["candidates"] = alts  # the author's own alternatives; older hand-written guesses go
             asc["note"] = f"The order from the guide's act {a['act']} notes." + (f" {', '.join(alts)} is the author's other option." if alts else "")
             break
-    steps["acts"] = [acts[k] for k in sorted(acts)]
-    tree["acts"] = [tacts[k] for k in sorted(tacts)]
-    assets["acts"] = [aacts[k] for k in sorted(aacts)]
+    # an "act 7" or later from an older reading of the guide is gone: the campaign has six acts
+    now = {a["act"] for a in new["acts"]}
+    keep = lambda k: k <= max(ACT_LEVELS) or k in now
+    steps["acts"] = [acts[k] for k in sorted(acts) if keep(k)]
+    tree["acts"] = [tacts[k] for k in sorted(tacts) if keep(k)]
+    assets["acts"] = [aacts[k] for k in sorted(aacts) if keep(k)]
     for p, data in (("steps.json", steps), ("tree.json", tree), ("assets.json", assets)):
         (folder / p).write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
     (folder / "source.json").write_text(json.dumps(payload), encoding="utf-8")

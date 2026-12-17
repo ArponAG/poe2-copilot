@@ -540,7 +540,7 @@ def _gear(eq_secs, known):
                 cur = _new_slot(inline[0], inline[1])
                 out["slots"].append(cur)
                 _add(cur, inline[2])
-            elif len(t) <= 24 and not re.search(r"[:(.]", t) and _slot_of(t.split()[0]):  # "Amulet" on its own line
+            elif len(t) <= 24 and not re.search(r"[:(.]", t) and t.split() and _slot_of(t.split()[0]):  # "Amulet" on its own line
                 cur = _new_slot(_slot_of(t), t)
                 out["slots"].append(cur)
             elif cur and cur["slot"] == "Daggers (x2)" and (lb := LEVEL_BASE.match(t)):

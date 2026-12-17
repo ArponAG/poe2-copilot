@@ -138,6 +138,8 @@
 .gd-other { margin-top: 12px; font-size: 13px; }
 .gd-other summary { cursor: pointer; color: var(--muted); }
 .gd-oth { margin-top: 8px; }
+.gd-oth .hint { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gd-on { font-size: 11px; color: var(--good); }
 .gd-gems.small .gd-gem i { font-size: 11px; }
 .gd-gems.small .ms-hex { transform: scale(.85); }
 .gd-steps li.other { opacity: .55; }

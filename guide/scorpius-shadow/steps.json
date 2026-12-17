@@ -200,8 +200,9 @@
      "id": "a1-auto-shrapnel-trap",
      "kind": "gem",
      "gem": "Shrapnel Trap",
-     "text": "Get Shrapnel Trap. The guide uses it from act 1",
-     "short": "Get Shrapnel Trap"
+     "item": "Trap",
+     "text": "Equip a trap to get Shrapnel Trap. The guide uses it from act 1",
+     "short": "Equip a trap"
     }
    ],
    "gems": [
