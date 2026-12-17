@@ -38,6 +38,22 @@ def name_of(name: str) -> str | None:
     return _by_lower().get((name or "").strip().lower())
 
 
+def known_name(name: str) -> str:
+    """A skill name from the game as the data spells it. A weapon-specific variant the data doesn't list
+    ("Parry Sword Two Hand", from the id ParrySwordTwoHand) falls back to its longest known start ("Parry")."""
+    if not name:
+        return name
+    exact = name_of(name)
+    if exact:
+        return exact
+    words = name.split()
+    for n in range(len(words) - 1, 0, -1):
+        hit = name_of(" ".join(words[:n]))
+        if hit:
+            return hit
+    return name
+
+
 def skill(name: str) -> dict | None:
     """The bundled entry for a skill or support: kind, type, tags, attrs, levels, desc."""
     n = name_of(name)

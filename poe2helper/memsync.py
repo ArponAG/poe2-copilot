@@ -273,6 +273,11 @@ class MemSync:
             if start and start not in b.nodes:
                 b.nodes.append(start)
             gems = g.gems()
+            # weapon-specific skill ids the data doesn't list get their usual name ("Parry Sword Two Hand" -> "Parry")
+            from poe2helper.gamedata import known_name
+            for x in gems:
+                x["name"] = known_name(x["name"])
+                x["supports"] = [known_name(sp) for sp in x.get("supports") or []]
             if not self.verified:
                 bad = self._check(player, gems)
                 if bad:

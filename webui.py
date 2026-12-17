@@ -235,7 +235,9 @@ class App:
             s = gamedata.skill(name)
             if s:
                 info[name] = {k: s[k] for k in ("kind", "type", "tags", "desc", "supports", "weapons") if s.get(k)}
-        return {"folder": self.guide_name, "steps": self.guide, "assets": assets, "tree": read("tree.json")}
+        # every skill and support Copilot knows, name -> icon: the page falls back to it for anything the guide lacks
+        icons = {n: v["icon"] for n, v in gamedata.data().get("skills", {}).items() if v.get("icon")}
+        return {"folder": self.guide_name, "steps": self.guide, "assets": assets, "tree": read("tree.json"), "icons": icons}
 
     def add_alert(self, kind: str, text: str):
         self.alert_id += 1

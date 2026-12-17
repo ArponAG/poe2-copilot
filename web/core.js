@@ -31,9 +31,11 @@ document.addEventListener("error", (e) => {
 function pairArt(skill, support, cls = "") {
   return `<span class="pair ${cls}" title="${esc(support)} in ${esc(skill)}"><span class="pair-sk">${img(skillArt(skill) || gemArt(skill), skill, "gemph")}</span><span class="pair-sup">${img(supportArt(support), support, "gemph")}</span></span>`;
 }
-const skillArt = (name) => G?.assets?.skills?.[name]?.icon;
-const gemArt = (name) => G?.assets?.skills?.[name]?.gem_icon;
-const supportArt = (name) => G?.assets?.supports?.[name];
+// the guide's own art first, then every skill and support Copilot ships with (G.icons)
+const iconFor = (name) => G?.icons?.[name] || (G?.iconsLower || (G && (G.iconsLower = Object.fromEntries(Object.entries(G.icons || {}).map(([k, v]) => [k.toLowerCase(), v])))))?.[(name || "").toLowerCase()];
+const skillArt = (name) => G?.assets?.skills?.[name]?.icon || iconFor(name);
+const gemArt = (name) => G?.assets?.skills?.[name]?.gem_icon || iconFor(name);
+const supportArt = (name) => G?.assets?.supports?.[name] || iconFor(name);
 const KIND_SVG = {
   gem: '<svg viewBox="0 0 20 20"><path d="M10 2l6 4v8l-6 4-6-4V6z"/></svg>',
   gear: '<svg viewBox="0 0 20 20"><path d="M4 16L14 6m-2-3l5 5-2 2-5-5zM3 17l2-1 1-2-1-1-2 1z"/></svg>',
