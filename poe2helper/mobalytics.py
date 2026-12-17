@@ -349,7 +349,10 @@ def parse(payload: dict, known_extra=None) -> dict:
         lv, guess = variant_levels(title, notes), False
         covers = variant_acts(title)
         # a selector after the maps one is a later endgame stage too ("Earlygame Maps", then "Autobomber Swap")
-        endgame = not covers and (bool(_ENDGAME_RE.search(title)) or bool(lv and lv[0] > ACT_LEVELS[6][1]) or seen_endgame)
+        # a title that names campaign levels ("Lvl 23-46") is a campaign stage, even after an "Endgame" selector
+        title_lv = variant_levels(title, [])
+        in_campaign = bool(title_lv and title_lv[0] <= ACT_LEVELS[6][1])
+        endgame = not covers and not in_campaign and (bool(_ENDGAME_RE.search(title)) or bool(lv and lv[0] > ACT_LEVELS[6][1]) or seen_endgame)
         seen_endgame = seen_endgame or endgame
         if covers and not variant_levels(title, []):
             # levels from the author's text only count when they fit the acts the title names:
@@ -627,11 +630,16 @@ def pick_acts(recs: list[dict]) -> tuple[list[dict], dict | None, list[dict]]:
                             **({"gems": r["gems"]} if r is not best else {})} for r in cands]
         out.append(a)
     ends = [r for r in recs if r["endgame"]]
-    endgame = copy.deepcopy(ends[-1]) if ends else None
+    # the main endgame setup: the last endgame stage that has gems (not an empty "My Character" tab)
+    stage_key = lambda r: (0 if re.search(r"\bearly\b", r["title"], re.I) else 2 if re.search(r"\blate\b", r["title"], re.I) else 1, r["order"])
+    with_gems = sorted([r for r in ends if r["gems"]], key=stage_key)
+    endgame = copy.deepcopy((with_gems or ends)[-1]) if ends else None
     if endgame:
         used.add(endgame["order"])
     # every endgame stage in order ("Endgame", "Late Endgame"), each with its own setup
     stages = [copy.deepcopy(r) for r in ends if r["gems"]]
+    # early stages first, late ones last, whatever order the author put the selectors in
+    stages.sort(key=stage_key)
     used.update(r["order"] for r in stages)
     extra = [{"title": r["title"], "acts": r["covers"], "level_range": r["level_range"],
               "skills": [g["skill"] for g in r["gems"]]} for r in recs if r["order"] not in used]

@@ -586,6 +586,10 @@ class App:
         else:
             payload = json.loads(raw) if isinstance(raw, str) else raw
             new = mobalytics.parse(payload)
+        # a guide Copilot can't find any acts in would break every page: say so instead of saving it
+        if not new.get("acts"):
+            raise ValueError("Copilot couldn't find any acts or levels in this guide, so it can't follow it yet. "
+                             "Try another guide, or report the link so it can be supported.")
         target = None
         for name in available_guides():
             try:
