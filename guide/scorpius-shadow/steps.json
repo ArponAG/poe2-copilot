@@ -5,7 +5,7 @@
   "url": "https://mobalytics.gg/poe-2/builds/scorpius-shadow-league-starter",
   "class": "Shadow",
   "ascendancy": "Assassin",
-  "guide_updated_at": "2026-12-16T21:18:32Z",
+  "guide_updated_at": "2026-12-17T09:58:50Z",
   "copied_on": "2026-12-17",
   "status_note": "The author updates the guide live through launch. Act 5 and 6 are empty, the tree is not final, and quest rewards are not picked yet.",
   "loot_filter": "https://www.pathofexile.com/account/view-profile/Scorpius-4591/item-filters"
@@ -854,7 +854,7 @@
      "supports": [
       "Brutality II",
       "Vampirism",
-      "Rapid Attacks I",
+      "Rapid Attacks II",
       "Heavy Swing"
      ]
     },
@@ -873,7 +873,7 @@
      "supports": [
       "Concentrated Area",
       "Crescendo II",
-      "Rapid Attacks I"
+      "Rapid Attacks II"
      ]
     },
     {
@@ -1519,7 +1519,7 @@
   "gems": [
    {
     "skill": "Shroud",
-    "set": null,
+    "set": "set1",
     "level": 19,
     "supports": [
      "Conceal",
@@ -1531,7 +1531,7 @@
    },
    {
     "skill": "Blade of Night",
-    "set": null,
+    "set": "set1",
     "level": 19,
     "supports": [
      "Brutality II",
@@ -1543,7 +1543,7 @@
    },
    {
     "skill": "Shadow Assault",
-    "set": null,
+    "set": "set1",
     "level": 19,
     "supports": [
      "Rapid Attacks II",
@@ -1555,7 +1555,7 @@
    },
    {
     "skill": "Bloodstalker",
-    "set": null,
+    "set": "set1",
     "level": 19,
     "supports": [
      "Conceal",
@@ -1567,7 +1567,7 @@
    },
    {
     "skill": "Nightmare",
-    "set": null,
+    "set": "set2",
     "level": 19,
     "supports": [
      "Rapid Attacks II",
@@ -1578,7 +1578,7 @@
    },
    {
     "skill": "Eclipse",
-    "set": null,
+    "set": "set1",
     "level": 19,
     "supports": [
      "Glorious Carnage",
@@ -1615,8 +1615,7 @@
    "First Blood",
    "Prospero's Blade",
    "Reaper's Touch",
-   "Soul Collector",
-   "Dark Fortune"
+   "Soul Collector"
   ],
   "sections": {
    "entering": [
@@ -1670,11 +1669,11 @@
    },
    "skill_notes": {
     "Shroud": "Shroud gets Conceal for extra Darkness, Beguiling Shades + Resilient Shades II to help our shades survive longer and our stealth detection, Cooldown Recovery II to help with that awkward moment when you cant stealth.",
+    "Bloodstalker": "Bloodstalker is our 2nd stealth ability which we rotate between Shroud. This not only gets us stealthed up but also markes a target, deals more dmg and heals up. Its great for both bossing and maps due to resets of Ambush. And for those reason we use almost the same supports as Shroud",
     "Blade of Night": "Blade of Night is our main clearing ability for maps so we stack it with as much damage as we can to one tap them all while in stealth.",
     "Shadow Assault": "Shadow Assault is our main bossing ability which creates shades and deals damage so we need it to deal as much damage as possible and be as fast as possible.",
     "Nightmare": "Nightmare is the ability that empowers our shades and the one that causes them to Impale, therefore we need the support Impale. This ability is mainly for bossing once you have your shades up. This ability will break your stealth when the shades hit monsters, so in maps, you should try to use it if needed ONLY while you're in Eclipse state.",
     "Eclipse": "Eclipse this is our BIG ultimate ability. We use this on bosses and in maps. When your Glory reaches max you will be able to use it, to enter a state of stealth which depletes your Darkness stored to deal more damage and ambush everything. We currently have 90% uptime due to Glory Generation items like Rune of Renown and Darkness builders like Dark Fortune and Grim Bargain. However, if you're comfortable with the 1-2-3-1-2 rotation of stealthing in maps, then go for Soul Collector instead of Dark Fortune.",
-    "Bloodstalker": "Bloodstalker is our 2nd stealth ability which we rotate between Shroud. This not only gets us stealthed up but also markes a target, deals more dmg and heals up. Its great for both bossing and maps due to resets of Ambush. And for those reason we use almost the same supports as Shroud",
     "Jagged Edge": "Jagged Edge even though it might feel underwhelming, with time, this will actually add pretty decent PHYS damage to our build. It stacks shards which stack PHYS damage and when you Quality it up with Gemcutter's Prism it will increase its stacks.",
     "Grim Bargain": "Grim Bargain a very important aura for generating Darkness which helps us with Eclipse",
     "Cloak of Darkness": "Cloak of Darkness is easily the best defense for our build but requires an additional 60 spirit."
@@ -1837,8 +1836,8 @@
       "alt": false
      },
      {
-      "name": "Dark Fortune",
-      "why": "This is what helps us sustain Eclipse to 99% however I would prefer having Soul Collector since we are spaming our Stealth abilities and Eclipse will still be up very often.",
+      "name": "OPTIONAL",
+      "why": "(If you're not doing JUICED DENSED Maps)",
       "alt": false
      }
     ],
@@ -1847,6 +1846,7 @@
      "The priority of Nodes is no longer an important aspect of the tree since you should be closer to level 90 and have almost all nodes within this tree.",
      "However, we setup our Weapon Sets accordinly and have Nightmare on weapon set II and all other abilities on weapon set I. Auras can stay on both weapon sets. We do this so we can empower Nightmare Impales.",
      "At this point of the game you should have all 8 points available.",
+     "Instead of Soul Collector go for Dark Fortune. This helps us sustain Eclipse even faster and provides a small defensive bonus. However, when you start completing super dense maps, switch to Soul Collector",
      "Coins will potentially get this build from Good to INSANE. There are some really good combination of Prefixes and Suffixes that you'll see below. These are just some examples that are appealing not necessarily the best in that order",
      "Increased Critical Hit Chance",
      "Increased Maximum Energy Shield",
@@ -2015,11 +2015,11 @@
      },
      "skill_notes": {
       "Shroud": "Shroud gets Conceal for extra Darkness, Beguiling Shades + Resilient Shades II to help our shades survive longer and our stealth detection, Cooldown Recovery II to help with that awkward moment when you cant stealth.",
+      "Bloodstalker": "Bloodstalker is our 2nd stealth ability which we rotate between Shroud. This not only gets us stealthed up but also markes a target, deals more dmg and heals up. Its great for both bossing and maps due to resets of Ambush. And for those reason we use almost the same supports as Shroud",
       "Blade of Night": "Blade of Night is our main clearing ability for maps so we stack it with as much damage as we can to one tap them all while in stealth.",
       "Shadow Assault": "Shadow Assault is our main bossing ability which creates shades and deals damage so we need it to deal as much damage as possible and be as fast as possible.",
       "Nightmare": "Nightmare is the ability that empowers our shades and the one that causes them to Impale, therefore we need the support Impale. This ability is mainly for bossing once you have your shades up. This ability will break your stealth when the shades hit monsters, so in maps, you should try to use it if needed ONLY while you're in Eclipse state.",
       "Eclipse": "Eclipse this is our BIG ultimate ability. We use this on bosses and in maps. When your Glory reaches max you will be able to use it, to enter a state of stealth which depletes your Darkness stored to deal more damage and ambush everything. We currently have 90% uptime due to Glory Generation items like Rune of Renown and Darkness builders like Dark Fortune and Grim Bargain.",
-      "Bloodstalker": "Bloodstalker is our 2nd stealth ability which we rotate between Shroud. This not only gets us stealthed up but also markes a target, deals more dmg and heals up. Its great for both bossing and maps due to resets of Ambush. And for those reason we use almost the same supports as Shroud",
       "Jagged Edge": "Jagged Edge even though it might feel underwhelming, with time, this will actually add pretty decent PHYS damage to our build. It stacks shards which stack PHYS damage and when you Quality it up with Gemcutter's Prism it will increase its stacks.",
       "Grim Bargain": "Grim Bargain a very important aura for generating Darkness which helps us with Eclipse"
      },
@@ -2194,7 +2194,7 @@
        "Increased Evasion Rating",
        "+ to Maximum Darkness",
        "Gain % of Damage as Extra Fire/Lightning/Cold",
-       "Strikes deal Splash Damage",
+       "Strikes deal Splash Damage <- THIS IS BUILD ENABLING",
        "increased bonuses gained from Equipped Rings and Amulets",
        "Remnants you create have % increased effect",
        "Skills which require Glory generate 3 Glory every 2 seconds",
@@ -2203,10 +2203,7 @@
        "+ to Maximum Darkness",
        "+ Shade Limit",
        "Your Strikes are Vampirically Boosted once every 6 seconds",
-       "Final Strikes can be performed twice in succession",
-       "It seems that one of the better combinations of a coin will be",
-       "Strikes Deal Splash Damage is absolutely insane for Blade of Night",
-       "Increased Bonuses gained from Equipped Rings and Amulet, is actually a good mod too to increase dmg, defense, spirit etc."
+       "Final Strikes can be performed twice in succession"
       ]
      }
     }
@@ -2235,7 +2232,7 @@
     "gems": [
      {
       "skill": "Shroud",
-      "set": null,
+      "set": "set1",
       "level": 19,
       "supports": [
        "Conceal",
@@ -2247,7 +2244,7 @@
      },
      {
       "skill": "Blade of Night",
-      "set": null,
+      "set": "set1",
       "level": 19,
       "supports": [
        "Brutality II",
@@ -2259,7 +2256,7 @@
      },
      {
       "skill": "Shadow Assault",
-      "set": null,
+      "set": "set1",
       "level": 19,
       "supports": [
        "Rapid Attacks II",
@@ -2271,7 +2268,7 @@
      },
      {
       "skill": "Bloodstalker",
-      "set": null,
+      "set": "set1",
       "level": 19,
       "supports": [
        "Conceal",
@@ -2283,7 +2280,7 @@
      },
      {
       "skill": "Nightmare",
-      "set": null,
+      "set": "set2",
       "level": 19,
       "supports": [
        "Rapid Attacks II",
@@ -2294,7 +2291,7 @@
      },
      {
       "skill": "Eclipse",
-      "set": null,
+      "set": "set1",
       "level": 19,
       "supports": [
        "Glorious Carnage",
@@ -2379,11 +2376,11 @@
      },
      "skill_notes": {
       "Shroud": "Shroud gets Conceal for extra Darkness, Beguiling Shades + Resilient Shades II to help our shades survive longer and our stealth detection, Cooldown Recovery II to help with that awkward moment when you cant stealth.",
+      "Bloodstalker": "Bloodstalker is our 2nd stealth ability which we rotate between Shroud. This not only gets us stealthed up but also markes a target, deals more dmg and heals up. Its great for both bossing and maps due to resets of Ambush. And for those reason we use almost the same supports as Shroud",
       "Blade of Night": "Blade of Night is our main clearing ability for maps so we stack it with as much damage as we can to one tap them all while in stealth.",
       "Shadow Assault": "Shadow Assault is our main bossing ability which creates shades and deals damage so we need it to deal as much damage as possible and be as fast as possible.",
       "Nightmare": "Nightmare is the ability that empowers our shades and the one that causes them to Impale, therefore we need the support Impale. This ability is mainly for bossing once you have your shades up. This ability will break your stealth when the shades hit monsters, so in maps, you should try to use it if needed ONLY while you're in Eclipse state.",
       "Eclipse": "Eclipse this is our BIG ultimate ability. We use this on bosses and in maps. When your Glory reaches max you will be able to use it, to enter a state of stealth which depletes your Darkness stored to deal more damage and ambush everything. We currently have 90% uptime due to Glory Generation items like Rune of Renown and Darkness builders like Dark Fortune and Grim Bargain. However, if you're comfortable with the 1-2-3-1-2 rotation of stealthing in maps, then go for Soul Collector instead of Dark Fortune.",
-      "Bloodstalker": "Bloodstalker is our 2nd stealth ability which we rotate between Shroud. This not only gets us stealthed up but also markes a target, deals more dmg and heals up. Its great for both bossing and maps due to resets of Ambush. And for those reason we use almost the same supports as Shroud",
       "Jagged Edge": "Jagged Edge even though it might feel underwhelming, with time, this will actually add pretty decent PHYS damage to our build. It stacks shards which stack PHYS damage and when you Quality it up with Gemcutter's Prism it will increase its stacks.",
       "Grim Bargain": "Grim Bargain a very important aura for generating Darkness which helps us with Eclipse",
       "Cloak of Darkness": "Cloak of Darkness is easily the best defense for our build but requires an additional 60 spirit."
@@ -2546,8 +2543,8 @@
         "alt": false
        },
        {
-        "name": "Dark Fortune",
-        "why": "This is what helps us sustain Eclipse to 99% however I would prefer having Soul Collector since we are spaming our Stealth abilities and Eclipse will still be up very often.",
+        "name": "OPTIONAL",
+        "why": "(If you're not doing JUICED DENSED Maps)",
         "alt": false
        }
       ],
@@ -2556,6 +2553,7 @@
        "The priority of Nodes is no longer an important aspect of the tree since you should be closer to level 90 and have almost all nodes within this tree.",
        "However, we setup our Weapon Sets accordinly and have Nightmare on weapon set II and all other abilities on weapon set I. Auras can stay on both weapon sets. We do this so we can empower Nightmare Impales.",
        "At this point of the game you should have all 8 points available.",
+       "Instead of Soul Collector go for Dark Fortune. This helps us sustain Eclipse even faster and provides a small defensive bonus. However, when you start completing super dense maps, switch to Soul Collector",
        "Coins will potentially get this build from Good to INSANE. There are some really good combination of Prefixes and Suffixes that you'll see below. These are just some examples that are appealing not necessarily the best in that order",
        "Increased Critical Hit Chance",
        "Increased Maximum Energy Shield",

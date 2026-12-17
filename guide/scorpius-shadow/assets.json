@@ -104,6 +104,29 @@
   {
    "act": 1,
    "equipment": {
+    "amulet": {
+     "name": "Azure Amulet",
+     "unique": false,
+     "cls": "amulet",
+     "icon": "Art/2DItems/Amulets/Basetypes/AzureAmulet.webp",
+     "mods": [
+      "+40 to maximum Life",
+      "+6% to Cold Resistance",
+      "+1 to Level of all Melee Skills"
+     ],
+     "stats": []
+    },
+    "belt": {
+     "name": "Linen Belt",
+     "unique": false,
+     "cls": "belt",
+     "icon": "Art/2DItems/Belts/Basetypes/Belt02.webp",
+     "mods": [
+      "+40 to maximum Life",
+      "+12 to Armour"
+     ],
+     "stats": []
+    },
     "body": {
      "name": "Rogue Armour",
      "unique": false,
@@ -118,6 +141,62 @@
       "Armour: 79",
       "Evasion Rating: 67"
      ]
+    },
+    "boots": {
+     "name": "Rawhide Boots",
+     "unique": false,
+     "cls": "boots",
+     "icon": "Art/2DItems/Armours/Boots/Basetypes/BootsDex01.webp",
+     "mods": [
+      "2% increased Movement Speed"
+     ],
+     "stats": [
+      "Evasion Rating: 15"
+     ]
+    },
+    "gloves": {
+     "name": "Stocky Mitts",
+     "unique": false,
+     "cls": "gloves",
+     "icon": "Art/2DItems/Armours/Gloves/Basetypes/GlovesStr01.webp",
+     "mods": [
+      "Adds 1 to 4 Physical Damage",
+      "+1 to Level of all Melee Skills"
+     ],
+     "stats": [
+      "Armour: 15"
+     ]
+    },
+    "helmet": {
+     "name": "Golden Visage",
+     "unique": false,
+     "cls": "helmet",
+     "icon": "Art/2DItems/Armours/Helmets/Basetypes/HelmetStr01.webp",
+     "mods": [
+      "+40 to maximum Life",
+      "+6% to Cold Resistance"
+     ],
+     "stats": []
+    },
+    "leftRing": {
+     "name": "Iron Ring",
+     "unique": false,
+     "cls": "ring",
+     "icon": "Art/2DItems/Rings/Basetypes/IronRing.webp",
+     "mods": [
+      "Adds 1 to 4 Physical Damage"
+     ],
+     "stats": []
+    },
+    "rightRing": {
+     "name": "Iron Ring",
+     "unique": false,
+     "cls": "ring",
+     "icon": "Art/2DItems/Rings/Basetypes/IronRing.webp",
+     "mods": [
+      "Adds 1 to 4 Physical Damage"
+     ],
+     "stats": []
     },
     "mainHand": {
      "name": "Crone Knife",
@@ -146,11 +225,12 @@
       "5% increased Attack Speed",
       "Adds 1 to 3 Cold Damage",
       "40% increased Physical Damage",
+      "Adds 1 to 4 Physical Damage",
       "+2.5% to Critical Hit Chance"
      ],
      "stats": [
-      "Minimum Physical Damage: 9",
-      "Maximum Physical Damage: 19",
+      "Minimum Physical Damage: 12",
+      "Maximum Physical Damage: 27",
       "Minimum Cold Damage: 2",
       "Maximum Cold Damage: 4",
       "Critical Hit Chance: 20",
@@ -175,7 +255,153 @@
   },
   {
    "act": 2,
-   "equipment": {},
+   "equipment": {
+    "amulet": {
+     "name": "Jade Amulet",
+     "unique": false,
+     "cls": "amulet",
+     "icon": "Art/2DItems/Amulets/Basetypes/JadeAmulet.webp",
+     "mods": [
+      "+10 to maximum Life",
+      "+6% to Fire Resistance",
+      "+1 to Level of all Melee Skills"
+     ],
+     "stats": []
+    },
+    "belt": {
+     "name": "Rawhide Belt",
+     "unique": false,
+     "cls": "belt",
+     "icon": "Art/2DItems/Belts/Basetypes/Belt01.webp",
+     "mods": [
+      "+100 to maximum Life",
+      "+6% to Cold Resistance",
+      "+69 to Armour"
+     ],
+     "stats": []
+    },
+    "body": {
+     "name": "Mail Vestments",
+     "unique": false,
+     "cls": "body-armour",
+     "icon": "Art/2DItems/Armours/BodyArmours/Basetypes/BodyIntStr03.webp",
+     "mods": [
+      "+30 to maximum Life",
+      "+11% to Fire Resistance",
+      "+11% to Cold Resistance"
+     ],
+     "stats": [
+      "Armour: 83",
+      "Energy Shield: 30"
+     ]
+    },
+    "boots": {
+     "name": "Mail Sabatons",
+     "unique": false,
+     "cls": "boots",
+     "icon": "Art/2DItems/Armours/Boots/Basetypes/BootsStrDex01.webp",
+     "mods": [
+      "15% increased Movement Speed"
+     ],
+     "stats": [
+      "Armour: 22",
+      "Evasion Rating: 17"
+     ]
+    },
+    "gloves": {
+     "name": "Firm Bracers",
+     "unique": false,
+     "cls": "gloves",
+     "icon": "Art/2DItems/Armours/Gloves/Basetypes/GlovesDex02.webp",
+     "mods": [
+      "+10 to maximum Life",
+      "+6% to Cold Resistance",
+      "Adds 1 to 4 Physical Damage",
+      "+1 to Level of all Melee Skills"
+     ],
+     "stats": [
+      "Evasion Rating: 31"
+     ]
+    },
+    "helmet": {
+     "name": "Guarded Helm",
+     "unique": false,
+     "cls": "helmet",
+     "icon": "Art/2DItems/Armours/Helmets/Basetypes/HelmetStrDex02.webp",
+     "mods": [
+      "+30 to maximum Life",
+      "+11% to Fire Resistance",
+      "+11% to Lightning Resistance"
+     ],
+     "stats": [
+      "Armour: 42",
+      "Evasion Rating: 34"
+     ]
+    },
+    "leftRing": {
+     "name": "Iron Ring",
+     "unique": false,
+     "cls": "ring",
+     "icon": "Art/2DItems/Rings/Basetypes/IronRing.webp",
+     "mods": [
+      "+10 to maximum Life",
+      "+6% to Fire Resistance",
+      "+6% to Cold Resistance",
+      "Adds 1 to 4 Physical Damage"
+     ],
+     "stats": []
+    },
+    "rightRing": {
+     "name": "Iron Ring",
+     "unique": false,
+     "cls": "ring",
+     "icon": "Art/2DItems/Rings/Basetypes/IronRing.webp",
+     "mods": [
+      "+10 to maximum Life",
+      "+6% to Fire Resistance",
+      "+6% to Cold Resistance",
+      "Adds 1 to 4 Physical Damage"
+     ],
+     "stats": []
+    },
+    "mainHand": {
+     "name": "Skinning Knife",
+     "unique": false,
+     "cls": "dagger",
+     "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger04.webp",
+     "mods": [
+      "5% increased Attack Speed",
+      "40% increased Physical Damage",
+      "Adds 1 to 4 Physical Damage",
+      "+1 to Level of all Melee Skills"
+     ],
+     "stats": [
+      "Minimum Physical Damage: 15",
+      "Maximum Physical Damage: 39",
+      "Critical Hit Chance: 14",
+      "Weapon Speed: 1.82",
+      "Minimum Range: 14"
+     ]
+    },
+    "offHand": {
+     "name": "Skinning Knife",
+     "unique": false,
+     "cls": "dagger",
+     "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger04.webp",
+     "mods": [
+      "5% increased Attack Speed",
+      "40% increased Physical Damage",
+      "Adds 1 to 4 Physical Damage"
+     ],
+     "stats": [
+      "Minimum Physical Damage: 15",
+      "Maximum Physical Damage: 39",
+      "Critical Hit Chance: 14",
+      "Weapon Speed: 1.82",
+      "Minimum Range: 14"
+     ]
+    }
+   },
    "gem_order": [
     "Conceal > Shroud",
     "Escalating Poison > Viper Strike",
@@ -664,12 +890,12 @@
     "Magnified Area I > Shroud",
     "Conceal > Bloodstalker",
     "Brutality II > Bloodstalker",
-    "Rapid Attacks I > Blade of Night",
-    "Rapid Attacks I > Shadow Assault",
+    "Rapid Attacks II > Blade of Night",
     "Heavy Swing > Blade of Night",
     "Retreat II > Bloodstalker",
     "Rapid Attacks I > Shroud",
-    "Chain I > Ethereal Knives"
+    "Chain I > Ethereal Knives",
+    "Rapid Attacks II > Shadow Assault"
    ]
   },
   {
@@ -1528,6 +1754,564 @@
      "Quality: 20"
     ]
    }
-  }
+  },
+  "stages": [
+   {
+    "title": "ENDGAME",
+    "equipment": {
+     "amulet": {
+      "name": "Solar Amulet",
+      "unique": false,
+      "cls": "amulet",
+      "icon": "Art/2DItems/Amulets/Basetypes/SolarAmulet.webp",
+      "mods": [
+       "+68 to maximum Energy Shield",
+       "39% increased maximum Energy Shield",
+       "+154 to maximum Mana",
+       "+30% to Fire Resistance",
+       "+24% to Lightning Resistance",
+       "+8% to Chaos Resistance"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Amulets/FourAmulet9",
+       "Rare Name Word IDs: 1025728402,233997637",
+       "Item Level: 72"
+      ]
+     },
+     "belt": {
+      "name": "Ornate Belt",
+      "unique": false,
+      "cls": "belt",
+      "icon": "Art/2DItems/Belts/Basetypes/Belt06.webp",
+      "mods": [
+       "+259 to Armour",
+       "+123 to maximum Mana",
+       "23% increased Charm Effect Duration",
+       "+39% to Fire Resistance",
+       "+31% to Cold Resistance",
+       "+238 to Stun Threshold"
+      ],
+      "stats": [
+       "Charm Slots: 2",
+       "Base ID: Metadata/Items/Belts/FourBelt6",
+       "Rare Name Word IDs: 4053401100,1394754651",
+       "Item Level: 76"
+      ]
+     },
+     "body": {
+      "name": "Reckoner Jacket",
+      "unique": false,
+      "cls": "body-armour",
+      "icon": "Art/2DItems/Armours/BodyArmours/Basetypes/BodyDexInt11.webp",
+      "mods": [
+       "21% increased Energy Shield Recharge Rate",
+       "+29 to Evasion Rating",
+       "+10 to maximum Energy Shield",
+       "28% increased Evasion and Energy Shield",
+       "+18% to Chaos Resistance",
+       "Gain Deflection Rating equal to 21% of Evasion Rating",
+       "+91 to Evasion Rating",
+       "+28 to maximum Energy Shield",
+       "74% increased Evasion and Energy Shield"
+      ],
+      "stats": [
+       "Evasion Rating: 935",
+       "Energy Shield: 290",
+       "Base ID: Metadata/Items/Armours/BodyArmours/FourBodyDexInt11",
+       "Rare Name Word IDs: 3895135448,2041443920",
+       "Item Level: 66",
+       "Quality: 20"
+      ]
+     },
+     "boots": {
+      "name": "Charmed Shoes",
+      "unique": false,
+      "cls": "boots",
+      "icon": "Art/2DItems/Armours/Boots/Basetypes/BootsDexInt02.webp",
+      "mods": [
+       "20% increased Movement Speed",
+       "91% increased Evasion and Energy Shield",
+       "+86 to maximum Mana",
+       "+34% to Cold Resistance",
+       "+35% to Lightning Resistance",
+       "+265 to Stun Threshold"
+      ],
+      "stats": [
+       "Evasion Rating: 293",
+       "Energy Shield: 89",
+       "Base ID: Metadata/Items/Armours/Boots/FourBootsDexInt2Endgame",
+       "Rare Name Word IDs: 1053984238,3106231709",
+       "Item Level: 72",
+       "Quality: 20"
+      ]
+     },
+     "flask1": {
+      "name": "Ultimate Life Flask",
+      "unique": false,
+      "cls": "lifeflask",
+      "icon": "Art/2DItems/Flasks/Basetypes/FlaskLife09.webp",
+      "mods": [
+       "Gains 0.25 Charges per Second",
+       "52% increased Amount Recovered"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Flasks/FourFlaskLife9",
+       "Item Level: 65",
+       "Quality: 20"
+      ]
+     },
+     "flask2": {
+      "name": "Ultimate Mana Flask",
+      "unique": false,
+      "cls": "manaflask",
+      "icon": "Art/2DItems/Flasks/Basetypes/FlaskMana09.webp",
+      "mods": [
+       "58% increased Amount Recovered",
+       "57% increased maximum Charges"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Flasks/FourFlaskMana9",
+       "Item Level: 65"
+      ]
+     },
+     "charm1": {
+      "name": "Golden Charm",
+      "unique": false,
+      "cls": "utilityflask",
+      "icon": "Art/2DItems/Charms/Basetypes/GoldenCharm.webp",
+      "mods": [
+       "Recover 12 Life when Used",
+       "23% Chance to gain a charge when you kill an enemy"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Flasks/FourCharm12",
+       "Item Level: 67"
+      ]
+     },
+     "charm2": {
+      "name": "Thawing Charm",
+      "unique": false,
+      "cls": "utilityflask",
+      "icon": "Art/2DItems/Charms/Basetypes/ThawingCharm.webp",
+      "mods": [
+       "Recover 177 Life when Used",
+       "17% reduced Charges per use"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Flasks/FourCharm1",
+       "Item Level: 65"
+      ]
+     },
+     "charm3": {
+      "name": "Stone Charm",
+      "unique": false,
+      "cls": "utilityflask",
+      "icon": "Art/2DItems/Charms/Basetypes/StoneCharm.webp",
+      "mods": [
+       "Recover 68 Life when Used",
+       "17% reduced Charges per use"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Flasks/FourCharm6",
+       "Item Level: 46"
+      ]
+     },
+     "gloves": {
+      "name": "Grim Gloves",
+      "unique": false,
+      "cls": "gloves",
+      "icon": "Art/2DItems/Armours/Gloves/Basetypes/GlovesInt02.webp",
+      "mods": [
+       "59% increased Energy Shield",
+       "Adds 15 to 25 Physical Damage to Attacks",
+       "+107 to maximum Life",
+       "+2 to Level of all Melee Skills",
+       "+27 to Intelligence",
+       "Gain 6 Mana per enemy killed"
+      ],
+      "stats": [
+       "Energy Shield: 72",
+       "Base ID: Metadata/Items/Armours/Gloves/FourGlovesInt2Endgame",
+       "Rare Name Word IDs: 2247931000,3047366261",
+       "Item Level: 76"
+      ]
+     },
+     "helmet": {
+      "name": "Covert Hood",
+      "unique": false,
+      "cls": "helmet",
+      "icon": "Art/2DItems/Armours/Helmets/Basetypes/HelmetDex10.webp",
+      "mods": [
+       "+26 to Intelligence",
+       "+154 to Evasion Rating",
+       "67% increased Evasion Rating",
+       "+33% to Fire Resistance",
+       "+27% to Lightning Resistance",
+       "+88 to maximum Life"
+      ],
+      "stats": [
+       "Evasion Rating: 832",
+       "Base ID: Metadata/Items/Armours/Helmets/FourHelmetDex10",
+       "Rare Name Word IDs: 217839953,3886838274",
+       "Item Level: 68",
+       "Quality: 20"
+      ]
+     },
+     "leftRing": {
+      "name": "Iron Ring",
+      "unique": false,
+      "cls": "ring",
+      "icon": "Art/2DItems/Rings/Basetypes/IronRing.webp",
+      "mods": [
+       "Adds 9 to 15 Physical Damage to Attacks",
+       "Adds 2 to 37 Lightning damage to Attacks",
+       "+76 to maximum Mana",
+       "+26 to Intelligence",
+       "+26% to Fire Resistance",
+       "Gain 16 Life per enemy killed"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Rings/FourRing1",
+       "Rare Name Word IDs: 1053984238,3443283130",
+       "Item Level: 56"
+      ]
+     },
+     "rightRing": {
+      "name": "Prismatic Ring",
+      "unique": false,
+      "cls": "ring",
+      "icon": "Art/2DItems/Rings/Basetypes/PrismaticRing.webp",
+      "mods": [
+       "Gain 7 Mana per enemy killed",
+       "Adds 13 to 20 Fire damage to Attacks",
+       "16% increased Rarity of Items found",
+       "+20 to Strength",
+       "+20% to Fire Resistance",
+       "Adds 3 to 5 Physical Damage to Attacks"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Rings/FourRing9",
+       "Rare Name Word IDs: 1497095760,3047366261",
+       "Item Level: 47"
+      ]
+     },
+     "mainHand": {
+      "name": "Honed Dagger",
+      "unique": false,
+      "cls": "dagger",
+      "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger03.webp",
+      "mods": [
+       "26% increased Physical Damage",
+       "Adds 19 to 35 Physical Damage",
+       "Adds 2 to 56 Lightning Damage",
+       "+65 to Accuracy Rating",
+       "+14% to Critical Damage Bonus",
+       "+3 to Level of all Melee Skills",
+       "24% increased Attack Speed"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDagger3Endgame",
+       "Rare Name Word IDs: 178328507,308671733",
+       "Item Level: 76",
+       "Quality: 20"
+      ]
+     },
+     "offHand": {
+      "name": "Parrying Dagger",
+      "unique": false,
+      "cls": "dagger",
+      "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger11.webp",
+      "mods": [
+       "140% increased Physical Damage",
+       "Adds 26 to 35 Cold Damage",
+       "25% reduced Attribute Requirements",
+       "48% increased Critical Hit Chance",
+       "+2 to Level of all Melee Skills",
+       "Adds 20 to 37 Physical Damage"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDagger11",
+       "Rare Name Word IDs: 1237372638,3628052132",
+       "Item Level: 65",
+       "Quality: 20"
+      ]
+     }
+    },
+    "weapon_sets": {}
+   },
+   {
+    "title": "Late Endgame",
+    "equipment": {
+     "amulet": {
+      "name": "Solar Amulet",
+      "unique": false,
+      "cls": "amulet",
+      "icon": "Art/2DItems/Amulets/Basetypes/SolarAmulet.webp",
+      "mods": [
+       "+17% to all Elemental Resistances",
+       "+54 to maximum Energy Shield",
+       "43% increased maximum Energy Shield",
+       "+40 to Spirit",
+       "+2 to Level of all Melee Skills",
+       "14.4 Life Regeneration per second"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Amulets/FourAmulet9",
+       "Rare Name Word IDs: 81951459,2951220769",
+       "Item Level: 80"
+      ]
+     },
+     "belt": {
+      "name": "Ryslatha's Coil",
+      "unique": true,
+      "cls": "belt",
+      "icon": "Art/2DItems/Belts/Uniques/RyslathasCoil.webp",
+      "mods": [],
+      "stats": [
+       "Charm Slots: 2",
+       "Base ID: Metadata/Items/Belts/FourBelt6",
+       "UniqueID: 1053528581",
+       "Item Level: 79"
+      ]
+     },
+     "body": {
+      "name": "Falconer's Jacket",
+      "unique": false,
+      "cls": "body-armour",
+      "icon": "Art/2DItems/Armours/BodyArmours/Basetypes/BodyDexInt06.webp",
+      "mods": [
+       "+190 to Evasion Rating",
+       "+59 to maximum Energy Shield",
+       "39% increased Evasion and Energy Shield",
+       "+27% to Fire Resistance",
+       "+40% to Cold Resistance",
+       "+23% to Lightning Resistance",
+       "76% increased Evasion and Energy Shield"
+      ],
+      "stats": [
+       "Evasion Rating: 1319",
+       "Energy Shield: 407",
+       "Base ID: Metadata/Items/Armours/BodyArmours/FourBodyDexInt6Endgame",
+       "Rare Name Word IDs: 2856633478,1930865782",
+       "Item Level: 80",
+       "Quality: 20"
+      ]
+     },
+     "boots": {
+      "name": "Charmed Shoes",
+      "unique": false,
+      "cls": "boots",
+      "icon": "Art/2DItems/Armours/Boots/Basetypes/BootsDexInt02.webp",
+      "mods": [
+       "20% increased Movement Speed",
+       "91% increased Evasion and Energy Shield",
+       "+86 to maximum Mana",
+       "+34% to Cold Resistance",
+       "+35% to Lightning Resistance",
+       "+265 to Stun Threshold"
+      ],
+      "stats": [
+       "Evasion Rating: 293",
+       "Energy Shield: 89",
+       "Base ID: Metadata/Items/Armours/Boots/FourBootsDexInt2Endgame",
+       "Rare Name Word IDs: 1053984238,3106231709",
+       "Item Level: 72",
+       "Quality: 20"
+      ]
+     },
+     "flask1": {
+      "name": "Ultimate Life Flask",
+      "unique": false,
+      "cls": "lifeflask",
+      "icon": "Art/2DItems/Flasks/Basetypes/FlaskLife09.webp",
+      "mods": [
+       "Gains 0.25 Charges per Second",
+       "52% increased Amount Recovered"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Flasks/FourFlaskLife9",
+       "Item Level: 65",
+       "Quality: 20"
+      ]
+     },
+     "flask2": {
+      "name": "Ultimate Mana Flask",
+      "unique": false,
+      "cls": "manaflask",
+      "icon": "Art/2DItems/Flasks/Basetypes/FlaskMana09.webp",
+      "mods": [
+       "58% increased Amount Recovered",
+       "57% increased maximum Charges"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Flasks/FourFlaskMana9",
+       "Item Level: 65"
+      ]
+     },
+     "charm1": {
+      "name": "Golden Charm",
+      "unique": false,
+      "cls": "utilityflask",
+      "icon": "Art/2DItems/Charms/Basetypes/GoldenCharm.webp",
+      "mods": [
+       "Recover 12 Life when Used",
+       "23% Chance to gain a charge when you kill an enemy"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Flasks/FourCharm12",
+       "Item Level: 67"
+      ]
+     },
+     "charm2": {
+      "name": "Thawing Charm",
+      "unique": false,
+      "cls": "utilityflask",
+      "icon": "Art/2DItems/Charms/Basetypes/ThawingCharm.webp",
+      "mods": [
+       "Recover 177 Life when Used",
+       "17% reduced Charges per use"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Flasks/FourCharm1",
+       "Item Level: 65"
+      ]
+     },
+     "charm3": {
+      "name": "Stone Charm",
+      "unique": false,
+      "cls": "utilityflask",
+      "icon": "Art/2DItems/Charms/Basetypes/StoneCharm.webp",
+      "mods": [
+       "Recover 68 Life when Used",
+       "17% reduced Charges per use"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Flasks/FourCharm6",
+       "Item Level: 46"
+      ]
+     },
+     "gloves": {
+      "name": "Grim Gloves",
+      "unique": false,
+      "cls": "gloves",
+      "icon": "Art/2DItems/Armours/Gloves/Basetypes/GlovesInt02.webp",
+      "mods": [
+       "59% increased Energy Shield",
+       "Adds 15 to 25 Physical Damage to Attacks",
+       "+107 to maximum Life",
+       "+2 to Level of all Melee Skills",
+       "+27 to Intelligence",
+       "Gain 6 Mana per enemy killed"
+      ],
+      "stats": [
+       "Energy Shield: 72",
+       "Base ID: Metadata/Items/Armours/Gloves/FourGlovesInt2Endgame",
+       "Rare Name Word IDs: 2247931000,3047366261",
+       "Item Level: 76"
+      ]
+     },
+     "helmet": {
+      "name": "Covert Hood",
+      "unique": false,
+      "cls": "helmet",
+      "icon": "Art/2DItems/Armours/Helmets/Basetypes/HelmetDex10.webp",
+      "mods": [
+       "+26 to Intelligence",
+       "+154 to Evasion Rating",
+       "67% increased Evasion Rating",
+       "+33% to Fire Resistance",
+       "+27% to Lightning Resistance",
+       "+88 to maximum Life"
+      ],
+      "stats": [
+       "Evasion Rating: 832",
+       "Base ID: Metadata/Items/Armours/Helmets/FourHelmetDex10",
+       "Rare Name Word IDs: 217839953,3886838274",
+       "Item Level: 68",
+       "Quality: 20"
+      ]
+     },
+     "leftRing": {
+      "name": "Unset Ring",
+      "unique": false,
+      "cls": "ring",
+      "icon": "Art/2DItems/Rings/Basetypes/UnsetRing.webp",
+      "mods": [
+       "Adds 12 to 26 Physical Damage to Attacks",
+       "Adds 17 to 32 Fire damage to Attacks",
+       "Adds 8 to 13 Cold damage to Attacks",
+       "17% increased Rarity of Items found",
+       "+11% to all Elemental Resistances",
+       "Gain 10 Mana per enemy killed"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Rings/FourRing11",
+       "Rare Name Word IDs: 1044925123,790827099",
+       "Item Level: 82"
+      ]
+     },
+     "rightRing": {
+      "name": "Iron Ring",
+      "unique": false,
+      "cls": "ring",
+      "icon": "Art/2DItems/Rings/Basetypes/IronRing.webp",
+      "mods": [
+       "Adds 9 to 15 Physical Damage to Attacks",
+       "Adds 2 to 37 Lightning damage to Attacks",
+       "+76 to maximum Mana",
+       "+26 to Intelligence",
+       "+26% to Fire Resistance",
+       "Gain 16 Life per enemy killed"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Rings/FourRing1",
+       "Rare Name Word IDs: 1053984238,3443283130",
+       "Item Level: 56"
+      ]
+     },
+     "mainHand": {
+      "name": "Parrying Dagger",
+      "unique": false,
+      "cls": "dagger",
+      "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger11.webp",
+      "mods": [
+       "140% increased Physical Damage",
+       "Adds 26 to 35 Cold Damage",
+       "25% reduced Attribute Requirements",
+       "48% increased Critical Hit Chance",
+       "+2 to Level of all Melee Skills",
+       "Adds 20 to 37 Physical Damage"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDagger11",
+       "Rare Name Word IDs: 1237372638,3628052132",
+       "Item Level: 65",
+       "Quality: 20"
+      ]
+     },
+     "offHand": {
+      "name": "Honed Dagger",
+      "unique": false,
+      "cls": "dagger",
+      "icon": "Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger03.webp",
+      "mods": [
+       "Leeches 7.07% of Physical Damage as Mana",
+       "144% increased Physical Damage",
+       "Adds 20 to 33 Fire Damage",
+       "Causes 73% increased Stun Buildup",
+       "+3 to Level of all Melee Skills",
+       "Adds 16 to 40 Physical Damage"
+      ],
+      "stats": [
+       "Base ID: Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDagger3Endgame",
+       "Rare Name Word IDs: 1053984238,858207063",
+       "Item Level: 81",
+       "Quality: 20"
+      ]
+     }
+    },
+    "weapon_sets": {}
+   }
+  ]
  }
 }

@@ -77,7 +77,7 @@ def _vals(item: dict, prefix: str) -> list[list[float]]:
             if re.match(prefix + r"\d*_*$", m.get("id") or "")]
 
 
-def weapon_dps(item: dict | None, quality: float = 0) -> float | None:
+def weapon_dps(item: dict | None, quality: float = 0, phys_only: bool = False) -> float | None:
     """Damage per second from the base's damage and attack speed and the item's local mods,
     the "compare TOTAL damage" the guide asks for. None when the base isn't known.
     quality adds to the physical damage like the item's own quality; the trade site shows every
@@ -98,7 +98,7 @@ def weapon_dps(item: dict | None, quality: float = 0) -> float | None:
         for v in _vals(item, f"LocalAdded{el}Damage(TwoHand)?"):
             ele += (v[0] + v[1]) / 2 if len(v) >= 2 else (1 + v[0]) / 2 if v else 0  # "Adds 1 to X" has one value
     aps = b["aps"] * (1 + sum(v[0] for v in _vals(item, "LocalIncreasedAttackSpeed") if v) / 100)
-    return round((phys + ele) * aps, 1)
+    return round((phys + (0 if phys_only else ele)) * aps, 1)
 
 
 def _base_ok(item: dict, dagger_bases: list, level: int) -> bool:

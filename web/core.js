@@ -165,7 +165,19 @@ const stageOf = (a) => {
   const s = a && S?.stage_setups?.[String(a.act)];
   return s ? (a.stages || []).find((x) => !x.used && x.gems?.length && x.title.trim() === s.title) || null : null;
 };
-const withStage = (a) => {
+// a skill you've already set up the way a later act wants follows that act's supports (S.ahead, poe2helper/guide.py)
+const withAhead = (a) => {
+  const ah = S?.ahead;
+  if (!a || !ah || a.act !== ah.act || !Object.keys(ah.skills || {}).length) return a;
+  return { ...a, gems: (a.gems || []).map((g) => {
+    const x = ah.skills[g.skill];
+    return x ? { ...g, supports: x.supports, ok_supports: x.ok, ...(x.act ? { ahead: x.act } : {}) } : g;
+  }) };
+};
+// a support that's right on this skill: in its setup, or in a later act's setup you've reached
+const okSup = (g, sp) => (g.ok_supports || g.supports || []).includes(sp);
+const withStage = (a) => withAhead(withStageOnly(a));
+const withStageOnly = (a) => {
   const st = stageOf(a);
   if (!st) return a;
   return { ...a, gems: st.gems, sections: st.sections || a.sections, requirements: st.requirements || a.requirements,
@@ -177,10 +189,14 @@ const actData = (n) => withStage(G.steps.acts.find((a) => a.act === n)) || endSt
 const stageName = (n) => n >= END_ACT ? calmTitle(actData(n).title) : `Act ${n}`;
 const calmTitle = (t) => (t || "").toLowerCase().replace(/^./, (c) => c.toUpperCase());
 const actAssets = (n) => {
+  // endgame stages have their own gear (assets.endgame.stages, same order as steps' endgame stages)
+  if (n >= END_ACT) return G.assets?.endgame?.stages?.[n - END_ACT] || G.assets?.endgame || {};
   const base = G.assets?.acts?.find((a) => a.act === n) || {};
   const st = stageOf(G.steps.acts.find((a) => a.act === n));
   if (!st) return base;
-  return { ...base, ...(st.equipment && Object.keys(st.equipment).length ? { equipment: { ...st.equipment, ...(base.equipment?.weaponSet2 ? { weaponSet2: base.equipment.weaponSet2 } : {}) } } : {}),
+  // the tab's own weapon sets go with its gear
+  return { ...base, ...(st.equipment && Object.keys(st.equipment).length ? { equipment: { ...st.equipment, ...(base.equipment?.weaponSet2 ? { weaponSet2: base.equipment.weaponSet2 } : {}) },
+    weapon_sets: st.weapon_sets || {} } : {}),
     ...(st.gem_order?.length ? { gem_order: st.gem_order } : {}) };
 };
 const actTitle = (n) => actData(n).title;
@@ -343,7 +359,7 @@ async function refresh() {
     diffToasts(); drawSide(); drawAlerts(); drawSync(); drawNotice(); drawVersion(); drawStagePick();
     // redraw the rest only when something changed, so hover and scroll positions stay put
     const key = JSON.stringify([S.level, S.area_id, S.act, S.next, S.act_steps.map((s) => s.status), S.build?.saved_at, S.owned, pageAct,
-      S.live?.uncut, S.live?.gem_levels, S.live?.gear, S.actions]);
+      S.live?.uncut, S.live?.gem_levels, S.live?.gear, S.actions, S.act_prep]);
     if (key !== lastKey) {
       lastKey = key;
       drawActTabs();
@@ -395,6 +411,10 @@ function noticeItems() {
   const uses = acts.filter((a) => ["cut_gem", "level_gem", "cut_support"].includes(a.kind) && !/^Keep /.test(a.title));
   const gems = uses.reduce((n, a) => n + Math.max(1, a.cuts?.length || 1), 0);
   if (gems) out.push({ page: "skills", kind: "gem", n: gems, text: `${gems} uncut gem${gems > 1 ? "s" : ""} to use`, sub: uses[0].title });
+  // a later act's gem or support already in your bag, with a socket for it
+  const held = (S.act_prep?.items || []).filter((x) => x.held && x.fits);
+  if (held.length) out.push({ page: "skills", kind: "gem", n: held.length, text: `Act ${held[0].act}: ${held[0].title}`,
+    sub: held.length > 1 ? `and ${held.length - 1} more already in your bag` : "It's in your bag" });
   const moves = acts.filter((a) => a.kind === "swap_support");
   if (moves.length) out.push({ page: "skills", kind: "gem", n: moves.length, text: moves.length > 1 ? `${moves.length} supports to fix` : moves[0].title, sub: "" });
   const drops = acts.filter((a) => a.kind === "drop_skill");

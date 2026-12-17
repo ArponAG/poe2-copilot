@@ -9,6 +9,7 @@ Read-only towards the game: it only reads what the helper already knows.
 """
 
 import os
+import time
 from pathlib import Path
 
 import requests
@@ -48,15 +49,42 @@ def get(path: str):
     return r.json()
 
 
+def _trade_wait() -> dict | None:
+    """A plain answer when the trade site has blocked this PC, so the tool says how long instead of erroring."""
+    try:
+        left = int(get("/api/trade/limits").get("blocked_for") or 0)
+    except Exception:
+        return None
+    if left <= 0:
+        return None
+    at = time.strftime("%H:%M", time.localtime(time.time() + left))
+    return {"error": f"The trade site has blocked this PC for {left // 60} min {left % 60} s more (until about {at}).",
+            "blocked_for_seconds": left, "try_again_at": at,
+            "tell_the_user": "Searches in their own browser may fail until then too. Whispers and trades in game still work. Don't retry before then."}
+
+
 def post(path: str, body: dict, timeout: int = 30):
+    trade_call = path.startswith("/api/trade/")
+    if trade_call and (w := _trade_wait()):
+        return w
     try:
         r = requests.post(BASE + path, json=body, timeout=timeout)
     except requests.ConnectionError as e:
         raise HelperDown("PoE2 Copilot isn't running. Start it with start.bat (or python webui.py).") from e
     data = r.json()
     if r.status_code >= 400:
-        raise RuntimeError(data.get("error", f"HTTP {r.status_code}"))
+        msg = data.get("error", f"HTTP {r.status_code}")
+        if trade_call:  # the MCP client only shows "Error executing tool" for an exception, so answer in words
+            return _trade_wait() or {"error": msg}
+        raise RuntimeError(msg)
     return data
+
+
+def get_ready(s: dict) -> dict | None:
+    """Things later acts of the guide ask for that the player can already do, each labelled with its act.
+    Once the current act is done it also previews the next act ("[not yet]" items)."""
+    prep = s.get("act_prep")
+    return {"title": prep["title"], "act_done": prep["met"], "items": prep["lines"]} if prep else None
 
 
 def step_line(s: dict) -> str:
@@ -66,7 +94,10 @@ def step_line(s: dict) -> str:
 
 @mcp.tool()
 def poe2_status() -> dict:
-    """The character's level, class, zone, act and area level, the step to do now, the next steps, and recent alerts."""
+    """The character's level, class, zone, act and area level, the step to do now, the next steps, and recent alerts.
+    get_ready lists what later acts of the guide ask for that the player can already do to get stronger, labelled
+    "Act 4: ...", soonest first. Once the current act is done (act_done) it also previews the next act; items marked
+    [not yet] need a higher level. Suggest them after the current act's own steps."""
     s = get("/api/state")
     return {
         "character": s["character"], "class": s["class"], "level": s["level"],
@@ -76,6 +107,7 @@ def poe2_status() -> dict:
         "do_now": step_line(s["next"][0]) if s["next"] else None,
         "next_steps": [step_line(x) for x in s["next"]],
         "act_steps": [step_line(x) for x in s["act_steps"]],
+        "get_ready": get_ready(s),
         "recent_alerts": [f"{a['time']} {a['text']}" for a in s["alerts"][-5:]],
         "tracking": "live from the game" if (s.get("sync") or {}).get("game", {}).get("running") else
                     "PoB code" if s["owned"]["source"] == "pob" else "manual ticks" if s["gap"]["tracked"] else "nothing tracked yet",
@@ -90,11 +122,12 @@ def poe2_next_actions() -> dict:
     step, area level warnings and gear upgrades. Items with unsure=true are ones the guide doesn't settle:
     reason about them with poe2_guide_act and poe2_live_build, and say what you'd pick and why.
     Also returns what the game shows right now: uncut gems in the bag, gem levels, and a verdict
-    (equip, identify, wait or sell) for each piece of gear in the bag."""
+    (equip, identify, wait or sell) for each piece of gear in the bag. get_ready lists things later acts of the
+    guide ask for that the player can already do (labelled with their act), after this act's own actions."""
     s = get("/api/state")
     live = s.get("live") or {}
     return {"level": s["level"], "act": s["act"], "zone": s["zone"],
-            "actions": s.get("actions", []),
+            "actions": s.get("actions", []), "get_ready": get_ready(s),
             "uncut_gems_in_bag": live.get("uncut", []), "gem_levels": live.get("gem_levels", {}),
             "bag_gear": [{k: r.get(k) for k in ("base", "rarity", "verdict", "slot", "title", "detail")} for r in s.get("bag_check", [])],
             "live_from_game": bool(live)}
@@ -213,7 +246,7 @@ def poe2_trade_search(slot: str, budget: float | None = None, budget_currency: s
     upgrades. Each range is one search and lists the strongest items in the guide's first stat for that slot
     (damage per second for weapons); sort_by picks another stat key (life, move, res = total elemental res,
     spirit, dps). sort: score (best upgrade first), value (score per exalt) or price.
-    count: listings per range (up to 100; 20 is plenty). top: picks to return. item_links: a link that opens
+    count: listings per range (up to 40; 20 is plenty, each 10 is one more call to the site). top: picks to return. item_links: a link that opens
     just that listing for the best N picks. Each costs one search, so use 0 to 3.
     tier: cheap, solid, top (stat minimums), beat (15% more than the worn item) or guide (the guide item's
     stats). stats: change a minimum or switch one off, like {"life": 50, "spirit": 0}. required: stat keys an
@@ -233,7 +266,7 @@ def poe2_trade_search(slot: str, budget: float | None = None, budget_currency: s
     the character's level and corrupted ones. compared_with.from is "pob" when the game is closed: the worn
     item then comes from the last PoB sync, and a weapon's damage there can read low."""
     body = {"slot": slot, "budget": budget, "budget_currency": budget_currency, "tier": tier, "sort": sort,
-            "sort_by": sort_by, "bands": bands, "count": count, "top": top, "item_links": item_links,
+            "sort_by": sort_by, "bands": bands, "count": min(count, 40), "top": top, "item_links": item_links,
             "stats": stats or {}, "required": required or [], "level_max": level_max, "min_stats": min_stats,
             "instant": instant, "rarity": rarity, "res_other": res_other, "price_max": price_max,
             "currency": currency, "compact": compact}

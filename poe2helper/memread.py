@@ -439,6 +439,10 @@ class Game:
 
     def _gem_name(self, entity: int) -> str:
         it = self.item(entity)
+        from poe2helper.gamedata import support_by_path
+        named = "/SupportGem" in (it.get("path") or "") and support_by_path(it["path"])
+        if named:
+            return named  # "Chain I" as the guide says, not the game's "Chain"
         if it.get("base") and it["base"] != "Removed Skill":
             return it["base"]
         tail = it["path"].rsplit("/", 1)[-1]

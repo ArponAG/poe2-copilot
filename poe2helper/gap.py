@@ -31,6 +31,7 @@ def act_gap(guide: dict, guide_dir: Path, act: int, owned: Owned, tree: Tree, st
         have = g["skill"] in owned.gems or node_taken(g["skill"], owned.nodes, tree)
         sups = [{"name": s, "have": f"{g['skill']}/{s}" in owned.supports} for s in g["supports"]]
         skills.append({"skill": g["skill"], "have": have, "set": g.get("set"), "spirit": g.get("spirit"),
+                       "ahead": g.get("ahead"),
                        "level": g.get("level"), "supports": sups, "how": how_to_get(g["skill"]),
                        # granted by another ascendancy than yours: you can't get it
                        "other_asc": other_ascendancy(g["skill"])})
@@ -122,6 +123,8 @@ def make_gem_plan(guide: dict, guide_dir: Path, a: dict, owned: Owned, how_to_ge
         key = f"{skill}/{sup}"
         if key in seen or skill not in act_skills or key in owned.supports:
             continue
+        if act_skills[skill].get("ahead") and sup not in act_skills[skill]["supports"]:
+            continue  # this skill already follows a later act's setup
         seen.add(key)
         sup_items.append({"kind": "support", "name": sup, "for": skill, "rank": i + 1,
                           "why": f"Number {i + 1} in the guide's support order"})
@@ -143,7 +146,7 @@ def make_gem_plan(guide: dict, guide_dir: Path, a: dict, owned: Owned, how_to_ge
         sups = sorted(k.split("/", 1)[1] for k in owned.supports if k.startswith(skill + "/"))
         g = act_skills.get(skill)
         have.append({"skill": skill, "in_guide": g is not None, "supports": [
-            {"name": x, "in_guide": bool(g and x in g["supports"])} for x in sups]})
+            {"name": x, "in_guide": bool(g and x in (g.get("ok_supports") or g["supports"]))} for x in sups]})
 
     # changes in the next act
     nxt = next((x for x in guide["acts"] if x["act"] == a["act"] + 1), None)

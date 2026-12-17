@@ -110,6 +110,11 @@ def chain(line: str, known: list[str]):
             if steps:
                 steps[-1]["repeat"] = True
             continue
+        rep = re.match(r"(?:rinse and )?repeat\b\s*(.+)", re.sub(r"\([^()]*\)", "", p).strip(" .!,"), re.I)
+        if rep and steps:  # "REPEAT UNTIL YOU GET Eclipse THEN USE IT AND SPAM Blade of Night"
+            steps[-1]["repeat"] = True
+            steps[-1]["hint"] = " ".join(w if not w.isupper() or len(w) < 2 else w.lower() for w in rep[1].split())
+            continue
         m = re.search(r"\b(?:x\s*(\d)|(\d)\s*x)\b", bare, re.I)
         times = int(m[1] or m[2]) if m else 1
         step = {"skill": skill, "text": skill or bare, "times": times, "hint": hint,
@@ -377,7 +382,7 @@ def _how_it_plays(lines, known):
         else:
             kind = kind_of(title) if title and not re.search(r"struggl", title, re.I) else ("stuck" if title else None)
         blocks.append((list(start or [0]), kind, body))
-    by_act, prose = {}, {}
+    by_act, prose, from_prose = {}, {}, {}
     for acts, pending, body in blocks:
         for ln in body:
             t = tidy(ln)
@@ -400,11 +405,14 @@ def _how_it_plays(lines, known):
             if k and len(sk) >= 2 and not c:
                 for a in acts:
                     for kk in kinds:
-                        by_act.setdefault(a, []).append((kk, [{"skill": x, "text": x, "times": 1} for x in sk]))
+                        from_prose.setdefault(a, []).append((kk, [{"skill": x, "text": x, "times": 1} for x in sk]))
                     prose.setdefault(a, []).append((kinds[0], t))
             elif sk and not c:
                 for a in acts:
                     prose.setdefault(a, []).append((k, t))
+    # an arrow chain beats a sentence that names skills ("...spawn Shades with Nightmare BEFORE Eclipse")
+    for a, lst in from_prose.items():
+        by_act.setdefault(a, []).extend(lst)
     # an act with no block of its own plays like the act before
     for a in range(1, 11):
         if a not in by_act and a - 1 in by_act and a - 1 > 0:

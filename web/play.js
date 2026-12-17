@@ -113,3 +113,26 @@ function gearFocusHtml(n, { compact = false, only = null } = {}) {
       <ol class="gf-stats">${(compact ? s.stats.slice(0, 3) : s.stats).map((t, i) => `<li class="${i === 0 ? "top" : ""}"><span>${i + 1}</span>${esc(t)}</li>`).join("")}</ol>
       ${!compact && s.tips?.length ? `<details class="pl-why gf-more"><summary>${s.tips.length} tip${s.tips.length > 1 ? "s" : ""}</summary>${tipList(s.tips, "gf-tips")}</details>` : ""}</div>`).join("")}</div>`;
 }
+
+// ---------- ahead of the guide (S.act_prep, poe2helper/actprep.py) ----------
+// what later acts ask for that you can already do, each with its act. Once your act is done it also previews the next one.
+const PREP_SVG = { socket: KIND_SVG.gem, level: KIND_SVG.level, currency: KIND_SVG.gem, gear: KIND_SVG.gear, tree: KIND_SVG.ascendancy, ascendancy: KIND_SVG.ascendancy };
+function prepHtml(prep, { fold = 6 } = {}) {
+  if (!prep?.items?.length) return "";
+  const row = (x) => {
+    const art = x.kind === "support" ? pairArt(x.for, x.name)
+      : x.kind === "gem" ? img(skillArt(x.name) || gemArt(x.name), x.name, "gemph")
+      : `<span class="aa-svg ${x.kind === "gear" ? "gear" : x.kind === "tree" ? "tree" : "gem"}">${PREP_SVG[x.kind] || KIND_SVG.tip}</span>`;
+    const ready = x.held && x.fits;
+    return `<li class="${x.now ? "now" : "later"} ${ready ? "held" : ""}"><span class="one">${art}</span><span class="pr-t">
+      <span class="pr-h"><span class="pr-act">Act ${x.act}</span><b>${esc(x.title)}</b>${ready ? `<span class="tag good">In your bag</span>` : ""}${x.now ? "" : `<span class="pr-later">Not yet</span>`}</span>
+      ${x.detail ? `<span class="pr-b">${esc(x.detail)}</span>` : ""}</span></li>`;
+  };
+  const shown = prep.items.slice(0, fold), rest = prep.items.slice(fold);
+  const lv = prep.met ? levelText({ level_range: prep.level_range }) : "";
+  return `<div class="sk-ahead pr ${prep.met ? "met" : ""}">
+    <div class="sk-ahead-h">${prep.met ? `<svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></svg>` : `<svg viewBox="0 0 16 16"><path d="M3 8h9M9 4.5L12.5 8 9 11.5"/></svg>`}
+      <b>${esc(prep.title)}</b><span>${prep.met ? esc(lv) : "From later acts of the guide, things you can already do"}</span></div>
+    <ul class="sk-ahead-list">${shown.map(row).join("")}</ul>
+    ${rest.length ? `<details class="pr-more"><summary>${rest.length} more</summary><ul class="sk-ahead-list">${rest.map(row).join("")}</ul></details>` : ""}</div>`;
+}

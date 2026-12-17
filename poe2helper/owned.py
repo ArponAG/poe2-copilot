@@ -10,12 +10,19 @@ import time
 from pathlib import Path
 
 
+def _sup_key(key: str) -> str:
+    """An older save has the game's "Chain"; the data and guides say "Chain I"."""
+    from .gamedata import known_name
+    skill, _, sup = key.partition("/")
+    return f"{skill}/{known_name(sup)}" if sup else key
+
+
 class Owned:
     def __init__(self, path: Path, character: str):
         self.path, self.character = path, character
         data = self._all().get(character, {})
         self.gems = set(data.get("gems", []))
-        self.supports = set(data.get("supports", []))   # "Skill/Support"
+        self.supports = {_sup_key(k) for k in data.get("supports", [])}   # "Skill/Support"
         self.nodes = set(data.get("nodes", []))
         self.source = data.get("source", "manual")
         self.updated_at = data.get("updated_at")

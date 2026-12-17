@@ -162,3 +162,11 @@
 .tz.optional.passed .tz-dot { background: rgba(201,162,74,.55); border-color: transparent; border-style: solid; }
 .ov-legend .tz-dot.sm.opt { border-style: dashed; background: transparent; }
 .ov-legend .tz-dot.sm.opt.worth { border-color: rgba(201,162,74,.55); }
+
+/* your own "got it" tick on each reward */
+.ov-got { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--line, rgba(255,255,255,.12)); background: none; color: var(--muted); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.ov-got svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.4; opacity: .35; }
+.ov-got:hover { color: var(--good); border-color: rgba(108,196,138,.5); }
+.ov-got:hover svg { opacity: .8; }
+.ov-got.on { color: var(--good); background: rgba(108,196,138,.14); border-color: rgba(108,196,138,.55); }
+.ov-got.on svg { opacity: 1; }

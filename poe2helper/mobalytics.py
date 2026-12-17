@@ -15,7 +15,7 @@ used here were checked against a real copy of the Scorpius Shadow guide:
       skillGems.gems[] {activeSkill {name, gemSlug, level, iconURL, gemIconURL}, subSkills[] {gemSlug, iconURL}, weaponSet}
       skillGems.priorityGems[] {name, gemType, parentActiveSkillGemSlug, iconURL}
       passiveTree.mainTree {selectedSlugs ["node-123"], priorityList [{slug, name, iconURL}]}, attributeNodes
-      equipment {slot: {commonItem {...}} or {set1, set2}}
+      equipment {slot: {commonItem {...}}}; mainHand and offHand have {set1, set2, set3}, one per weapon set
 """
 
 import json
@@ -69,7 +69,7 @@ _ITEM = "commonItem { name isUnique iconURL itemClassSlug explicitDescriptions {
 _SLOTS = ["amulet", "belt", "body", "boots", "flask1", "flask2", "charm1", "charm2", "charm3",
           "gloves", "helmet", "leftRing", "rightRing", "extraRing"]
 _EQUIP = " ".join(f"{s} {{ {_ITEM} }}" for s in _SLOTS) + "".join(
-    f" {s} {{ set1 {{ {_ITEM} }} set2 {{ {_ITEM} }} }}" for s in ("mainHand", "offHand"))
+    f" {s} {{ set1 {{ {_ITEM} }} set2 {{ {_ITEM} }} set3 {{ {_ITEM} }} }}" for s in ("mainHand", "offHand"))
 _VARIANT = (f"id equipment {{ {_EQUIP} }} "
             "skillGems { gemRequirements { str dex int } gems { weaponSet grantedByWeaponSet activeSkill { name gemSlug iconURL gemIconURL level } subSkills { gemSlug iconURL } } "
             "priorityGems { gemType name gemSlug parentActiveSkillGemSlug iconURL } } "
@@ -474,13 +474,17 @@ def parse(payload: dict, known_extra=None) -> dict:
                 order.append(f"{pname} > {skill}")
                 supports_art.setdefault(pname, icon_path(p.get("iconURL")))
 
-        eq = {}
+        # weapon set 1 goes in equipment like any slot; sets 2 and 3 go in weapon_sets {"2": {"mainHand": ...}}
+        eq, wsets = {}, {}
         for k, val in (v.get("equipment") or {}).items():
             if not val or k in ("priorityList", "chakras"):
                 continue
-            if "set1" in val or "set2" in val:
+            if any(f"set{n}" in val for n in (1, 2, 3)):
                 if _item(val.get("set1")):
                     eq[k] = _item(val.get("set1"))
+                for n in ("2", "3"):
+                    if _item(val.get("set" + n)):
+                        wsets.setdefault(n, {})[k] = _item(val.get("set" + n))
             elif _item(val):
                 eq[k] = _item(val)
 
@@ -498,7 +502,7 @@ def parse(payload: dict, known_extra=None) -> dict:
         acts.append({"act": act, "covers": covers, "endgame": endgame, "skip": skip, "order": i, "title": title,
                      "requirements": req, "ascendancy_order": asc_order, "level_range": lv, "level_guess": guess,
                      "has_text": bool(notes or any(wt.values())), "notes": notes, "gems": gems, "gem_order": order, "equipment": eq,
-                     "tree": {"nodes": nodes, "named": named, "attribute_nodes": attrs} if nodes else None,
+                     "weapon_sets": wsets, "tree": {"nodes": nodes, "named": named, "attribute_nodes": attrs} if nodes else None,
                      "skills_art": skills_art, "supports_art": supports_art, "sections": sections})
 
     if not acts:
@@ -650,6 +654,30 @@ def _split_levels(lv, covers, act):
     return out
 
 
+# Early stages first, then mid, then plain "Endgame", then late and uber ones.
+def _stage_key(r):
+    t = r["title"]
+    rank = 0 if re.search(r"\bearly", t, re.I) and not re.search(r"\bearly[- /]*(?:to[- ]*)?mid", t, re.I) else \
+        3 if re.search(r"\b(late|uber|min[- /]?max)", t, re.I) else 1 if re.search(r"\bmid", t, re.I) else 2
+    return (rank, r["order"])
+
+
+def carry_weapon_sets(recs: list[dict]) -> None:
+    """A tab with no weapon set 2 or 3 keeps the one from the tab before it: campaign tabs by level, then
+    the endgame stages. The carried set gets "same_as" with the tab it came from. Set 1 isn't touched."""
+    camp = sorted((r for r in recs if not r["endgame"] and not r.get("skip")),
+                  key=lambda r: ((r["level_range"] or [ACT_LEVELS.get((r["covers"] or [1])[0], (99,))[0]])[0], r["order"]))
+    ends = sorted((r for r in recs if r["endgame"] and not r.get("skip")), key=_stage_key)
+    last = {}  # set number -> (its items, the tab it's from)
+    for r in camp + ends:
+        ws = r.setdefault("weapon_sets", {})
+        for n in ("2", "3"):
+            if ws.get(n):
+                last[n] = (ws[n], r["title"].strip())
+            elif n in last:
+                ws[n] = {**last[n][0], "same_as": last[n][1]}
+
+
 def pick_acts(recs: list[dict]) -> tuple[list[dict], dict | None, list[dict]]:
     """One selector per campaign act, the endgame selector, and the selectors the app doesn't follow.
 
@@ -660,12 +688,8 @@ def pick_acts(recs: list[dict]) -> tuple[list[dict], dict | None, list[dict]]:
     same act. A selector for several acts ("Level 14-51 (Act 2, 3, 4)") is used for each of them, with each
     act's own share of its levels; a placeholder with no gems keeps only its first act."""
     import copy
-    # Early stages first, then mid, then plain "Endgame", then late and uber ones.
-    def stage_key(r):
-        t = r["title"]
-        rank = 0 if re.search(r"\bearly", t, re.I) and not re.search(r"\bearly[- /]*(?:to[- ]*)?mid", t, re.I) else \
-            3 if re.search(r"\b(late|uber|min[- /]?max)", t, re.I) else 1 if re.search(r"\bmid", t, re.I) else 2
-        return (rank, r["order"])
+    stage_key = _stage_key
+    carry_weapon_sets(recs)
     camp = [r for r in recs if not r["endgame"] and r["covers"]]
     if not camp:
         # a guide with no campaign tabs ("Early", "Midgame", "Endgame"): its earliest setup stands in for the campaign
@@ -689,6 +713,8 @@ def pick_acts(recs: list[dict]) -> tuple[list[dict], dict | None, list[dict]]:
                 if donor:
                     a[k] = copy.deepcopy(donor[k])
                     a.setdefault("filled_from", {})[k] = donor["title"]
+                    if k == "equipment":
+                        a["weapon_sets"] = copy.deepcopy(donor.get("weapon_sets") or {})
                     if k == "tree" and not a["ascendancy_order"]:
                         a["ascendancy_order"] = list(donor["ascendancy_order"])
         if not a["ascendancy_order"]:  # the ascendancy picks from another selector for the act
@@ -714,7 +740,7 @@ def pick_acts(recs: list[dict]) -> tuple[list[dict], dict | None, list[dict]]:
             # your level ("lvl 15-27" before "lvl 28-40") or the one you pick ("Level 1 - 22 (Maces)")
             a["stages"] = [{"title": r["title"].strip(), "level_range": r["level_range"], "used": r is best,
                             "skills": [g["skill"] for g in r["gems"]],
-                            **({"gems": r["gems"], "equipment": r["equipment"], "gem_order": r["gem_order"],
+                            **({"gems": r["gems"], "equipment": r["equipment"], "weapon_sets": r.get("weapon_sets") or {}, "gem_order": r["gem_order"],
                                 "requirements": r["requirements"], "notes": r["notes"],
                                 "sections": r["sections"]} if r is not best else {})}
                            for r in sorted(cands, key=lambda r: ((r["level_range"] or [99])[0], r["order"]))]
@@ -760,6 +786,7 @@ def diff(folder: Path, new: dict) -> dict:
     old_acts = {a["act"]: a for a in steps["acts"]}
     old_tree = {a["act"]: a for a in tree["acts"]}
     old_eq = {a["act"]: a.get("equipment", {}) for a in assets.get("acts", [])}
+    old_ws = {a["act"]: a.get("weapon_sets", {}) for a in assets.get("acts", [])}
     out = {"new_guide": False, "name": new["name"], "updated": {"old": steps["guide"].get("guide_updated_at"), "new": new["updated_at"]}, "acts": []}
     for a in new["acts"]:
         o = old_acts.get(a["act"], {"gems": [], "notes": None})
@@ -781,6 +808,10 @@ def diff(folder: Path, new: dict) -> dict:
         oe, ne = old_eq.get(a["act"], {}), a["equipment"]
         ch["gear"] = [{"slot": k, "old": (oe.get(k) or {}).get("name"), "new": (ne.get(k) or {}).get("name")}
                       for k in sorted(set(oe) | set(ne)) if (oe.get(k) or {}).get("name") != (ne.get(k) or {}).get("name") and k != "weaponSet2"]
+        ows, nws = old_ws.get(a["act"], {}), a.get("weapon_sets") or {}
+        ch["gear"] += [{"slot": f"{k} (weapon set {n})", "old": ((ows.get(n) or {}).get(k) or {}).get("name"), "new": ((nws.get(n) or {}).get(k) or {}).get("name")}
+                       for n in sorted(set(ows) | set(nws)) for k in ("mainHand", "offHand")
+                       if ((ows.get(n) or {}).get(k) or {}).get("name") != ((nws.get(n) or {}).get(k) or {}).get("name")]
         if o.get("notes") is None:
             ch["notes"] = {"baseline": True, "added": [], "removed": []}
         else:
@@ -888,6 +919,10 @@ def apply(folder: Path, new: dict, payload: dict) -> None:
         aa["gem_order"] = [o.replace("Of The", "of the").replace(" Of ", " of ") for o in a["gem_order"]]
         keep_set2 = aa.get("equipment", {}).get("weaponSet2")
         aa["equipment"] = {**a["equipment"], **({"weaponSet2": keep_set2} if keep_set2 else {})}
+        if a.get("weapon_sets"):
+            aa["weapon_sets"] = a["weapon_sets"]
+        else:
+            aa.pop("weapon_sets", None)
         aacts[a["act"]] = aa
         for name, art in a["skills_art"].items():
             cur_art = assets["skills"].setdefault(name, {})
@@ -911,7 +946,10 @@ def apply(folder: Path, new: dict, payload: dict) -> None:
         tree["endgame"] = ({"nodes": e["tree"]["nodes"], "named": {str(k): v for k, v in e["tree"]["named"].items()},
                             "attribute_nodes": {str(k): v for k, v in e["tree"]["attribute_nodes"].items()},
                             "ascendancy": list(e["ascendancy_order"])} if e.get("tree") else None)
-        assets["endgame"] = {"equipment": e["equipment"]}
+        assets["endgame"] = {"equipment": e["equipment"], **({"weapon_sets": e["weapon_sets"]} if e.get("weapon_sets") else {}),
+                             # each endgame stage's gear, in the same order as steps' endgame stages
+                             "stages": [{"title": x["title"], "equipment": x.get("equipment") or {}, "weapon_sets": x.get("weapon_sets") or {}}
+                                        for x in e.get("stages") or [e]]}
         for name, art in e["skills_art"].items():
             cur_art = assets["skills"].setdefault(name, {})
             for k, v in art.items():

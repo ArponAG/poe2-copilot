@@ -98,7 +98,7 @@ def tree_map(tree: Tree, tree_data_path: Path, class_name: str) -> dict:
 
 
 def tree_view(tree: Tree, tree_data_path: Path, guide_tree_file: Path, act: int, class_name: str,
-              mine: list[int] | None, asc: str = "") -> dict:
+              mine: list[int] | None, asc: str = "", count: int = 5) -> dict:
     guide_acts = json.loads(guide_tree_file.read_text(encoding="utf-8"))["acts"] if guide_tree_file.exists() else []
     usable = [a for a in guide_acts if a["act"] <= act]
     gt = usable[-1] if usable else None
@@ -116,7 +116,7 @@ def tree_view(tree: Tree, tree_data_path: Path, guide_tree_file: Path, act: int,
 
     have = set(mine) | ({start} if start else set())
     not_asc = lambda n: not tree.is_ascendancy(n)  # noqa: E731
-    steps = next_nodes(have, guide_nodes, tree, count=5, allowed=not_asc) if guide_nodes else []
+    steps = next_nodes(have, guide_nodes, tree, count=count, allowed=not_asc) if guide_nodes else []
     nxt = [nid for nid, _ in steps]
     attr_names = {"dex": "Dexterity", "str": "Strength", "int": "Intelligence", "any": "any attribute"}
     guide_attr = {int(k): attr_names.get(v, v) for k, v in (gt.get("attribute_nodes", {}) if gt else {}).items()}

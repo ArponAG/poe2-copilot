@@ -39,6 +39,17 @@ def name_of(name: str) -> str | None:
     return _by_lower().get((name or "").strip().lower())
 
 
+@lru_cache(maxsize=1)
+def _support_by_id() -> dict:
+    return {v["id"]: k for k, v in data().get("skills", {}).items() if v.get("kind") == "support" and v.get("id")}
+
+
+def support_by_path(path: str) -> str | None:
+    """A support gem's name from its item path, as the data spells it: the game shows SupportGemChain
+    as "Chain", the data and guides call it "Chain I"."""
+    return _support_by_id().get((path or "").split("?")[0])
+
+
 def known_name(name: str) -> str:
     """A skill name from the game as the data spells it. A weapon-specific variant the data doesn't list
     ("Parry Sword Two Hand", from the id ParrySwordTwoHand) falls back to its longest known start ("Parry")."""
@@ -47,6 +58,10 @@ def known_name(name: str) -> str:
     exact = name_of(name)
     if exact:
         return exact
+    # a support the game shows without its tier ("Chain") is tier I in the data
+    tier1 = name_of(name + " I")
+    if tier1:
+        return tier1
     if ":" in name and name_of(name.split(":")[0]):  # "Companion: Wolf" is the Companion gem
         return name_of(name.split(":")[0])
     words = name.split()

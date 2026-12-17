@@ -374,7 +374,7 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
         skill, sup = key.split("/", 1)
         g = act_gems.get(skill)
         # supports in a dropped skill are free to move too
-        if not (g or skill in dropped) or (g and sup in g["supports"]):
+        if not (g or skill in dropped) or (g and sup in (g.get("ok_supports") or g["supports"])):
             continue
         homes = [s for s, gg in act_gems.items() if s != skill and sup in gg["supports"] and f"{s}/{sup}" not in owned.supports]
         homes.sort(key=lambda s: s not in owned.gems)  # a skill you already have first
@@ -477,7 +477,7 @@ def next_actions(guide: dict, act: int, owned, gap: dict, live: dict, state: dic
     for key in sorted(owned.supports):
         skill, sup = key.split("/", 1)
         g = act_gems.get(skill)
-        if g and sup not in g["supports"]:
+        if g and sup not in (g.get("ok_supports") or g["supports"]):
             missing = [s for s in g["supports"] if f"{skill}/{s}" not in owned.supports]
             home = moves.get(key)
             if home:

@@ -4,7 +4,7 @@ $("page-gear").innerHTML = `
       <section class="g-next" id="g-next"></section>
       <div class="g-main">
         <div class="card g-doll-card">
-          <div class="card-head"><h2>Your gear</h2><span class="g-legend"><i class="lv3"></i>Matches the guide<i class="lv1"></i>Weak</span></div>
+          <div class="card-head"><h2>Your gear</h2><span id="g-sets"></span><span class="g-legend"><i class="lv3"></i>Matches the guide<i class="lv1"></i>Weak</span></div>
           <div class="g-inv" id="g-doll"></div>
         </div>
         <div class="card g-cmp" id="g-cmp"></div>
@@ -154,6 +154,35 @@ function gearFor(n) {
   return out;
 }
 
+// ---------- weapon sets: set 1 is the normal gear, sets 2 and 3 are the guide's swaps ----------
+// imported guides keep them in weapon_sets {"2": {mainHand, offHand}}; older ones only have a hand-written weaponSet2
+let gearSet = 1;
+function setsFor(n) {
+  const own = actAssets(n).weapon_sets || {}, ws = Object.keys(own).length || n === 1 ? own : actAssets(1).weapon_sets || {};
+  const from = ws === own ? n : 1, out = {};
+  // same_as: the author left this set empty here, so it's the one from an earlier tab
+  for (const [k, { same_as, ...hands }] of Object.entries(ws))
+    out[k] = { ...Object.fromEntries(Object.entries(hands).map(([h, it]) => [h, { item: it, from }])), ...(same_as ? { same_as } : {}) };
+  const old = gearFor(n).weaponSet2;
+  if (old && !out["2"]?.mainHand) out["2"] = { ...out["2"], mainHand: old };
+  return out;
+}
+const setNums = (n) => [1, ...Object.keys(setsFor(n)).map(Number).sort()];
+// the slots and guide items for the set you picked; the game only has a swap for set 2
+const SWAP = { mainHand: "Weapon 1 Swap", offHand: "Weapon 2 Swap" };
+function slotsNow(n) {
+  if (setNums(n).length < 2) { gearSet = 1; return SLOTS; }
+  if (!setNums(n).includes(gearSet)) gearSet = 1;
+  const rest = SLOTS.filter((sl) => sl.key !== "weaponSet2");
+  return gearSet === 1 ? rest : rest.map((sl) => sl.weapon ? { ...sl, weapon: false, set: gearSet, pob: gearSet === 2 ? SWAP[sl.key] : null } : sl);
+}
+function guideNow(n) {
+  const g = gearFor(n);
+  if (gearSet === 1) return g;
+  const ws = setsFor(n)[gearSet] || {};
+  return { ...g, mainHand: ws.mainHand, offHand: ws.offHand };
+}
+
 // dagger the guide wants for your level, and the next one
 function daggerPlan() {
   const lvl = S.level || 1, bases = G.steps.dagger_bases || [];
@@ -168,6 +197,7 @@ function wantLines(sl) {
   // the guide's own slot name first ("Rings and gloves"), else any entry that names this slot, so other guides work too
   const word = { mainHand: /weapon|dagger|sword|mace|axe|bow|staff|spear|claw|flail|wand|sceptre/i, offHand: /off.?hand|shield|focus|quiver|weapon|dagger/i,
     helmet: /helm/i, body: /body|chest/i, gloves: /glove/i, boots: /boot/i, leftRing: /ring/i, rightRing: /ring/i, amulet: /amulet/i, belt: /belt/i }[sl.key];
+  if (sl.set > 1) return { lines: [], note: "", tips: [] };  // the guide's stat list is for the main weapons
   const focus = gearFocusFor(curAct("gear"));
   const pr = focus.find((p) => p.slot === sl.prio) || (word && focus.find((p) => word.test(p.slot)));
   if (!pr) return { lines: [], note: "", tips: [] };
@@ -194,11 +224,12 @@ function checkSlot(sl, my, guideItem) {
       extra.push({ text: `${dp.want.base} or a newer dagger base`, label: dp.want.base, ok: isDagger && !behind, w: lines.length + 1, behind, isDagger });
     }
   }
-  if (sl.key === "weaponSet2" && guideItem) extra.push({ text: `${guideItem.name} on weapon set 2`, label: guideItem.name, ok: !!my && my.base === guideItem.name, w: 1 });
+  const swap = sl.key === "weaponSet2" || sl.set > 1;
+  if (swap && guideItem && sl.pob) extra.push({ text: `${guideItem.name} on weapon set ${sl.set || 2}`, label: guideItem.name, ok: !!my && my.base === guideItem.name, w: 1 });
   const rows = [...extra, ...checks];
   const tot = rows.reduce((a, r) => a + r.w, 0), got = rows.reduce((a, r) => a + (r.ok ? r.w : 0), 0);
   let score = tot ? got / tot : my ? 1 : 0;
-  if (my && my.rarity === "Normal" && !my.explicit.length && sl.key !== "weaponSet2") score = Math.min(score, 0.25);
+  if (my && my.rarity === "Normal" && !my.explicit.length && !swap) score = Math.min(score, 0.25);
   const level = !my ? 0 : score >= 0.67 ? 3 : score >= 0.34 ? 2 : 1;
   const hit = (t) => lines.some((l) => l.cats.some((c) => CATS[c].has.test(t) && !/Thorns/i.test(t)));
   return { rows, score, level, note, tips, hit };
@@ -246,7 +277,11 @@ function drawGear() {
   gearKey = gearStateKey();
   const n = curAct("gear"), guide = gearFor(n), { items: mine, src } = myItems();
   loadTargets();
-  const ups = pickUpgrades(mine, guide);
+  const ups = pickUpgrades(mine, guide);  // upgrades are always for the main set
+  const slots = slotsNow(n), shown = guideNow(n), sets = setNums(n);
+  $("g-sets").innerHTML = sets.length > 1 ? `<span class="g-sets-l">Weapon set</span><span class="g-seg g-sets">${sets.map((k) =>
+    `<button class="${k === gearSet ? "on" : ""}" data-gset="${k}" title="Weapon set ${k}${k === 1 ? ", your main weapons" : k === 2 ? ", your swap" : ", another swap from the guide"}">${k}</button>`).join("")}</span>${
+    setsFor(n)[gearSet]?.same_as ? `<span class="g-sets-same" title="This tab leaves weapon set ${gearSet} empty, so it keeps the one from ${esc(setsFor(n)[gearSet].same_as)}">Same as ${esc(setsFor(n)[gearSet].same_as)}</span>` : ""}` : "";
   if (!gearSel) gearSel = ups[0]?.sl.key || "mainHand";
 
   $("gear-info").innerHTML = infoBtn(G.assets?.gear_tip || "", "Gear tip");
@@ -272,10 +307,10 @@ function drawGear() {
       : `<div class="g-next-ok">${KIND_SVG?.tip || ""}<span>The guide gives no stats to check your gear against. Compare your items with the guide's items below.</span></div>`;
 
   // paper doll
-  $("g-doll").innerHTML = SLOTS.map((sl) => {
-    const my = mine[sl.pob], c = checkSlot(sl, my, guide[sl.key]?.item), art = artOf(my);
+  $("g-doll").innerHTML = slots.map((sl) => {
+    const my = mine[sl.pob], c = checkSlot(sl, my, shown[sl.key]?.item), art = artOf(my);
     const tip = `${sl.name}: ${my ? `${my.base} (${my.rarity})` : "empty"}`;
-    const q = (sl.imp > 0 || sl.key === "weaponSet2") ? "q" + c.level : "", up = ups.findIndex((u) => u.sl.key === sl.key);
+    const q = (sl.imp > 0 || sl.key === "weaponSet2") ? "q" + c.level : "", up = sl.set ? -1 : ups.findIndex((u) => u.sl.key === sl.key);
     return `<button class="g-slot ${sl.area} ${my ? "has " + rar(my) : "empty"} ${q} ${gearSel === sl.key ? "sel" : ""}" data-gslot="${sl.key}" title="${esc(tip)}">
       ${up >= 0 ? `<span class="g-upn" title="Upgrade ${up + 1} in the list above">${up + 1}</span>` : ""}
       ${art ? `<img src="${art}" alt="">` : `<span class="g-sil">${SLOT_SVG[sl.svg]}</span>`}
@@ -283,7 +318,7 @@ function drawGear() {
       <span class="g-slot-name ${my ? rar(my) : ""}">${my ? esc(my.base) : esc(sl.name)}</span></button>`;
   }).join("");
 
-  drawCompare(mine, guide);
+  drawCompare(mine, shown, slots);
   drawTrade();
   drawBagGear(); drawStashGear();
   drawDaggers(mine);
@@ -437,19 +472,19 @@ function numbersFor(sl, my, c, guideItem) {
     ${def}</div>`;
 }
 
-function drawCompare(mine, guide) {
-  const n = curAct("gear"), sl = SLOTS.find((x) => x.key === gearSel) || SLOTS[0];
+function drawCompare(mine, guide, slots = SLOTS) {
+  const n = curAct("gear"), sl = slots.find((x) => x.key === gearSel) || slots[0];
   const my = mine[sl.pob], got = guide[sl.key], c = checkSlot(sl, my, got?.item);
   // a guide item of another weapon type (a Trap where you hold a Dagger) is worth saying first
   const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z]/g, "");
   const wantCls = got?.item?.cls, myCls = BASE_BY_NAME[my?.base]?.c;
   const otherType = wantCls && myCls && norm(wantCls) !== norm(myCls) ? BASE_BY_NAME[got.item.name]?.c || got.item.name : "";
-  const verdict = !my ? ["bad", "Empty slot"] : otherType ? ["warn", "Other item type"] : c.level === 3 ? ["good", "Good match"] : c.level === 2 ? ["warn", "Partial match"] : ["bad", "Weak"];
+  const verdict = sl.set && !sl.pob ? ["warn", "Guide only"] : !got?.item && sl.set ? ["warn", "Not in this set"] : !my ? ["bad", "Empty slot"] : otherType ? ["warn", "Other item type"] : c.level === 3 ? ["good", "Good match"] : c.level === 2 ? ["warn", "Partial match"] : ["bad", "Weak"];
   $("g-cmp").innerHTML = `
-    <div class="g-cmp-head"><span class="g-cmp-ico">${SLOT_SVG[sl.svg]}</span><h2>${esc(sl.name)}</h2>
+    <div class="g-cmp-head"><span class="g-cmp-ico">${SLOT_SVG[sl.svg]}</span><h2>${esc(sl.name)}${sl.set ? `, set ${sl.set}` : ""}</h2>
       <span class="g-verdict ${verdict[0]}">${verdict[1]}</span>${c.note ? infoBtn(c.note) : ""}</div>
     <div class="g-cols">
-      <div class="g-col"><div class="g-col-h">You have</div>${itemCard(my, c)}</div>
+      <div class="g-col"><div class="g-col-h">You have</div>${sl.set && !sl.pob ? `<div class="g-empty">The game has two weapon sets. This one is another swap the guide offers.</div>` : itemCard(my, c)}</div>
       <div class="g-col"><div class="g-col-h">Guide wants</div>
         ${wantLines(sl).from ? `<p class="hint g-from">${esc(wantLines(sl).from)}. The author wrote no stat list for this slot.</p>` : ""}
         ${otherType ? `<p class="hint">The guide uses a ${esc(otherType.replace("TrapTool", "Trap"))} here. You hold a ${esc(myCls.replace("TrapTool", "Trap"))}.</p>` : ""}
@@ -488,11 +523,14 @@ const TR_RARITY = [["nonunique", "Any but unique"], ["rare", "Rare"], ["magic", 
 const TR_SORT = [["score", "Best"], ["value", "Per ex"], ["price", "Cheapest"]];
 let trPlans = {}, trBusy = "", trMsg = {}, trPicks = {}, trOpen = {}, trFound = {}, trCheck = null, trCheckIn = { text: "", price: "" }, trLimits = null, tradeLeagues = [],
   tradeLeague = localStorage.getItem("tradeLeague") || "";
+let trSortBy = JSON.parse(localStorage.getItem("tradeSortBy") || "{}");  // what the trade site lists first, per slot
+const sortByFor = (sl, p) => trSortBy[sl.pob] ?? p?.sorts?.[0]?.[0] ?? "";
 let trOpts = JSON.parse(localStorage.getItem("tradeOpts") || "{}");  // budget, currency, instant, rarity, sort: kept between slots
 if (!TR_CURRENCY.some(([v]) => v === trOpts.currency)) trOpts.currency = "exalted";
 fetch("/api/trade/leagues").then((r) => r.json()).then((d) => { tradeLeagues = d.leagues || []; if (!tradeLeague) tradeLeague = tradeLeagues[0] || ""; drawTrade(); }).catch(() => {});
 const loadLimits = () => fetch("/api/trade/limits").then((r) => r.json()).then((d) => { trLimits = d; drawTrade(); }).catch(() => {});
 loadLimits();
+setInterval(() => { if (trLimits?.blocked_for) loadLimits(); }, 30000);  // count a block down
 function tradeCats(sl) {
   const cats = [...new Set(wantLines(sl).lines.flatMap((l) => l.cats))];
   return cats.length ? cats : ["life", "res"];
@@ -507,7 +545,7 @@ const trDefence = (p) => p.useDefence === false ? null : p.defence;
 // the link search: the budget in exalted value covers listings in any currency
 function trBody(p) {
   const ex = (trOpts.currency || "exalted") === "exalted";
-  return { category: p.category, rows: p.rows, count: p.count, level_max: p.level_max, defence: trDefence(p),
+  return { category: p.category, rows: p.rows, count: p.count, level_max: p.level_max, defence: trDefence(p), sort_by: sortByFor(trSlot(), p) || null,
     price_max: trOpts.price || null, currency: trOpts.price && !ex ? trOpts.currency : null, instant: !!trOpts.instant,
     rarity: trOpts.rarity || "nonunique", league: tradeLeague };
 }
@@ -530,7 +568,7 @@ const openTrade = (p) => openUrl(() => post("/api/trade/link", trBody(p)));
 function rankPicks(sl, p) {
   return post("/api/trade/pick", { slot: sl.pob, tier: p.tier, rows: p.rows, count_stats: p.count, defence: trDefence(p), level_max: p.level_max,
     instant: !!trOpts.instant, rarity: trOpts.rarity || "nonunique", league: tradeLeague, count: 20, top: 12, compact: true, ids: true,
-    budget: trOpts.price || null, budget_currency: trOpts.currency || "exalted" }).catch((e) => ({ error: String(e) }));
+    budget: trOpts.price || null, budget_currency: trOpts.currency || "exalted", sort_by: sortByFor(sl, p) || null }).catch((e) => ({ error: String(e) }));
 }
 function pickRow(x, key) {
   const open = trOpen[key], found = trFound[x.id];
@@ -542,7 +580,7 @@ function pickRow(x, key) {
       ${open ? `<div class="g-pk-mods">${x.mods.split("; ").map((m) => `<div>${esc(m)}</div>`).join("")}${x.seller ? `<div class="g-pk-seller">Seller ${esc(x.seller)}</div>` : ""}</div>` : ""}</td>
     <td class="g-pk-price">${esc(x.price)}${x.ex != null && !/^[\d.]+ (Exalted|ex)$/i.test(x.price) ? `<small>${x.ex} ex</small>` : ""}</td>
     <td class="g-pk-find">${x.id ? (found?.url ? `<a class="btn sm" href="${esc(found.url)}" target="_blank" rel="noopener">Open</a>`
-      : found?.error ? `<span class="error" title="${esc(found.error)}">Gone</span>`
+      : found?.error ? `<span class="error" title="${esc(found.error)}">Sold</span>`
       : `<button class="btn sm" data-pk-find="${esc(x.id)}" ${trBusy ? "disabled" : ""}>${trBusy === x.id ? "..." : "Find"}</button>`) : ""}</td></tr>`;
 }
 function drawPicks(r, sl) {
@@ -578,7 +616,8 @@ function drawTrade() {
   const box = $("g-trade");
   if (!box || !S) return;
   const sl = trSlot();
-  if (!TRADE_CAT[sl.pob]) { box.style.display = "none"; return; }
+  // trade searches are for the main set's weapons only
+  if (!TRADE_CAT[sl.pob] || (sl.weapon && gearSet > 1)) { box.style.display = "none"; return; }
   box.style.display = "";
   const p = trPlans[sl.pob];
   const name = sl.weapon ? ((G.steps.dagger_bases || []).length ? "dagger" : "weapon") : sl.ring ? "ring" : sl.name.toLowerCase();
@@ -590,13 +629,27 @@ function drawTrade() {
   const statRows = p.rows.filter((r) => !["dps", "pdps", "edps"].includes(r.cat));
   const optional = statRows.filter((r) => r.on && !r.req).length;
   const msg = trMsg[sl.pob];
-  const cost = rankCost(), free = trLimits?.minute;
-  box.innerHTML = head + `
+  const cost = rankCost(), free = trLimits?.minute, blocked = Math.ceil((trLimits?.blocked_for || 0) / 60);
+  const you = p.you || {}, have = new Set(p.rows.map((r) => r.cat));
+  const RES = [["fire", "Fire", "fire"], ["cold", "Cold", "cold"], ["lightning", "Lightning", "light"], ["chaos", "Chaos", "chaos"]];
+  const resBits = RES.filter(([el]) => you.res?.[el]).map(([el, name, cat]) => {
+    const v = you.res[el], low = v.total < v.cap;
+    const shown = low ? `${v.total}/${v.cap}` : `${v.cap}/${v.cap}${v.total > v.cap ? ` (+${v.total - v.cap} spare)` : ""}`;
+    return `<span class="g-mine-res ${low ? "low" : ""}" title="${v.total} before the cap">${name} ${shown}${low && !have.has(cat) ? ` <button class="g-link" data-tr-addres="${cat}" title="Add ${name.toLowerCase()} resistance to the filters">+ add</button>` : ""}</span>`;
+  }).join("");
+  const a = you.attrs || {};
+  const youLine = resBits || you.life ? `<div class="g-mine">
+      ${resBits}
+      ${a.str != null ? `<span>Str ${a.str} · Dex ${a.dex} · Int ${a.int}</span>` : ""}
+      ${you.life ? `<span>Life ${you.life}</span>` : ""}${you.spirit_free != null ? `<span>Spirit free ${you.spirit_free}</span>` : ""}</div>` : "";
+  const sortBy = sortByFor(sl, p);
+  box.innerHTML = head + youLine + `
     <div class="g-tr-bar">
       <label class="g-f"><span>Budget</span><span class="g-f-in"><input type="number" min="0" step="1" data-tr-opt="price" value="${trOpts.price ?? ""}" placeholder="any">
         <select data-tr-opt="currency">${TR_CURRENCY.map(([v, t]) => `<option value="${v}" ${trOpts.currency === v ? "selected" : ""}>${t}</option>`).join("")}</select></span></label>
       <label class="g-f"><span>Max level</span><span class="g-f-in"><input type="number" min="1" max="100" data-tr-level value="${p.level_max ?? ""}"></span></label>
       <label class="g-f"><span>Rarity</span><span class="g-f-in"><select data-tr-opt="rarity">${TR_RARITY.map(([v, t]) => `<option value="${v}" ${(trOpts.rarity || "nonunique") === v ? "selected" : ""}>${t}</option>`).join("")}</select></span></label>
+      ${(p.sorts || []).length ? `<label class="g-f"><span>Sort by</span><span class="g-f-in"><select data-tr-sortby>${p.sorts.map(([v, t]) => `<option value="${v}" ${sortBy === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></span></label>` : ""}
       <label class="g-f g-tr-check"><span>Instant buyout</span><span class="g-f-in"><input type="checkbox" class="g-sw" data-tr-opt="instant" ${trOpts.instant ? "checked" : ""}></span></label>
     </div>
     <div class="g-seg g-tr-presets">${Object.entries(p.tiers).map(([k, t]) => `<button class="${p.tier === k ? "on" : ""}" data-tr-tier="${k}">${esc(t.label)}</button>`).join("")}</div>
@@ -621,10 +674,12 @@ function drawTrade() {
       ${sl.weapon && p.your_dps ? `<span title="The trade site shows every weapon at 20% quality, so yours is counted the same way">Yours: ${Math.round(p.your_dps / 1.1)} DPS at 20% quality</span>` : ""}
     </div>
     <div class="g-tr-go-row">
-      <button class="btn primary" id="g-tr-rank" ${trBusy ? "disabled" : ""}>${trBusy === "rank" ? "Ranking..." : "Rank the best for me"}</button>
+      <button class="btn primary" id="g-tr-rank" ${trBusy || blocked ? "disabled" : ""}>${trBusy === "rank" ? "Ranking..." : "Rank the best for me"}</button>
       <button class="btn" id="g-tr-open" ${trBusy ? "disabled" : ""}>${trBusy === sl.pob ? "Opening..." : "Open on the trade site"}</button>
-      <span class="hint">${msg?.error ? `<span class="error">${esc(msg.error)}</span>` : msg ? `${msg.total.toLocaleString()} found. <a href="${esc(msg.url)}" target="_blank" rel="noopener">Open again</a>`
-        : `Uses ${cost} search${cost > 1 ? "es" : ""}${free != null ? `, ${free} free this minute` : ""}`}</span>
+      <span class="hint">${msg?.error ? `<span class="error">${esc(msg.error)}</span>`
+        : msg ? `${msg.total != null ? `${msg.total.toLocaleString()} found. ` : "Opened in a new tab. "}<a href="${esc(msg.url)}" target="_blank" rel="noopener">Open again</a>`
+        : blocked ? `<span class="error">Trade site blocked for ${blocked} min.</span> Ranking waits, opening the site still works.`
+        : `Ranking uses ${cost} search${cost > 1 ? "es" : ""}${free != null ? `, ${free} free this minute` : ""}`}</span>
     </div>
     ${drawPicks(trPicks[sl.pob], sl)}
     ${drawCheck()}`;
@@ -666,6 +721,13 @@ document.addEventListener("click", async (e) => {
   const sl = trSlot(), p = trPlans[sl.pob];
   const tier = e.target.closest("[data-tr-tier]");
   if (tier) { await loadPlan(sl, tier.dataset.trTier); trMsg[sl.pob] = null; drawTrade(); return; }
+  const addRes = e.target.closest("[data-tr-addres]");
+  if (addRes && p) {
+    const cat = addRes.dataset.trAddres, x = (p.extra || []).find((r) => r.cat === cat);
+    p.rows.push({ ...(x || { cat, label: cat }), min: null, on: true, req: true });
+    p.extra = (p.extra || []).filter((r) => r.cat !== cat);
+    trMsg[sl.pob] = null; drawTrade(); return;
+  }
   const srt = e.target.closest("[data-tr-sort]");
   if (srt) { trOpts.sort = srt.dataset.trSort; localStorage.setItem("tradeOpts", JSON.stringify(trOpts)); drawTrade(); return; }
   const find = e.target.closest("[data-pk-find]");
@@ -716,7 +778,8 @@ document.addEventListener("change", (e) => {
     drawTrade();
     return;
   }
-  if (el.dataset.trOn != null) p.rows[+el.dataset.trOn].on = el.checked;
+  if (el.dataset.trSortby != null) { trSortBy[sl.pob] = el.value; localStorage.setItem("tradeSortBy", JSON.stringify(trSortBy)); }
+  else if (el.dataset.trOn != null) p.rows[+el.dataset.trOn].on = el.checked;
   else if (el.dataset.trReq != null) { const r = p.rows[+el.dataset.trReq]; r.req = el.checked; if (el.checked) r.on = true; }
   else if (el.dataset.trMin != null) p.rows[+el.dataset.trMin].min = el.value === "" ? null : +el.value;
   else if (el.dataset.trDef != null) p.useDefence = el.checked;
@@ -744,6 +807,8 @@ setInterval(() => {
 }, 1000);
 
 document.addEventListener("click", (e) => {
+  const s = e.target.closest("[data-gset]");
+  if (s) { gearSet = +s.dataset.gset; drawGear(); return; }
   const b = e.target.closest("[data-gslot]");
   if (!b) return;
   gearSel = b.dataset.gslot;

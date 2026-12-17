@@ -28,7 +28,7 @@ from dotenv import load_dotenv
 from poe2helper.buildcheck import base_class, compare, guide_act_for_level, guide_build
 from poe2helper import granted
 from poe2helper.gap import act_gap
-from poe2helper.guide import GUIDE_DIR, GuideError, available_guides, guide_for_level, load_guide, stage_for
+from poe2helper.guide import GUIDE_DIR, GuideError, ahead_setups, available_guides, guide_for_level, load_guide, stage_for, setup_act, with_ahead
 from poe2helper.logparse import LevelUp, parse_line
 from poe2helper import mobalytics
 from poe2helper import gearscore
@@ -39,6 +39,7 @@ from poe2helper.pobsync import PobSync
 from poe2helper.memsync import MemSync
 from poe2helper.advisor import next_actions, wishlist as gem_wishlist, tier_of, attr_warnings
 from poe2helper.bagcheck import check as bag_check, weapon_dps
+from poe2helper.actprep import act_prep
 from poe2helper import trade
 from poe2helper.progress import Progress
 from poe2helper.treeview import tree_map, tree_view
@@ -318,13 +319,38 @@ class App:
                                       "picked": str(a["act"]) in picks}
         return out
 
+    def phys_build(self) -> bool:
+        """The guide's main attacks use Brutality, which turns off their elemental damage, so a weapon's
+        elemental damage does nothing for them."""
+        try:
+            lg, act = self.level_guide(), self.stage()
+            gems = next((a.get("gems") or [] for a in lg.get("acts", []) if a.get("act") == act), [])
+        except Exception:
+            return False
+        hits = sum(1 for g in gems if any(str(s).startswith("Brutality") for s in g.get("supports") or []))
+        return hits >= 2
+
     def level_guide(self, act: int | None = None) -> dict:
         """The guide as it applies at your level: an act's earlier stage while you're still in its levels.
         An endgame stage comes as one more act at the end."""
         act = act or self.stage()
         if act >= self.END_ACT:
             return {**self.guide, "acts": self.guide["acts"] + self.end_stages()}
-        return guide_for_level(self.guide, self.progress.act_data()["act"], self.watcher.state.get("level"), self.setup_picks())
+        ga, level = self.progress.act_data()["act"], self.watcher.state.get("level")
+        lg = guide_for_level(self.guide, ga, level, self.setup_picks())
+        return with_ahead(lg, ga, self.ahead(lg))
+
+    def ahead(self, lg: dict | None = None) -> dict:
+        """Skills you've set up the way a later act wants, so they count as ahead, not wrong."""
+        ga, level = self.progress.act_data()["act"], self.watcher.state.get("level")
+        lg = lg or guide_for_level(self.guide, ga, level, self.setup_picks())
+        live = self.memsync.live if self.memsync.status.get("running") else {}
+        socketed = dict((live or {}).get("gem_supports") or {})
+        if not socketed:
+            for k in self.owned.supports:
+                sk, _, sp = k.partition("/")
+                socketed.setdefault(sk, []).append(sp)
+        return ahead_setups(lg, ga, level, socketed)
 
     def gap(self, act: int | None = None) -> dict:
         with self.lock:
@@ -434,6 +460,8 @@ class App:
                     stage_for(self.guide, act["act"], level, self.setup_picks().get(str(act["act"])))),
                 # every act whose setup comes from another of the guide's tabs, and the ones you picked
                 "stage_setups": self.stage_setups(),
+                # skills already on a later act's setup: {act: the setup act they replace, skills: {...}}
+                "ahead": {"act": setup_act(self.guide, act["act"])["act"], "skills": self.ahead()},
                 "setup_picks": self.setup_picks(),
                 "level": level,
                 "zone": st.get("zone"),
@@ -470,6 +498,17 @@ class App:
             except Exception as e:  # the advisor must never break the page
                 out["actions"] = []
                 out["actions_error"] = str(e)
+            # what later acts ask for that you can already do, and a preview of the next act once yours is done
+            try:
+                ga = act["act"]
+                gd = GUIDE_DIR / self.guide_name
+                af = gd / "assets.json"
+                orders = {x.get("act"): x.get("gem_order") or [] for x in
+                          (json.loads(af.read_text(encoding="utf-8")).get("acts") or [])} if af.exists() else {}
+                out["act_prep"] = act_prep(self.level_guide(ga), ga, self.owned, out["live"] or {}, level,
+                                           p.act_steps(), p.status, self.tree, orders, gd) if ga < self.END_ACT else None
+            except Exception as e:
+                out["act_prep"], out["act_prep_error"] = None, str(e)
             # gear in your bag: equip, identify, wait or sell; equips and identifies join "Do this next"
             try:
                 live = out["live"] or {}
@@ -681,6 +720,31 @@ class App:
         out["asc_own"] = asc["mine"]
         return out
 
+    def tree_overlay_json(self, count: int = 10) -> dict:
+        """Small read-only view for the in-game overlay (GameHelper2 CopilotTree plugin):
+        the next nodes in the order to take them, with names, plus taken and guide ids."""
+        act = min(self.stage(), self.guide["acts"][-1]["act"])
+        game = self.watcher.state.get("class") or (self.last_build or {}).get("class") or ""
+        cls = base_class(game) if game else self.guide["guide"].get("class", "")
+        t = tree_view(self.tree, TREE_PATH, GUIDE_DIR / self.guide_name / "tree.json", act, cls,
+                      sorted(self.owned.nodes), count=max(1, min(count, 40)))
+        attr = {i["id"]: i.get("attr") for i in t["next_info"]}
+        lead = {i["id"]: i.get("leads_to") for i in t["next_info"]}
+        # "from" is the taken (or earlier) node each step hangs off, so the overlay can draw the path
+        have = set(t["mine"]) | ({t["start"]} if t["start"] else set())
+        nxt = []
+        for n in t["next"]:
+            links = self.tree.nodes.get(n, {}).get("links", [])
+            src = next((x for x in links if x in have), None)
+            have.add(n)
+            nxt.append({"id": n, "name": self.tree.name(n, cls), "big": self.tree.is_big(n), "attr": attr.get(n),
+                        "from": src, "leads_to": lead.get(n),
+                        "leads_to_name": self.tree.name(lead[n], cls) if lead.get(n) else None})
+        return {"guide_name": self.guide["guide"].get("name") or self.guide_name, "act": t["act"],
+                "tree_act": t["tree_act"], "cls": cls, "next": nxt, "mine": t["mine"], "guide": t["guide"],
+                "off": t["off"], "start": t["start"],
+                "goals": [{"id": g["id"], "name": g["name"], "points": g["points"]} for g in t["goals"]]}
+
     def tree_map_json(self, cls: str) -> dict:
         return tree_map(self.tree, TREE_PATH, cls or self.tree_json(None)["cls"])
 
@@ -858,6 +922,18 @@ class App:
                        str(body.get("tier") or "cheap"), values)
         p["guide_item"] = guide_item
         p["league"], p["weapon_class"], p["your_dps"] = c["league"], c["weapon_class"], round(c["dps"] * 1.1) if c["dps"] else None
+        # your numbers, so a manual search can aim at what's missing
+        res, char, attrs = self.res_totals(), self.char_stats(), self.char_attrs()
+        p["you"] = {"res": {el: {"total": round(v["total"]), "cap": round(v["cap"])} for el, v in (res or {}).items()},
+                    "attrs": {k: attrs.get(k) for k in ("str", "dex", "int") if attrs.get(k) is not None},
+                    "life": char.get("life"), "spirit_free": char.get("spirit_free")}
+        # what the trade site can list first; physical DPS first for weapons, Brutality-style builds waste elemental damage
+        if p["category"].startswith("weapon"):
+            p["sorts"] = [["pdps", "Physical DPS"], ["dps", "Total DPS"], ["", "Cheapest"]]
+        else:
+            first = next((r["cat"] for r in p["rows"] if r["cat"] in trade.STATS and r["cat"] != "evasion"), None)
+            opts = [first, "life", "res"] + (["move"] if c["slot"] == "Boots" else []) + (["spirit"] if c["slot"] == "Amulet" else [])
+            p["sorts"] = [[k, trade.LABEL.get(k, k)] for k in dict.fromkeys(o for o in opts if o)] + [["", "Cheapest"]]
         return p
 
     def gear_targets(self) -> dict:
@@ -1049,7 +1125,7 @@ class App:
             raise ValueError("Rank again: Copilot no longer has that listing.")
         got = trade.link(x["league"], trade.item_query(x["category"], x))
         if not got["total"]:
-            raise ValueError("It sold or the price changed.")
+            raise ValueError("Sold: it's gone from the trade site, or the seller changed the price.")
         return {"url": got["url"]}
 
     def trade_pick(self, body: dict) -> dict:
@@ -1080,7 +1156,8 @@ class App:
         on = {r["cat"] for r in rows if r["on"] and r["cat"] in trade.STATS and r["cat"] != "evasion"}
         guide_order = [f for w in gearscore.wants(slot, pri) for f in w["families"]]
         first = next((f for f in guide_order if f in on), None) or next(iter(sorted(on)), None)
-        sort_by = body.get("sort_by") or ((("dps" if slot.startswith("Weapon") else first) if budget else None))
+        phys = slot.startswith("Weapon") and self.phys_build()
+        sort_by = body.get("sort_by") or (((("pdps" if phys else "dps") if slot.startswith("Weapon") else first) if budget else None))
         q = trade.query_from(p["category"], rows, int(body.get("min_stats") or body.get("count_stats") or p["count"]),
                              body.get("level_max") or p["level_max"], defence,
                              None if budget else body.get("price_max"), None if budget else body.get("currency") or None,
@@ -1095,7 +1172,7 @@ class App:
             ranges = [(None, budget)]
         else:
             ranges = [None]  # the old way: price_max and currency as given
-        count = max(1, min(int(body.get("count") or 20), 100))
+        count = max(1, min(int(body.get("count") or 20), 40))  # each 10 is one more call to the site
         searches, items, seen, notes = [], [], set(), []
         for rg in ranges:
             qq = q if rg is None else trade.with_price(q, *rg)
@@ -1122,7 +1199,7 @@ class App:
             if budget and (it.get("price_ex") is None or it["price_ex"] > budget * 1.001):
                 continue  # over budget, or a currency with no known rate
             sc = gearscore.score(it["mods"], it.get("dps"), worn, slot, pri, targets, c["level"], res, c["cls"],
-                                 {"ev": it.get("ev"), "pdps": it.get("pdps"), "sockets": it.get("sockets")}, char)
+                                 {"ev": it.get("ev"), "pdps": it.get("pdps"), "sockets": it.get("sockets"), "phys_only": phys}, char)
             cant = gearscore.wear_check(it.get("reqs") or {}, it["mods"], worn, attrs, c["cls"])
             ex = it.get("price_ex")
             per_ex = round(sc["score"] / max(ex, 0.25), 1) if ex is not None and sc["score"] > 0 and not cant else None
@@ -1188,7 +1265,7 @@ class App:
         per_slot, notes, best = [], [], []
         for slot in slots:
             first = next((f for w in gearscore.wants(slot, pri) for f in w["families"] if f in trade.STATS and f != "evasion"), None)
-            sort_by = "dps" if slot.startswith("Weapon") else first
+            sort_by = ("pdps" if self.phys_build() else "dps") if slot.startswith("Weapon") else first
             try:
                 r = self.trade_pick({"slot": slot, "budget": budget, "bands": [[None, budget]], "count": int(body.get("count") or 10),
                                      "top": int(body.get("per_slot") or 2), "compact": True, "ids": bool(body.get("ids")), "keep_picks": True, "sort": "score", "sort_by": sort_by, "league": league,
@@ -1252,8 +1329,9 @@ class App:
         worn = self._worn_for(slot, pri, targets, level, bool(body.get("exact")))
         res = self.res_totals(body.get("res_other"))
         cls = self.guide["guide"].get("class") or ""
+        phys = slot.startswith("Weapon") and self.phys_build()
         sc = gearscore.score(it["mods"], it["dps"], worn, slot, pri, targets, level, res, cls,
-                             {"ev": it.get("ev"), "pdps": it.get("pdps"), "sockets": it.get("sockets")}, self.char_stats())
+                             {"ev": it.get("ev"), "pdps": it.get("pdps"), "sockets": it.get("sockets"), "phys_only": phys}, self.char_stats())
         it["cant_wear"] = gearscore.wear_check(it.get("reqs") or {}, it["mods"], worn, self.char_attrs(), cls)
         ex = None
         m = re.match(r"\s*([\d.]+)\s*([a-z-]+)", str(body.get("price") or ""), re.I)
@@ -1277,11 +1355,14 @@ class App:
         """Send your filters to the trade site and return the link that opens the search."""
         q = trade.query_from(str(body.get("category") or ""), body.get("rows") or [], int(body.get("count") or 0),
                              body.get("level_max"), body.get("defence"), body.get("price_max"), body.get("currency") or None,
-                             bool(body.get("instant")), str(body.get("rarity") or "nonunique"))
+                             bool(body.get("instant")), str(body.get("rarity") or "nonunique"), body.get("sort_by") or None)
         if not q["query"]["filters"]["type_filters"]["filters"]["category"]["option"]:
             raise trade.TradeError("Pick a slot first.")
         league = str(body.get("league") or "") or trade.leagues()[0]
-        return trade.link(league, q)
+        url = trade.url_for(league, q)
+        if len(url) < 7000:  # the site runs it when the page opens, so this works during a block too
+            return {"url": url, "total": None}
+        return trade.link(league, q)  # too long for a link: ask the site for a search id
 
     def guides_json(self) -> dict:
         out = []
@@ -1396,6 +1477,9 @@ def make_handler(app: App):
                 if path == "/api/tree":
                     act = q.get("act", [""])[0]
                     return self.send_json(app.tree_json(int(act) if act.isdigit() else None))
+                if path == "/api/tree-overlay":
+                    count = q.get("count", [""])[0]
+                    return self.send_json(app.tree_overlay_json(int(count) if count.isdigit() else 10))
                 if path == "/api/tree-map":
                     return self.send_json(app.tree_map_json(q.get("cls", [""])[0]))
                 if path == "/api/gap":

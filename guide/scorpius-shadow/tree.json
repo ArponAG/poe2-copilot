@@ -688,7 +688,14 @@
    7294,
    39307,
    37026,
-   27513
+   27513,
+   58593,
+   26556,
+   59657,
+   18314,
+   60239,
+   49356,
+   42078
   ],
   "named": {
    "49220": "Nimble Hands",
@@ -716,7 +723,10 @@
    "32683": "Paralysed in Fear",
    "32721": "Distracted Target",
    "1420": "Dizzying Sweep",
-   "52971": "The Soul Meridian"
+   "52971": "The Soul Meridian",
+   "59657": "First Teachings of the Keeper",
+   "49356": "First Principle of the Hollow",
+   "42078": "The Hollowkeeper"
   },
   "attribute_nodes": {
    "11604": "str",
@@ -741,8 +751,7 @@
    "First Blood",
    "Prospero's Blade",
    "Reaper's Touch",
-   "Soul Collector",
-   "Dark Fortune"
+   "Soul Collector"
   ]
  }
 }

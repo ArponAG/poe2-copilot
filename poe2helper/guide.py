@@ -174,3 +174,54 @@ def guide_for_level(guide: dict, act: int, level: int | None, picks: dict | None
             changed = True
         acts.append(x)
     return {**guide, "acts": acts} if changed else guide
+
+
+def ahead_setups(guide: dict, act: int, level: int | None, socketed: dict) -> dict:
+    """Skills you've already set up the way a later act wants: {skill: {"act", "supports", "ok"}}.
+    A later act counts when it's the next one or your level has reached it. The act whose list matches
+    more of your socketed supports wins (a tie goes to the later act if you hold one of its own supports). ok is every support any of those acts
+    uses on the skill, so none of them counts as wrong."""
+    cur = setup_act(guide, act)
+    later = [a for a in sorted(guide.get("acts", []), key=lambda a: a["act"])
+             if a["act"] > cur["act"] and a.get("gems") and setup_act(guide, a["act"]) is a
+             and (a["act"] == act + 1 or (level and (a.get("level_range") or [None])[0] is not None
+                                           and level >= a["level_range"][0]))]
+    out = {}
+    for g in cur.get("gems") or []:
+        sk, have = g["skill"], set(socketed.get(g["skill"]) or [])
+        if not have:
+            continue
+        best, score = None, len(have & set(g.get("supports") or []))
+        ok = set(g.get("supports") or [])
+        for a in later:
+            lg = next((x for x in a["gems"] if x["skill"] == sk), None)
+            if not lg:
+                continue
+            ok |= set(lg.get("supports") or [])
+            s = len(have & set(lg.get("supports") or []))
+            # a tie goes to the later act when you hold one of its own supports: you're moving to it
+            if s > score or (s == score and s and have & (set(lg.get("supports") or []) - set(g.get("supports") or []))):
+                best, score = (a["act"], lg), s
+        if best:
+            out[sk] = {"act": best[0], "supports": list(best[1].get("supports") or []), "ok": sorted(ok)}
+        elif ok != set(g.get("supports") or []):
+            out[sk] = {"act": None, "supports": list(g.get("supports") or []), "ok": sorted(ok)}
+    return out
+
+
+def with_ahead(guide: dict, act: int, ahead: dict) -> dict:
+    """The guide with your act's setup following each skill's later-act setup from ahead_setups."""
+    if not ahead:
+        return guide
+    sa = setup_act(guide, act)["act"]
+    acts = []
+    for a in guide["acts"]:
+        if a["act"] == sa:
+            gems = []
+            for g in a.get("gems") or []:
+                x = ahead.get(g["skill"])
+                gems.append(dict(g, supports=x["supports"], ok_supports=x["ok"], **({"ahead": x["act"]} if x["act"] else {}))
+                            if x else g)
+            a = dict(a, gems=gems)
+        acts.append(a)
+    return {**guide, "acts": acts}

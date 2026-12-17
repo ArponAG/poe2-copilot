@@ -142,6 +142,8 @@ def wants(slot: str, priorities: list) -> list[dict]:
         if only and only.group(1).lower().rstrip("s") not in slot.lower():
             continue
         fams = [k for k, (_, want, _) in CATS.items() if want.search(text)]
+        if slot == "Amulet":  # amulets can't roll +melee skill levels in 1.0 (none on trade), so don't ask for it
+            fams = [f for f in fams if f != "melee"]
         if fams:
             out.append({"text": text, "families": fams})
     return out
@@ -291,8 +293,11 @@ def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot
     n = len(ws)
     parts, tot_w, tot = [], 0, 0.0
     weapon = slot.startswith("Weapon")
+    phys_only = bool(extra.get("phys_only")) and extra.get("pdps") is not None
+    if phys_only:  # Brutality skills deal no elemental damage, so only the physical part counts
+        cand_dps = extra["pdps"]
     if weapon and cand_dps is not None:
-        my_dps = weapon_dps(worn, TRADE_QUALITY) or 0
+        my_dps = weapon_dps(worn, TRADE_QUALITY, phys_only) or 0
         if extra.get("sockets") and extra.get("pdps"):  # a rune adds to the physical part
             rune = round(extra["pdps"] * RUNE_PHYS * extra["sockets"], 1)
             parts.append({"stat": "empty rune socket", "you": 0, "listing": extra["sockets"], "change": rune,
@@ -300,7 +305,8 @@ def score(cand_lines: list[str], cand_dps: float | None, worn: dict | None, slot
             cand_dps = cand_dps + rune
         g = (targets.get("dps") or {}).get("good") or max(my_dps, 30)
         d = (cand_dps - my_dps) / g
-        parts.append({"stat": "damage per second", "you": round(my_dps, 1), "listing": cand_dps, "change": round(cand_dps - my_dps, 1)})
+        parts.append({"stat": "physical damage per second" if phys_only else "damage per second", "you": round(my_dps, 1),
+                      "listing": cand_dps, "change": round(cand_dps - my_dps, 1)})
         tot += max(-1.5, min(2.0, d)) * (n + 1)
         tot_w += n + 1
         ca, cb = mine.get("crit_local", 0), cand.get("crit_local", 0)

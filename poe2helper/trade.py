@@ -12,6 +12,7 @@ import json
 import re
 import threading
 import time
+from pathlib import Path
 from urllib.parse import quote
 
 import requests
@@ -84,6 +85,22 @@ class TradeError(Exception):
 _cache: dict = {}
 _lock = threading.Lock()
 _blocked_until = 0.0
+_calm_until = 0.0  # after a block the site is quicker to block again, so go at half speed for a while
+# a block outlives a Copilot restart, so keep it on disk
+_BLOCK_FILE = Path(__file__).resolve().parent.parent / "data" / "trade_block.json"
+_LEAGUE_FILE = Path(__file__).resolve().parent.parent / "data" / "trade_leagues.json"  # for when the site won't answer
+try:
+    _b = json.loads(_BLOCK_FILE.read_text(encoding="utf-8"))
+    _blocked_until, _calm_until = float(_b.get("blocked_until", 0)), float(_b.get("calm_until", 0))
+except (OSError, ValueError):
+    pass
+
+
+def _save_block() -> None:
+    try:
+        _BLOCK_FILE.write_text(json.dumps({"blocked_until": _blocked_until, "calm_until": _calm_until}), encoding="utf-8")
+    except OSError:
+        pass
 
 
 class Limiter:
@@ -92,18 +109,24 @@ class Limiter:
     small rule and a 20% margin under the others. It waits a few seconds when that's enough, and refuses when the wait would be long, so a
     busy minute never turns into the site's long timeout."""
 
-    def __init__(self, rules: list[tuple[int, int]], spacing: float):
+    def __init__(self, rules: list[tuple[int, int]], spacing: float, caps: dict | None = None):
         self.rules, self.spacing, self.hits = rules, spacing, []
+        self.caps = caps or {}  # {period: most calls}, tighter than the published rules
         self.lock = threading.Lock()
 
     def wait_for(self, n: int = 1) -> float:
         """Seconds until n more calls fit under every rule."""
         now = time.time()
         self.hits = [h for h in self.hits if now - h < max(p for _, p in self.rules)]
-        wait = max(0.0, self.spacing - (now - self.hits[-1])) if self.hits else 0.0
+        calm = now < _calm_until
+        spacing = self.spacing * (2 if calm else 1)
+        wait = max(0.0, spacing - (now - self.hits[-1])) if self.hits else 0.0
         for mx, period in self.rules:
             recent = sorted(h for h in self.hits if now - h < period)
             room = mx - 1 if mx <= 5 else int(mx * 0.8)  # a margin: the site doubles its timeout for repeat offenders
+            room = min(room, self.caps.get(period, room))
+            if calm:
+                room = max(1, room // 2)
             over = len(recent) + n - room
             if over > 0:
                 wait = max(wait, recent[min(over, len(recent)) - 1] + period - now if recent else period)
@@ -148,9 +171,11 @@ class Limiter:
 
 # the spacing is wider than the published rules need: the site also blocks quick bursts of search and fetch
 # (a 600 s block with its counters far under every rule, seen on 2026-12-17)
-SEARCHES = Limiter([(5, 10), (15, 60), (30, 300)], 3.5)
+# the site blocked the 8th search in a minute (21:43, 2026-12-17) with its counters at 7/15 and 17/30, so stay
+# well under what it publishes
+SEARCHES = Limiter([(5, 10), (15, 60), (30, 300)], 5.0, caps={60: 6, 300: 14})
 LOG: list[dict] = []  # the last 30 searches: time, status and the site's rate headers, for /api/trade/limits
-FETCHES = Limiter([(12, 4), (16, 12)], 1.2)
+FETCHES = Limiter([(12, 4), (16, 12)], 2.5)  # slow on purpose: quick fetch bursts got a 600 s block twice
 
 
 def search_wait(n: int) -> float:
@@ -166,9 +191,11 @@ def limits() -> dict:
     for mx, period in SEARCHES.rules:
         if period in (60, 300):
             used = sum(1 for h in SEARCHES.hits if now - h < period)
-            room["minute" if period == 60 else "five_minutes"] = max(0, (mx - 1 if mx <= 5 else int(mx * 0.8)) - used)
+            cap = min(mx - 1 if mx <= 5 else int(mx * 0.8), SEARCHES.caps.get(period, mx))
+            room["minute" if period == 60 else "five_minutes"] = max(0, cap - used)
     return {"searches_left": searches_left(), **room, "search_rules": SEARCHES.rules, "fetch_rules": FETCHES.rules,
-            "blocked_for": max(0, int(_blocked_until - now)), "recent": LOG[-12:]}
+            "blocked_for": max(0, int(_blocked_until - now)), "half_speed_for": max(0, int(_calm_until - now)),
+            "recent": LOG[-12:]}
 
 
 def searches_left() -> int:
@@ -234,19 +261,32 @@ def with_price(q: dict, lo: float | None, hi: float | None) -> dict:
 
 def leagues() -> list[str]:
     """Trade leagues for PoE2, the current challenge league first."""
+    global _blocked_until, _calm_until
     hit = _cache.get("leagues")
     if hit and time.time() - hit[0] < 3600:
         return hit[1]
+    saved = _LEAGUE_FILE.exists() and json.loads(_LEAGUE_FILE.read_text(encoding="utf-8") or "[]")
+    if time.time() < _blocked_until and (hit or saved):  # asking now would only make a block longer
+        return hit[1] if hit else saved
     try:
         r = requests.get(f"{API}/data/leagues", headers=HEADERS, timeout=15)
+        if r.status_code == 429:  # the site is blocking this PC: remember it like a search block
+            _blocked_until = time.time() + int(r.headers.get("Retry-After") or 60)
+            _calm_until = _blocked_until + 1800
+            _save_block()
         r.raise_for_status()
         names = [x["id"] for x in r.json().get("result", []) if x.get("realm") == "poe2"]
     except (requests.RequestException, ValueError) as e:
-        if hit:  # the site is busy or down: the last list is still right
-            return hit[1]
+        # the site is busy, down or blocking: the last list is still right, so the Gear page keeps working
+        if hit or saved:
+            return hit[1] if hit else saved
         raise TradeError(f"Couldn't reach the trade site: {e}")
     names.sort(key=lambda n: (n in ("Standard", "Hardcore"), n.startswith("HC ") or n.startswith("Hardcore")))
     _cache["leagues"] = (time.time(), names)
+    try:
+        _LEAGUE_FILE.write_text(json.dumps(names), encoding="utf-8")
+    except OSError:
+        pass
     return names
 
 
@@ -301,6 +341,8 @@ def plan(slot: str, cats: list[str], level: int, min_dps: float | None = None, c
     Weapons filter on damage per second (which already counts their damage and speed mods)."""
     t = TIERS.get(tier) or TIERS["cheap"]
     cat = _category(slot, weapon_class)
+    if cat == "accessory.amulet":  # no amulet rolls +melee skill levels in 1.0, so the filter finds nothing
+        cats = [c for c in cats if c != "melee"]
     rows = []
     if cat.startswith("weapon"):
         base = min_dps or 0
@@ -361,7 +403,9 @@ def query_from(category: str, rows: list[dict], count: int = 0, level_max: int |
     if rarity in ("nonunique", "rare", "magic", "unique"):
         flt["type_filters"]["filters"]["rarity"] = {"option": rarity}
     req = {"lvl": {"max": int(level_max)}} if level_max else {}
-    for k, v in (attr_max or {}).items():  # attribute requirements the character can meet (with some room for the item's own)
+    # attribute requirements the character can meet (with some room for the item's own). Not on jewellery: it has no
+    # requirements, and the site drops every item without one when a requirement filter is set
+    for k, v in ({} if category.startswith("accessory") else attr_max or {}).items():
         if k in ("str", "dex", "int") and v:
             req[k] = {"max": int(v)}
     if req:
@@ -402,6 +446,12 @@ def query_from(category: str, rows: list[dict], count: int = 0, level_max: int |
     return q
 
 
+def url_for(league: str, q: dict) -> str:
+    """The trade site link that runs this search when opened, with no request from Copilot (so a block can't stop it).
+    The site reads the query from ?q=."""
+    return f"{SITE}/{quote(league)}?q={quote(json.dumps(q, separators=(',', ':')))}"
+
+
 def link(league: str, q: dict) -> dict:
     """Send the search and get back the trade site link that opens it: {url, total}."""
     key = json.dumps(["link", league, q], sort_keys=True)
@@ -419,17 +469,23 @@ def link(league: str, q: dict) -> dict:
 
 
 def listings(league: str, q: dict, count: int = 20) -> dict:
-    """Run a search and fetch the first listings in full (up to 100, the most one search returns), for scoring:
+    """Run a search and fetch the first listings in full (up to 40, so a search stays a few calls), for scoring:
     {url, total, items:[{id, name, base, rarity, ilvl, level, price, price_ex, mods, dps, pdps, edps, defences, instant, account}]}.
     One search, then one fetch per 10 listings. price_ex is the price in exalted orbs (None for an unknown currency)."""
     key = json.dumps(["listings", league, q, count], sort_keys=True)
     with _lock:
         hit = _cache.get(key)
-        if hit and time.time() - hit[0] < 300:
+        if hit and time.time() - hit[0] < 900:  # 15 minutes: the same search again costs nothing
             return hit[1]
+        # a bigger read of the same search is cached too: reuse it for a smaller one
+        for k, (t, v) in list(_cache.items()):
+            if isinstance(k, str) and k.startswith('["listings"') and time.time() - t < 900:
+                kk = json.loads(k)
+                if kk[1] == league and kk[2] == q and kk[3] >= count:
+                    return {**v, "items": v["items"][:count]}
         try:
             s = _post_search(league, q)
-            ids = s.get("result", [])[:max(1, min(count, 100))]
+            ids = s.get("result", [])[:max(1, min(count, 40))]
             items = []
             for i in range(0, len(ids), 10):  # the fetch call takes 10 at a time
                 r = _fetch(ids[i:i + 10], s["id"])
@@ -499,9 +555,9 @@ def _clean(text: str) -> str:
 
 def _fetch(ids: list[str], query_id: str) -> requests.Response:
     """One fetch call (10 listings), paced by FETCHES so a long page stays under the site's limit."""
-    global _blocked_until
-    if SEARCHES.hits and time.time() - SEARCHES.hits[-1] < 1.0:  # not straight after a search
-        time.sleep(1.0 - (time.time() - SEARCHES.hits[-1]))
+    global _blocked_until, _calm_until
+    if SEARCHES.hits and time.time() - SEARCHES.hits[-1] < 2.0:  # not straight after a search
+        time.sleep(2.0 - (time.time() - SEARCHES.hits[-1]))
     FETCHES.take(max_wait=15)
     r = requests.get(f"{API}/fetch/{','.join(ids)}", params={"query": query_id}, headers=HEADERS, timeout=20)
     FETCHES.learn(r)
@@ -510,13 +566,15 @@ def _fetch(ids: list[str], query_id: str) -> requests.Response:
     del LOG[:-30]
     if r.status_code == 429:
         _blocked_until = time.time() + int(r.headers.get("Retry-After") or 60)
+        _calm_until = _blocked_until + 1800
+        _save_block()
         raise TradeError(f"The trade site asked Copilot to wait. Try again in {int(r.headers.get('Retry-After') or 60)} seconds.")
     r.raise_for_status()
     return r
 
 
 def _post_search(league: str, q: dict) -> dict:
-    global _blocked_until
+    global _blocked_until, _calm_until
     now = time.time()
     if now < _blocked_until:
         raise TradeError(f"The trade site asked Copilot to wait. Try again in {int(_blocked_until - now) + 1} seconds.")
@@ -529,6 +587,8 @@ def _post_search(league: str, q: dict) -> dict:
     if r.status_code == 429:
         wait = int(r.headers.get("Retry-After") or 60)
         _blocked_until = time.time() + wait
+        _calm_until = _blocked_until + 1800
+        _save_block()
         raise TradeError(f"The trade site asked Copilot to wait. Try again in {wait} seconds.")
     if r.status_code >= 400:
         try:

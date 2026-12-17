@@ -12,6 +12,7 @@ $("page-overview").innerHTML = `
     </div>
     <div class="ov-acts" id="ov-acts"></div>
     <div id="ov-next"></div>
+    <div id="ov-prep"></div>
     <div id="ov-route"></div>
     <div id="ov-skipped"></div>
     <div class="ov-legend"><span><i class="tz-dot sm passed"></i>Visited</span><span><i class="tz-dot sm here"></i>You are here</span><span><i class="tz-dot sm town"></i>Town</span><span><i class="tz-dot sm opt"></i>Optional</span><span><i class="tz-dot sm opt worth"></i>Optional, worth it</span><span class="tpin sm buff">${'<svg viewBox="0 0 20 20"><path d="M10 3l2 4.5 5 .5-3.8 3.3 1.2 4.9L10 13.6 5.6 16.2l1.2-4.9L3 8l5-.5z"/></svg>'}</span>Quest reward<span class="tpin sm gate"><svg viewBox="0 0 20 20"><path d="M10 2l7 3v5c0 4-3 7-7 8-4-1-7-4-7-8V5z"/></svg></span>Do before this zone</div>
@@ -70,11 +71,16 @@ function questState(q, reached) {
   if (reached(q)) return checkable ? "open" : "reached";
   return "later";
 }
+// your own "I got it" ticks, per character, kept in this browser
+const ovGotKey = () => "ovGot:" + (S?.character || "");
+function ovGot() { try { return JSON.parse(localStorage.getItem(ovGotKey()) || "{}"); } catch { return {}; } }
+const ovQKey = (q) => `${q.act}|${q.quest}|${q.zone}`;
 const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, "0")}m` : `${Math.round(m)}m`);
 
 function drawOverview() {
   if (!S || !G || !$("ov-route")) return;
-  const key = JSON.stringify([ovAct, ovMode, S.area_id, S.level, S.game_act, S.act, S.visited?.length, S.act_steps?.map((x) => x.status), ovHist?.points?.length, ovHist?.heard?.length, G.folder, S.owned?.nodes?.length]);
+  const mine = ovGot();
+  const key = JSON.stringify([mine, S.character, ovAct, ovMode, S.area_id, S.level, S.game_act, S.act, S.visited?.length, S.act_steps?.map((x) => x.status), S.act_prep, ovHist?.points?.length, ovHist?.heard?.length, G.folder, S.owned?.nodes?.length]);
   if (key === ovKey) return;
   ovKey = key;
   const acts = G.steps.acts.filter((a) => a.gems?.length || a.steps?.length);
@@ -90,14 +96,15 @@ function drawOverview() {
   }
   if (cur != null) perAct[cur] = (perAct[cur] || 0) + (playMin - from);
   drawOvRoute(acts);
+  $("ov-prep").innerHTML = ovRouteAct() >= S.game_act ? prepHtml(S.act_prep) : "";
 
   // ---- permanent buffs
   const qs = (G.steps.quest_rewards || []).filter((q) => q.act <= (acts[acts.length - 1]?.act || 99) || q.free);
   const zoneId = {};
   G.steps.acts.forEach((a) => (a.zones || []).forEach((z) => { zoneId[z.name] = z.area_id; }));
   const reached = (q) => q.act < S.game_act || (q.act === S.game_act && visited.has(zoneId[q.zone]));
-  const tot = {}, state = new Map(qs.map((q) => [q, questState(q, reached)]));
-  const has = (q) => ["done", "reached"].includes(state.get(q));
+  const tot = {}, state = new Map(qs.map((q) => [q, mine[ovQKey(q)] ? "mine" : questState(q, reached)]));
+  const has = (q) => ["done", "reached", "mine"].includes(state.get(q));
   qs.forEach((q) => {
     const b = buffOf(q.pick);
     if (!b) return;
@@ -118,7 +125,7 @@ function drawOverview() {
   requestAnimationFrame(() => $("ov-totals").querySelectorAll("i[data-w]").forEach((i) => { i.style.width = i.dataset.w + "%"; }));
   const byAct = {};
   qs.forEach((q) => (byAct[q.act] = byAct[q.act] || []).push(q));
-  const STATUS = { done: ["done", "Done"], reached: ["maybe", "Reached"], missed: ["miss", "Missed?"] };
+  const STATUS = { done: ["done", "Done"], mine: ["done", "Got it"], reached: ["maybe", "Reached"], missed: ["miss", "Missed?"] };
   $("ov-buffs").innerHTML = Object.keys(byAct).sort((a, b) => a - b).map((n) => {
     const list = byAct[n], got = list.filter(has).length;
     return `<div class="ov-bact ${+n < S.game_act ? "past" : +n === S.game_act ? "cur" : ""}">
@@ -126,13 +133,14 @@ function drawOverview() {
       ${list.map((q, k) => {
         const b = buffOf(q.pick), st = state.get(q);
         const ico = b ? (BUFF_SVG[b.k] || BUFF_SVG.res) : BUFF_SVG.other;
-        const tip = { done: `Done. Your game log shows you met ${q._who}`, reached: "You reached this zone. The game log can't show if you took it",
+        const tip = { mine: "You ticked this one", done: `Done. Your game log shows you met ${q._who}`, reached: "You reached this zone. The game log can't show if you took it",
           missed: `No sign of ${q.quest} in your game log. Go back to ${q.zone}`, open: `Not done yet. It's in ${q.zone}` }[st] || `${q.quest} in ${q.zone}`;
         const [cls, label] = STATUS[st] || (q.free ? ["free", "Free"] : ["pick", "Your pick"]);
         return `<div class="ov-buff ${has(q) ? "got" : ""} ${st}" style="--i:${k}" title="${esc(tip)}">
           <span class="ov-ico ${b?.cls || "other"}">${ico}</span>
           <span class="ov-buff-t"><b>${esc(q.pick || "Not picked yet")}</b><small>${esc(q.quest)} · ${esc(q.zone)}</small></span>
-          <span class="ov-st ${cls}">${st === "done" || st === "reached" ? TICK_SVG : ""}${label}</span></div>`;
+          <span class="ov-st ${cls}">${["done", "reached", "mine"].includes(st) ? TICK_SVG : ""}${label}</span>
+          <button class="ov-got ${st === "mine" ? "on" : ""}" data-ov-got="${esc(ovQKey(q))}" title="${st === "mine" ? "Untick" : "Tick it when you got it"}">${TICK_SVG}</button></div>`;
       }).join("")}</div>`;
   }).join("");
 
@@ -223,6 +231,14 @@ function drawOvRoute(acts) {
   $("ov-skipped").innerHTML = lost.length ? `<p class="ov-skip">Main story skips ${lost.join(", ")}. Pick Full to see ${skipped.length === 1 ? "it" : "them"}.</p>` : "";
 }
 document.addEventListener("click", (e) => {
+  const g = e.target.closest("[data-ov-got]");
+  if (g) {
+    const mine = ovGot(), k = g.dataset.ovGot;
+    if (mine[k]) delete mine[k]; else mine[k] = true;
+    localStorage.setItem(ovGotKey(), JSON.stringify(mine));
+    drawOverview();
+    return;
+  }
   const m = e.target.closest("[data-ov-mode]");
   if (m) { ovMode = m.dataset.ovMode; localStorage.setItem("ovRouteMode", ovMode); drawOverview(); return; }
   const b = e.target.closest("[data-ov-act]");
